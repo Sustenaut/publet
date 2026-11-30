@@ -52,8 +52,8 @@ design/     the specification and the plans for this implementation: a pubdoc pr
 `design/` is a pubdoc project, `design/project.yml`: the specification,
 `design/spec/specification.md` (beside it, `DESIGN-*.md` working notes that are
 not part of it), and one doc per plan (`rust-plan/`, `selfhosting-plan/`),
-each a `plan.md`. The specification builds with `templates/classicthesis-typst`,
-this repository's own template; the plans with pubdoc's lapreprint.
+each a `plan.md`. The specification builds with `templates/classicthesis-typst`
+and the plans with `templates/lapreprint-typst`, both this repository's own.
 `./pubdoc` runs the [pubdoc](https://github.com/Sustenaut/pubdoc) release
 that `requirements-pubdoc.txt` pins: `./pubdoc build design/spec` writes
 `design/spec/build/general/classicthesis.pdf`, and `make design`, which CI's
