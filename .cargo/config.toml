@@ -1,0 +1,8 @@
+# curve25519-dalek 5.0.0's AVX-512 backend can give wrong results
+# (RUSTSEC-2026-0620), and a build that enables avx512ifma and avx512vl, as
+# target-cpu=native does on some machines, would compile it in. This keeps
+# every build in this repository on the AVX2 backend, until 5.1.0: it goes
+# when deny.toml's and the osv-scanner.toml files' ignores do, by 2026-12-14.
+# A RUSTFLAGS variable replaces it. A `cargo install` elsewhere doesn't read it.
+[target.'cfg(all(target_arch = "x86_64", target_pointer_width = "64"))']
+rustflags = ["--cfg", 'curve25519_dalek_backend="simd"']

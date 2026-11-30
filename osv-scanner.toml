@@ -1,0 +1,6 @@
+# The OSV ignores for the Cargo.lock beside this file. The deny.toml ignore
+# of the same advisory ends with it (tests/features/advisories.feature).
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+ignoreUntil = 2026-12-14T00:00:00Z
+reason = "curve25519-dalek 5.0.0: wrong results in its AVX-512 backend, which publet's builds do not compile in (.cargo/config.toml forces simd). 5.1.0 fixes it but was a day old and not vetted on 2026-11-30: move to it, with a delta audit, by 2026-12-14. David's decision, as for pubrel."
