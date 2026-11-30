@@ -13,7 +13,7 @@ variants:
   general: {audience: Publet Protocol implementers}
 layouts:
   classicthesis: {part: specification, template: ../templates/classicthesis-typst, format: pdf}
-  lapreprint: {part: plan, template: lapreprint-typst, format: pdf}
+  lapreprint: {part: plan, template: ../templates/lapreprint-typst, format: pdf}
 review:
   - step: checks
     automatic: [build]
