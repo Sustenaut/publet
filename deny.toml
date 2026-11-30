@@ -7,7 +7,11 @@
 unmaintained = "all"
 unsound = "all"
 yanked = "deny"
-ignore = []
+# cargo-deny has no end date for an ignore: each reason says "until
+# YYYY-MM-DD", and tests/features/advisories.feature fails from that day.
+ignore = [
+    { id = "RUSTSEC-2026-0620", reason = "until 2026-12-14: curve25519-dalek 5.0.0, wrong results in its AVX-512 backend, which publet's builds do not compile in (.cargo/config.toml forces simd). 5.1.0 fixes it but was a day old and not vetted on 2026-11-30: move to it, with a delta audit. David's decision, as for pubrel." },
+]
 
 [licenses]
 allow = [
