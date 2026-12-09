@@ -343,6 +343,28 @@ impl Project {
 struct File {
     cid: String,
     role: Role,
+    /// Its file name in the public tenant, under its SHA-256: an object's
+    /// identifier as a corpus names it, and a blob's the same with the
+    /// extension its media type gives, so either is found from its CID.
+    name: String,
+}
+
+impl File {
+    fn object(cid: &str, role: Role) -> Self {
+        Self {
+            cid: cid.to_owned(),
+            role,
+            name: file_name(cid),
+        }
+    }
+
+    fn blob(cid: &str, role: Role, ext: &str) -> Self {
+        Self {
+            cid: cid.to_owned(),
+            role,
+            name: blob_name(cid, ext),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -433,12 +455,16 @@ fn read_list(project: &Project) -> Result<Vec<Entry>, Failure> {
                 .get("role")
                 .and_then(serde_json::Value::as_str)
                 .and_then(Role::parse);
-            let (Some(cid), Some(role)) = (cid, role) else {
-                return Err(bad(&format!("published[{i}]: each file is {{cid, role}}")));
+            let name = f.get("name").and_then(serde_json::Value::as_str);
+            let (Some(cid), Some(role), Some(name)) = (cid, role, name) else {
+                return Err(bad(&format!(
+                    "published[{i}]: each file is {{cid, role, name}}"
+                )));
             };
             files.push(File {
                 cid: cid.to_owned(),
                 role,
+                name: name.to_owned(),
             });
         }
         out.push(Entry {
@@ -457,7 +483,7 @@ fn write_list(project: &Project, entries: &[Entry]) -> Result<(), Failure> {
             serde_json::json!({
                 "record": e.record,
                 "published": e.published,
-                "files": e.files.iter().map(|f| serde_json::json!({"cid": f.cid, "role": f.role.name()})).collect::<Vec<_>>(),
+                "files": e.files.iter().map(|f| serde_json::json!({"cid": f.cid, "role": f.role.name(), "name": f.name})).collect::<Vec<_>>(),
             })
         })
         .collect();
@@ -475,6 +501,27 @@ pub(crate) fn file_name(cid: &str) -> String {
     format!("{}.cbor", cid.replace(':', "_"))
 }
 
+/// A blob's file name in a public tenant: its identifier, as an object's,
+/// with the extension of what it is.
+pub(crate) fn blob_name(cid: &str, ext: &str) -> String {
+    format!("{}.{ext}", cid.replace(':', "_"))
+}
+
+/// The extension a blob of `media` is stored under.
+fn media_ext(media: &str) -> Option<&'static str> {
+    Some(match media.split(';').next().unwrap_or(media).trim() {
+        "application/pdf" => "pdf",
+        "application/json" => "json",
+        "application/cbor" => "cbor",
+        "text/csv" => "csv",
+        "text/plain" => "txt",
+        "image/png" => "png",
+        "image/jpeg" => "jpg",
+        "image/svg+xml" => "svg",
+        _ => return None,
+    })
+}
+
 /// The SHA-256 of a file named by `cid`, as storage names it (hex).
 fn storage_id(cid: &Cid) -> String {
     cid.digest()
@@ -488,23 +535,64 @@ fn storage_id(cid: &Cid) -> String {
 
 // -------------------------------------------------------------------- links
 
+/// A direct link: what it names, and its file name in a public tenant
+/// where its identifier gives one: always for an object, and for a blob
+/// whose citing record states its media type. A blob cited as evidence
+/// states none, so only the project's own list can settle it.
+pub(crate) struct Link {
+    pub(crate) cid: String,
+    pub(crate) name: Option<String>,
+}
+
 /// A record's direct links that must be published first, per the table in
-/// this module's documentation.
-pub(crate) fn links(object: &Object) -> Vec<String> {
+/// this module's documentation: and the blob its `data` (or `medium`)
+/// names, which a reader needs to check the claim as much as `depends`.
+pub(crate) fn links(object: &Object) -> Vec<Link> {
     let body = object.body();
-    let text = |v: &Value| v.as_text().map(str::to_owned);
-    let mut out = Vec::new();
+    let mut out: Vec<Link> = Vec::new();
+    let object_link = |v: Option<&Value>, out: &mut Vec<Link>| {
+        if let Some(cid) = v.and_then(Value::as_text) {
+            out.push(Link {
+                cid: cid.to_owned(),
+                name: Some(file_name(cid)),
+            });
+        }
+    };
     match object.kind() {
         "claim.prose" => {
             if let Some(Value::Array(depends)) = body.get("depends") {
-                out.extend(depends.iter().filter_map(text));
+                for d in depends {
+                    object_link(Some(d), &mut out);
+                }
             }
             if let Some(Value::Array(evidence)) = body.get("evidence") {
                 for e in evidence {
-                    let kind = e.get("kind").and_then(Value::as_text);
-                    if matches!(kind, Some("claim" | "blob")) {
-                        out.extend(e.get("ref").and_then(text));
+                    match e.get("kind").and_then(Value::as_text) {
+                        Some("claim") => object_link(e.get("ref"), &mut out),
+                        Some("blob") => {
+                            out.extend(e.get("ref").and_then(Value::as_text).map(|c| Link {
+                                cid: c.to_owned(),
+                                name: None,
+                            }));
+                        }
+                        _ => {}
                     }
+                }
+            }
+            for field in ["data", "medium"] {
+                let Some(file) = body.get(field) else {
+                    continue;
+                };
+                if let Some(cid) = file.get("ref").and_then(Value::as_text) {
+                    let name = file
+                        .get("media")
+                        .and_then(Value::as_text)
+                        .and_then(media_ext)
+                        .map(|ext| blob_name(cid, ext));
+                    out.push(Link {
+                        cid: cid.to_owned(),
+                        name,
+                    });
                 }
             }
         }
@@ -512,22 +600,24 @@ pub(crate) fn links(object: &Object) -> Vec<String> {
             if let Some(Value::Array(sections)) = body.get("sections") {
                 for s in sections {
                     if let Some(Value::Array(items)) = s.get("items") {
-                        out.extend(items.iter().filter_map(|i| i.get("ref").and_then(text)));
+                        for i in items {
+                            object_link(i.get("ref"), &mut out);
+                        }
                     }
                 }
             }
         }
         "claim.relation" => {
-            out.extend(body.get("from").and_then(text));
-            out.extend(body.get("to").and_then(text));
+            object_link(body.get("from"), &mut out);
+            object_link(body.get("to"), &mut out);
         }
         "claim.annotation" if body.get("kind").and_then(Value::as_text) != Some(KIND) => {
-            out.extend(body.get("target").and_then(text));
+            object_link(body.get("target"), &mut out);
         }
         _ => {}
     }
     let mut seen = BTreeSet::new();
-    out.retain(|l| seen.insert(l.clone()));
+    out.retain(|l| seen.insert(l.cid.clone()));
     out
 }
 
@@ -587,14 +677,23 @@ impl<'a> Finder<'a> {
         )
     }
 
-    fn blob(&self, cid: &Cid) -> bool {
-        self.project.blobs.iter().any(|dir| {
+    /// The extension of a local file holding `cid`'s bytes, if one does.
+    fn blob(&self, cid: &Cid) -> Option<String> {
+        self.project.blobs.iter().find_map(|dir| {
             std::fs::read_dir(dir)
                 .into_iter()
                 .flatten()
                 .flatten()
-                .any(|e| {
-                    e.path().is_file() && std::fs::read(e.path()).is_ok_and(|b| cid.verifies(&b))
+                .find_map(|e| {
+                    let path = e.path();
+                    (path.is_file() && std::fs::read(&path).is_ok_and(|b| cid.verifies(&b))).then(
+                        || {
+                            path.extension().map_or_else(
+                                || "bin".to_owned(),
+                                |x| x.to_string_lossy().to_lowercase(),
+                            )
+                        },
+                    )
                 })
         })
     }
@@ -641,9 +740,11 @@ fn publish(project: &Project, options: &Options) -> Result<u8, Failure> {
     if let Some(object) = finder.object(&record) {
         links_of = links(&object);
         if object.kind() == "doc" {
-            files.extend(renders(&cid).into_iter().map(|c| File {
-                cid: c,
-                role: Role::Render,
+            files.extend(renders(&cid).into_iter().map(|(path, c)| {
+                let ext = Path::new(&path)
+                    .extension()
+                    .map_or_else(|| "bin".to_owned(), |x| x.to_string_lossy().to_lowercase());
+                File::blob(&c, Role::Render, &ext)
             }));
         }
         let author = object.author().to_string();
@@ -654,29 +755,17 @@ fn publish(project: &Project, options: &Options) -> Result<u8, Failure> {
                  a reader needs it to check the record's signature"
             )));
         }
-        files.push(File {
-            cid: author.clone(),
-            role: Role::Key,
-        });
-        files.push(File {
-            cid: record.clone(),
-            role: Role::Record,
-        });
+        files.push(File::object(&author, Role::Key));
+        files.push(File::object(&record, Role::Record));
         let sigs = finder.signatures(&record, &author);
         if sigs.is_empty() {
             return Err(Failure::No(format!(
                 "{record} has no signature by its author in the project's objects; sign it first"
             )));
         }
-        files.extend(sigs.into_iter().map(|s| File {
-            cid: s,
-            role: Role::Signature,
-        }));
-    } else if finder.blob(&cid) {
-        files.push(File {
-            cid: record.clone(),
-            role: Role::Content,
-        });
+        files.extend(sigs.iter().map(|s| File::object(s, Role::Signature)));
+    } else if let Some(ext) = finder.blob(&cid) {
+        files.push(File::blob(&record, Role::Content, &ext));
     } else {
         return Err(Failure::NoInput(format!(
             "{record} is in none of the project's objects or blobs directories"
@@ -687,15 +776,15 @@ fn publish(project: &Project, options: &Options) -> Result<u8, Failure> {
     let mut unpublished = Vec::new();
     println!("{record} links to {} record(s):", links_of.len());
     for link in &links_of {
-        let state = if listed.contains(link.as_str()) {
+        let state = if listed.contains(link.cid.as_str()) {
             "published here".to_owned()
         } else if let Some(e) = published_elsewhere(project, link) {
             format!("public at {}", e.url)
         } else {
-            unpublished.push(link.clone());
+            unpublished.push(link.cid.clone());
             "NOT PUBLISHED".to_owned()
         };
-        println!("  {link}  {state}");
+        println!("  {}  {state}", link.cid);
     }
     if !unpublished.is_empty() {
         return Err(Failure::No(format!(
@@ -780,19 +869,10 @@ fn publish(project: &Project, options: &Options) -> Result<u8, Failure> {
     write(&sig.to_string(), &sig_bytes)?;
     let mut all = files;
     if !all.iter().any(|f| f.cid == key) {
-        all.push(File {
-            cid: key.clone(),
-            role: Role::Key,
-        });
+        all.push(File::object(&key, Role::Key));
     }
-    all.push(File {
-        cid: sig.to_string(),
-        role: Role::Signature,
-    });
-    all.push(File {
-        cid: published.to_string(),
-        role: Role::Published,
-    });
+    all.push(File::object(&sig.to_string(), Role::Signature));
+    all.push(File::object(&published.to_string(), Role::Published));
     let mut entries = entries;
     entries.push(Entry {
         record: record.clone(),
@@ -866,7 +946,7 @@ fn publisher(
 
 /// The renders of a document pinned in this directory's workspace, if
 /// there is one: they go public with it.
-fn renders(doc: &Cid) -> Vec<String> {
+fn renders(doc: &Cid) -> Vec<(String, String)> {
     let Ok(here) = std::env::current_dir() else {
         return Vec::new();
     };
@@ -880,16 +960,17 @@ fn renders(doc: &Cid) -> Vec<String> {
         return Vec::new();
     };
     crate::render::active_rendering(&graph, doc)
-        .map(|p| p.outputs.into_iter().map(|(_, cid)| cid).collect())
+        .map(|p| p.outputs)
         .unwrap_or_default()
 }
 
-/// The other corpus whose local copy of its public objects holds `link`.
-fn published_elsewhere<'p>(project: &'p Project, link: &str) -> Option<&'p Elsewhere> {
+/// The other corpus whose local copy of its public files holds `link`.
+fn published_elsewhere<'p>(project: &'p Project, link: &Link) -> Option<&'p Elsewhere> {
+    let name = link.name.as_ref()?;
     project.elsewhere.iter().find(|e| {
         e.objects
             .as_ref()
-            .is_some_and(|dir| dir.join(file_name(link)).is_file())
+            .is_some_and(|dir| dir.join(name).is_file())
     })
 }
 
@@ -899,7 +980,8 @@ fn published_elsewhere<'p>(project: &'p Project, link: &str) -> Option<&'p Elsew
 struct Lookup {
     cid: String,
     needed_by: String,
-    /// Where it would be, as an object, in each public tenant to try.
+    /// Where it would be in each public tenant to try: none for a blob
+    /// whose name its identifier does not give.
     addresses: Vec<String>,
 }
 
@@ -955,6 +1037,7 @@ fn verify(project: &Project, json: bool) -> Result<u8, Failure> {
             Some(File {
                 cid,
                 role: Role::Published,
+                ..
             }) if *cid == entry.published => {}
             _ => fail("its files must end with its published annotation".to_owned()),
         }
@@ -1007,35 +1090,28 @@ fn verify(project: &Project, json: bool) -> Result<u8, Failure> {
                     }
                     // The link rule, against the list.
                     for link in links(&r) {
-                        if earlier.contains(&link) {
+                        if earlier.contains(&link.cid) {
                             continue;
                         }
-                        if all.contains(link.as_str()) {
+                        if all.contains(link.cid.as_str()) {
                             fail(format!(
-                                "links to {link}, which the list publishes after it"
+                                "links to {}, which the list publishes after it",
+                                link.cid
                             ));
                             continue;
                         }
-                        let parsed: Option<Cid> = link.parse().ok();
-                        let addresses = parsed
-                            .map(|c| {
-                                std::iter::once(&project.public_tenant)
-                                    .map(|t| {
-                                        format!("{t}/f/{}/{}", storage_id(&c), file_name(&link))
-                                    })
-                                    .chain(project.elsewhere.iter().map(|e| {
-                                        format!(
-                                            "{}/f/{}/{}",
-                                            e.url,
-                                            storage_id(&c),
-                                            file_name(&link)
-                                        )
-                                    }))
+                        let id = link.cid.parse::<Cid>().ok().map(|c| storage_id(&c));
+                        let addresses = match (id, &link.name) {
+                            (Some(id), Some(name)) => {
+                                std::iter::once(project.public_tenant.as_str())
+                                    .chain(project.elsewhere.iter().map(|e| e.url.as_str()))
+                                    .map(|t| format!("{t}/f/{id}/{name}"))
                                     .collect()
-                            })
-                            .unwrap_or_default();
+                            }
+                            _ => Vec::new(),
+                        };
                         lookups.push(Lookup {
-                            cid: link,
+                            cid: link.cid,
                             needed_by: record.clone(),
                             addresses,
                         });
@@ -1058,9 +1134,9 @@ fn verify(project: &Project, json: bool) -> Result<u8, Failure> {
                 "files": e.files.iter().map(|f| serde_json::json!({
                     "cid": f.cid,
                     "role": f.role.name(),
-                    "name": file_name(&f.cid),
+                    "name": f.name,
                     "id": f.cid.parse::<Cid>().map(|c| storage_id(&c)).unwrap_or_default(),
-                    "carried": f.role.carried().then(|| project.shown(&project.carried.join(file_name(&f.cid)))),
+                    "carried": f.role.carried().then(|| project.shown(&project.carried.join(&f.name))),
                 })).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
             "lookups": lookups.iter().map(|l| serde_json::json!({

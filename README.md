@@ -346,8 +346,11 @@ machine), `list` (default `published.json`), `carried` (default
 as published: `{"url", "objects"}`). `pub make-public CID` publishes one
 record, and only once every record it links to directly is published:
 `depends`, `evidence` naming a claim or a blob, a document's items, a
-relation's `from` and `to`, an annotation's `target` (`basis` and external
-evidence never block). It names any link that is not, and stops; otherwise
+relation's `from` and `to`, an annotation's `target`, and the blob a
+claim's `data` names (`basis` and external evidence never block). A blob
+goes public under its identifier's name with its type's extension
+(`pub_sha2-256_<…>.pdf`), as an object goes under its identifier's, so
+either is found from the CID that cites it. It names any link that is not, and stops; otherwise
 it shows what becomes public (the record, its signatures, its author's key
 object, a document's renders), asks, and writes a signed `published`
 annotation (Section 7.1), adds the record to the list and carries the

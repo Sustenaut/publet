@@ -13,7 +13,7 @@ from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from support.objects import cid_of, head, obj, relation, text
+from support.objects import cbor_map, cid_of, head, obj, relation, text, uint
 from support.signing import Key
 
 scenarios("../features/porcelain/make_public.feature")
@@ -107,6 +107,44 @@ def a_relation(project, author, kind, name, frm, to):
     project.sign(name, author, data)
 
 
+@given(parsers.parse('the project holds the PDF "{name}" in its blobs directory'))
+def a_pdf(project, name):
+    blobs = project.root / "papers"
+    blobs.mkdir(exist_ok=True)
+    data = b"%PDF-1.7\n" + name.encode() + b"\n%%EOF\n"
+    (blobs / f"{name.lower()}-paper.pdf").write_bytes(data)
+    project.records[name] = cid_of(data)
+    project.sizes = {**getattr(project, "sizes", {}), name: len(data)}
+    config = project.config()
+    config["publishing"]["blobs"] = ["papers"]
+    project.write_config(config)
+
+
+@given(parsers.parse('the author "{author}" has signed the claim "{name}" whose data is "{blob}"'))
+def a_data_claim(project, author, name, blob):
+    data = obj("claim.prose", project.key(author).cid, CREATED, [
+        ("class", text("archival")), ("lang", text("en")), ("content", text(f"{name} is a paper's file")),
+        ("scope", scope()), ("depends", head(4, 0)),
+        ("data", cbor_map([("media", text("application/pdf")), ("ref", text(project.records[blob])),
+                           ("size", uint(project.sizes[blob]))])),
+    ])
+    project.sign(name, author, data)
+
+
+@then(parsers.parse('the list publishes "{name}" as content named from its identifier with "{ext}"'))
+def content_named(project, name, ext):
+    (entry,) = project.entries()
+    first = entry["files"][0]
+    assert first == {"cid": project.records[name], "role": "content",
+                     "name": project.records[name].replace(":", "_") + ext}, first
+
+
+@then(parsers.parse('the checkout does not carry "{name}"'))
+def not_carried(project, name):
+    stem = project.records[name].replace(":", "_")
+    assert not list((project.root / "published" / "objects").glob(stem + "*"))
+
+
 @given(parsers.parse('"{name}" is made public'))
 def made_public(project, runner, name):
     done = runner.run("pub", "make-public", project.records[name], "--yes")
@@ -194,7 +232,8 @@ def listed(project, name, same, who):
     flag = (project.root / "published" / "objects" / (entry["published"].replace(":", "_") + ".cbor")).read_bytes()
     assert cid_of(flag) == entry["published"]
     assert text("published") in flag and text(project.records[same]) in flag and text(project.key(who).cid) in flag
-    assert entry["files"][-1] == {"cid": entry["published"], "role": "published"}
+    assert entry["files"][-1] == {"cid": entry["published"], "role": "published",
+                                  "name": entry["published"].replace(":", "_") + ".cbor"}
 
 
 @then(parsers.parse('the checkout carries "{name}", its signature, its author\'s key and its published annotation'))

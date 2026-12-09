@@ -114,3 +114,21 @@ Feature: Make a signed record public, one record at a time
     When I verify the list as JSON
     Then it succeeds
     And the lookups name "A", needed by "B", in "example-public" and in "https://storage.example.test/other"
+
+  Scenario: A blob is published as content under its identifier's name, with its type's extension
+    Given the project holds the PDF "P" in its blobs directory
+    When I make "P" public with "--yes"
+    Then it succeeds
+    And the list publishes "P" as content named from its identifier with ".pdf"
+    And the checkout does not carry "P"
+
+  Scenario: A claim whose data is a blob waits for the blob to be published
+    Given the project holds the PDF "P" in its blobs directory
+    And the author "reader" has signed the claim "D" whose data is "P"
+    When I make "D" public with "--yes"
+    Then the exit code is 1
+    And stderr mentions the identifier of "P"
+    When I make "P" public with "--yes"
+    And I make "D" public with "--yes"
+    Then it succeeds
+    And the list publishes "P" then "D"
