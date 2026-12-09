@@ -816,7 +816,7 @@ fn publish(project: &Project, options: &Options) -> Result<u8, Failure> {
         project.shown(&project.carried)
     );
     println!("  git commit -m \"Make {} public\"", short(&record));
-    println!("  gh pr create --fill");
+    println!("  then push the branch and open its pull request");
     println!(
         "CI checks it again; on merge, the copy workflow copies it to {}.",
         project.public_tenant
