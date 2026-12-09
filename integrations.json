@@ -2,6 +2,13 @@
   "version": 2,
   "uses": [
     {
+      "plugin": "bitwarden.secrets",
+      "paths": [
+        "pubrules.json"
+      ],
+      "mode": "required"
+    },
+    {
       "plugin": "crates-io.publish",
       "paths": [
         "crates/publet-algorithms/src/lib.rs",
@@ -17,16 +24,16 @@
       "mode": "required"
     },
     {
-      "plugin": "sonarcloud.scan",
+      "plugin": "github.repo-ops",
       "paths": [
-        ".github/workflows/ci.yml"
+        ".github/workflows/binaries.yml"
       ],
       "mode": "required"
     },
     {
-      "plugin": "github.repo-ops",
+      "plugin": "sonarcloud.scan",
       "paths": [
-        ".github/workflows/binaries.yml"
+        ".github/workflows/ci.yml"
       ],
       "mode": "required"
     }
