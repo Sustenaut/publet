@@ -804,7 +804,8 @@ impl Build<'_> {
             let held = self.graph.object(prior).ok_or_else(|| {
                 format!(
                     "`{}` was last built as {prior}, which this workspace does not \
-                     hold; a new version needs the old one to supersede",
+                     hold, nor, in a corpus, its committed objects/; a new version needs \
+                     the old one to supersede",
                     node.id
                 )
             })?;

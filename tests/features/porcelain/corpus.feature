@@ -90,3 +90,29 @@ Feature: Project corpora build on parent corpora they are pinned to
     And I upgrade the child
     Then the child is not refused, and no unsigned generation is mentioned
 
+
+  Scenario: A fresh checkout holding only the key publishes what the long-lived one does
+    When I publish the child
+    And I check the child out afresh, with only its key and author
+    And the child's publet is retitled and I publish both checkouts
+    Then both checkouts hold the same objects and the same lock
+
+  Scenario: A committed object that does not hash to its name is refused, and named
+    When I publish the child
+    And I check the child out afresh, with only its key and author
+    And one committed object of the fresh checkout is altered
+    And I build the fresh checkout
+    Then it fails
+    And stderr names the altered object's file
+
+  Scenario: pub corpus import fills an empty store, and then has nothing to add
+    When I publish the child
+    And I check the child out afresh, with only its key and author
+    And I import the fresh checkout's objects twice
+    Then the first import added every committed object and the second none
+
+  Scenario: A parent that is not checked out is named, with where it should be
+    When I publish the child
+    And I build the child with the parent directory moved away
+    Then it fails
+    And stderr mentions "parent `base` is not at"

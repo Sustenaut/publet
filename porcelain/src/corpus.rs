@@ -21,6 +21,12 @@
 //! child at identical identifiers, as Section 14.1 expects of a domain
 //! ("shared definitions are duplicated across domains at identical CIDs"),
 //! so a child reads, builds, and renders with its parents absent.
+//!
+//! `objects/` is the durable form; the store is a cache of it. Opening a
+//! corpus adds to the store every committed object it lacks, each checked
+//! against the identifier its file is named by, so a fresh checkout holding
+//! only the corpus's key builds and publishes as the checkout that made the
+//! objects does. `pub corpus import` does the same on its own.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -52,7 +58,10 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         Some("upgrade") => upgrade(&rest),
         Some("map") => map(&rest),
         Some("renderings") => renderings(&rest),
-        _ => Err("usage: pub corpus <init|status|upgrade|map|renderings> [options]".to_owned()),
+        Some("import") => import(&rest),
+        _ => Err(
+            "usage: pub corpus <init|status|upgrade|map|renderings|import> [options]".to_owned(),
+        ),
     }
 }
 
@@ -239,6 +248,14 @@ pub(crate) struct ParentView {
 
 impl ParentView {
     fn load(cfg: &ParentConfig, pin: Option<&Pin>) -> Result<Self, String> {
+        if !cfg.path.join(CONFIG).is_file() {
+            return Err(format!(
+                "parent `{}` is not at {}: {CONFIG} names it there, so check the parent \
+                 corpus out at that path",
+                cfg.alias,
+                cfg.path.display()
+            ));
+        }
         let lock = Lock::read(&cfg.path.join(LOCK))?;
         let meta = Meta::from_lock(&lock);
         let latest = meta.generation.clone().ok_or_else(|| {
@@ -659,6 +676,7 @@ impl Session {
             .get("author")
             .ok_or("no author configured; run `pub sign --generate-key`")?;
         let store = ws.store()?;
+        import_committed(&cfg, &store)?;
         let lock = Lock::read(&here.join(LOCK))?;
         let drafts = Lock::read(&here.join(crate::workspace::DIR).join(DRAFTS))?;
         let published = Meta::from_lock(&lock);
@@ -1274,9 +1292,15 @@ fn exported(cfg: &Config) -> BTreeSet<String> {
 /// Returns a message if the store or a parent cannot be read, or the
 /// objects do not load.
 pub(crate) fn visible_graph(here: &Path, store: &Store) -> Result<Graph, String> {
-    let mut objects = held(store)?;
-    if here.join(CONFIG).exists() {
+    let corpus = if here.join(CONFIG).exists() {
         let cfg = Config::read(here)?;
+        import_committed(&cfg, store)?;
+        Some(cfg)
+    } else {
+        None
+    };
+    let mut objects = held(store)?;
+    if let Some(cfg) = corpus {
         let published = Meta::from_lock(&Lock::read(&here.join(LOCK))?);
         let drafted = Meta::from_lock(&Lock::read(&here.join(crate::workspace::DIR).join(DRAFTS))?);
         for parent in &cfg.parents {
@@ -1480,12 +1504,106 @@ fn blob_name(cid: &Cid) -> String {
 /// Write every held object missing from `objects/`, and every held blob
 /// missing from `blobs/` -- except drafts not being published, and objects
 /// listed in `.draft-discards`.
-fn export(cfg: &Config, store: &Store, drafts: &BTreeSet<String>) -> Result<usize, String> {
-    let discards: BTreeSet<String> = std::fs::read_to_string(cfg.root.join(".draft-discards"))
+/// The identifiers `.draft-discards` lists: objects of a withdrawn release,
+/// never exported, and never imported back.
+fn discards(cfg: &Config) -> BTreeSet<String> {
+    std::fs::read_to_string(cfg.root.join(".draft-discards"))
         .unwrap_or_default()
         .lines()
         .filter_map(|l| l.split_once('=').map(|(_, c)| c.trim().to_owned()))
+        .collect()
+}
+
+/// What [`import_committed`] did: objects added to the store, and objects
+/// it already held.
+struct Imported {
+    added: usize,
+    held: usize,
+}
+
+/// Add to the store every object committed in `objects/` that it lacks.
+///
+/// `objects/` is the corpus's durable form and the store a cache of it, so
+/// a fresh checkout's empty store is filled from what git holds. Each file
+/// is checked against the identifier it is named by before it is stored; a
+/// file that does not hash to its name, or whose name is no identifier,
+/// stops the import and is named. A file `.draft-discards` lists is left
+/// out, as `export` leaves it out. Nothing is written to `objects/`.
+///
+/// # Errors
+///
+/// Returns a message naming the file that is refused, or if the store
+/// cannot be read or written.
+fn import_committed(cfg: &Config, store: &Store) -> Result<Imported, String> {
+    let mut done = Imported { added: 0, held: 0 };
+    let objects = cfg.objects();
+    let Ok(entries) = std::fs::read_dir(&objects) else {
+        return Ok(done);
+    };
+    let discards = discards(cfg);
+    let mut files: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "cbor"))
         .collect();
+    files.sort();
+    for path in files {
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or_default()
+            .replace('_', ":");
+        let cid: Cid = stem.parse().map_err(|_| {
+            format!(
+                "{}: the file's name is not an object identifier; refusing to import it",
+                path.display()
+            )
+        })?;
+        let text = cid.to_string();
+        if discards.contains(&text) {
+            continue;
+        }
+        if store.contains(&cid).map_err(|e| e.to_string())? {
+            done.held += 1;
+            continue;
+        }
+        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        if !cid.verifies(&bytes) {
+            return Err(format!(
+                "{} does not hash to {text}, the identifier it is named by; refusing to \
+                 import it",
+                path.display()
+            ));
+        }
+        store.put(&cid, &bytes).map_err(|e| e.to_string())?;
+        done.added += 1;
+    }
+    Ok(done)
+}
+
+/// `pub corpus import`: fill the store from the committed `objects/`.
+///
+/// Every corpus command does this as it opens; this is the same step on its
+/// own, for a script that wants it done, and reported, first.
+fn import(args: &[String]) -> Result<(), String> {
+    if let Some(arg) = args.first() {
+        return Err(format!("unknown argument: {arg}"));
+    }
+    let here = std::env::current_dir().map_err(|e| e.to_string())?;
+    let cfg = Config::read(&here)?;
+    let store = Workspace::open(&here)?.store()?;
+    let done = import_committed(&cfg, &store)?;
+    println!(
+        "imported {} object(s) from {}; {} already held",
+        done.added,
+        cfg.objects().display(),
+        done.held
+    );
+    Ok(())
+}
+
+fn export(cfg: &Config, store: &Store, drafts: &BTreeSet<String>) -> Result<usize, String> {
+    let discards = discards(cfg);
     let objects = cfg.objects();
     std::fs::create_dir_all(&objects).map_err(|e| e.to_string())?;
     let mut written = 0;
