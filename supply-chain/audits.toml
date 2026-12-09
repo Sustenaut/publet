@@ -7,6 +7,12 @@ criteria = "safe-to-deploy"
 delta = "5.0.0 -> 5.1.0"
 notes = "Delta read by Claude, findings in Sustenaut/pubrel#121; not a cryptographer's review. Base 5.0.0 is exempt, not audited. Recorded here as in pubrel, David's decision of 2026-12-09."
 
+[[audits.pin-project-lite]]
+who = "David Schryer <schryer@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "0.2.17 -> 0.2.19"
+notes = "Delta read by Claude, not an expert review. src/lib.rs adds compile-time checks only: a hidden marker unsafe trait GeneratedDrop with no methods (impls only for the generated pinned destructor and the () fallback), a DetectDrop/verify_drop check rejecting a handwritten Drop beside PinnedDrop, PinnedDrop refused with project_replace, and MustNotImplDrop extended to ?Sized. The runtime unsafe Pin::new_unchecked(self) in drop is unchanged apart from moving into a block. Cargo.toml changes only dev-dependencies and a clippy lint. 0.2.17 and 0.2.18 were yanked for the parsing holes 0.2.19 fixes. Base 0.2.17 is exempt, not audited."
+
 [[audits.rustls-webpki]]
 who = "David Schryer <schryer@gmail.com>"
 criteria = "safe-to-deploy"
