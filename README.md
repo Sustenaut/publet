@@ -330,8 +330,9 @@ that does not. So a clone holding only `.publet/signing.key` and the
 checkout that made the objects would, and a release job needs no copy of
 anyone's store. Import never writes to `objects/`, and leaves out what
 `.draft-discards` lists. `pub corpus import` runs the same step on its own
-and reports what it added. A parent is read from its own `objects/` and
-must be checked out where `corpus.json` says.
+and reports what it added. Opening a corpus, even for `pub read`, may
+so write to the store, and never to anything else. A parent is read from
+its own `objects/` and must be checked out where `corpus.json` says.
 
 **Build freely, publish deliberately.** In a corpus, `pub build` and
 `pub render` are a workshop: drafts are unsigned, stay in the workspace,
