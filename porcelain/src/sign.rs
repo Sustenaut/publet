@@ -490,6 +490,15 @@ fn write_key_file(path: &std::path::Path, seed: &[u8; 32]) -> Result<(), String>
     Ok(())
 }
 
+/// A signing secret read from `path`, as `pub sign` writes one.
+///
+/// # Errors
+///
+/// Returns a message if the file is missing or malformed.
+pub(crate) fn read_seed(path: &std::path::Path) -> Result<[u8; 32], String> {
+    read_key_file(path)
+}
+
 fn read_key_file(path: &std::path::Path) -> Result<[u8; 32], String> {
     let text = std::fs::read_to_string(path).map_err(|_| {
         format!(
