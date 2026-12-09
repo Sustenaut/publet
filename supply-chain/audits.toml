@@ -1,6 +1,12 @@
 
 # cargo-vet audits file
 
+[[audits.curve25519-dalek]]
+who = "David Schryer <schryer@gmail.com>"
+criteria = "safe-to-deploy"
+delta = "5.0.0 -> 5.1.0"
+notes = "Delta read by Claude, findings in Sustenaut/pubrel#121; not a cryptographer's review. Base 5.0.0 is exempt, not audited. Recorded here as in pubrel, David's decision of 2026-12-09."
+
 [[audits.rustls-webpki]]
 who = "David Schryer <schryer@gmail.com>"
 criteria = "safe-to-deploy"
@@ -53,6 +59,34 @@ user-id = 443263 # Schryer (schryer)
 start = "2026-10-13"
 end = "2027-10-13"
 notes = "First-party: pubunit is published by the same maintainer as publet, from schryer/pubunit, whose own supply chain is vetted; it forbids unsafe code."
+
+[[trusted.serde]]
+criteria = "safe-to-deploy"
+user-id = 3618 # David Tolnay (dtolnay)
+start = "2019-03-01"
+end = "2027-10-09"
+notes = "Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing, as pubrel does."
+
+[[trusted.serde_core]]
+criteria = "safe-to-deploy"
+user-id = 3618 # David Tolnay (dtolnay)
+start = "2025-09-13"
+end = "2027-10-09"
+notes = "Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing, as pubrel does."
+
+[[trusted.serde_derive]]
+criteria = "safe-to-deploy"
+user-id = 3618 # David Tolnay (dtolnay)
+start = "2019-03-01"
+end = "2027-10-09"
+notes = "Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing, as pubrel does."
+
+[[trusted.serde_json]]
+criteria = "safe-to-deploy"
+user-id = 3618 # David Tolnay (dtolnay)
+start = "2019-02-28"
+end = "2027-10-09"
+notes = "Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing, as pubrel does."
 
 [[trusted.syn]]
 criteria = "safe-to-deploy"

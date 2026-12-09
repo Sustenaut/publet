@@ -1,4 +1,0 @@
-{
-  "category": "security",
-  "change": "publet's builds, the release binaries included, leave out curve25519-dalek 5.0.0's AVX-512 backend (RUSTSEC-2026-0620), whatever target features are on: .cargo/config.toml forces its simd backend; deny.toml and OSV ignore that one advisory until 2026-12-14, and a scenario fails from that day"
-}
