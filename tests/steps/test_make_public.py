@@ -215,6 +215,43 @@ def make_unknown(runner, flag):
     runner.act("pub", "make-public", cid_of(b"nothing this project holds"), flag)
 
 
+@when(parsers.parse("I run make-public with {args}"))
+def run_with(runner, project, args):
+    import shlex  # noqa: PLC0415
+    words = [] if args == "nothing" else shlex.split(args)
+    words = [project.records.get(w, w) for w in words]
+    runner.act("pub", "make-public", *words)
+
+
+@given(parsers.parse('the publishing block\'s "{key}" is {value}'))
+def block_key(project, key, value):
+    config = project.config()
+    config["publishing"][key] = json.loads(value)
+    project.write_config(config)
+
+
+@given(parsers.parse('the author "{author}" has signed the claim "{name}" citing "{cited}" as evidence'))
+def an_evidence_claim(project, author, name, cited):
+    data = obj("claim.prose", project.key(author).cid, CREATED, [
+        ("class", text("empirical")), ("lang", text("en")), ("content", text(f"{name} rests on {cited}")),
+        ("scope", scope()), ("depends", head(4, 0)),
+        ("evidence", head(4, 1) + cbor_map([("kind", text("claim")), ("ref", text(project.records[cited]))])),
+    ])
+    project.sign(name, author, data)
+
+
+@given(parsers.parse('the author "{author}" has written the definition "{name}" without signing it'))
+def unsigned(project, author, name):
+    project.records[name] = project.put(claim(project.key(author).cid, f"{name} is a term", "definitional", []))
+
+
+@given("the list's entry is repeated")
+def repeated(project):
+    doc = json.loads(project.list_path.read_text())
+    doc["published"].append(doc["published"][0])
+    project.list_path.write_text(json.dumps(doc))
+
+
 @when("I verify the list")
 def verify(runner):
     runner.act("pub", "make-public", "--verify")

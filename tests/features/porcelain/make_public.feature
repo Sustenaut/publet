@@ -140,3 +140,63 @@ Feature: Make a signed record public, one record at a time
     Then it succeeds
     And the list publishes "M", flagged by a published annotation of "M" signed by "steward"
     And the checkout does not carry "P"
+
+  Scenario Outline: A command line pub cannot act on is refused with 2, saying why: <said>
+    When I run make-public with <args>
+    Then the exit code is 2
+    And stderr mentions "<said>"
+
+    Examples:
+      | args                     | said                                           |
+      | nothing                  | name a RECORD to publish, or --verify the list |
+      | "--frobnicate"           | unknown option --frobnicate                    |
+      | "A" "B"                  | is a second                                    |
+      | "--verify" "--yes"       | --verify only reads                            |
+      | "A" "--key-file"         | --key-file needs a FILE                        |
+
+  Scenario Outline: A publishing block pub cannot read is refused with 78, saying why: <said>
+    Given the publishing block's "<key>" is <value>
+    When I make "A" public with "--yes"
+    Then the exit code is 78
+    And stderr mentions "<said>"
+    And no list was written
+
+    Examples:
+      | key        | value                                                                            | said                                                   |
+      | version    | 2                                                                                | version must be 1                                      |
+      | publishers | []                                                                               | publishers must list the key objects                   |
+      | publishers | ["reader.david"]                                                                 | is not an identifier                                   |
+      | tenants    | [{"name": "a", "private": true}, {"name": "b", "private": true}]                 | exactly one private tenant and one public one          |
+      | tenants    | ["a", "b"]                                                                       | each tenant is                                         |
+      | elsewhere  | [{"url": "http://x.example", "objects": "o"}]                                    | each of elsewhere is                                   |
+
+  Scenario: A claim citing another claim as evidence waits for it to be published
+    Given the author "reader" has signed the claim "E" citing "A" as evidence
+    When I make "E" public with "--yes"
+    Then the exit code is 1
+    And stderr mentions the identifier of "A"
+    Given "A" is made public
+    When I make "E" public with "--yes"
+    Then it succeeds
+
+  Scenario: A record its author has not signed is not published
+    Given the author "reader" has written the definition "U" without signing it
+    When I make "U" public with "--yes"
+    Then the exit code is 1
+    And stderr mentions "has no signature by its author"
+    And no list was written
+
+  Scenario: A record listed twice fails the check
+    Given "A" is made public
+    And the list's entry is repeated
+    When I verify the list
+    Then it fails
+    And it prints "listed twice"
+
+  Scenario: The check names, in text, each link it hands to the caller
+    Given the project names another corpus whose public objects hold "A"
+    And "B" is made public
+    When I verify the list
+    Then it succeeds
+    And it prints "look up  "
+    And it prints "not on the list"
