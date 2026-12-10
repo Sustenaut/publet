@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-core 0.2.0 is released as publet-core-v0.2.0 from commit f3a9ed2337f6c22b042a12b548ec4af046986af0.",
+      "content": "publet-core 0.2.1 is released as publet-core-v0.2.1 from commit 9a4c074804577aa8e3b43bbf9472a92be476761f.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "publet-core",
-            "0.2.0",
+            "0.2.1",
             "",
             "",
-            "publet-core-v0.2.0",
-            "f3a9ed2337f6c22b042a12b548ec4af046986af0"
+            "publet-core-v0.2.1",
+            "9a4c074804577aa8e3b43bbf9472a92be476761f"
           ]
         ]
       },
-      "scope": "the published release publet-core-v0.2.0 of publet-core",
+      "scope": "the published release publet-core-v0.2.1 of publet-core",
       "sources": [
         {
           "ref": "publet-core",
-          "revision": "f3a9ed2337f6c22b042a12b548ec4af046986af0"
+          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-core 0.2.0 was released on 2026-11-02 from commit f3a9ed2337f6c22b042a12b548ec4af046986af0 with these changes.",
+      "content": "publet-core 0.2.1 was released on 2026-12-10 from commit 9a4c074804577aa8e3b43bbf9472a92be476761f with these changes.",
       "data": {
         "columns": [
           {
@@ -58,32 +58,36 @@
         "rows": [
           [
             "internal",
-            "The repository moved to the Sustenaut organization; its links and repository URL name Sustenaut/publet"
-          ],
-          [
-            "internal",
             "Update other crates the supply-chain audits cover"
           ],
           [
-            "changed",
-            "The object size limit, `cbor::MAX_OBJECT_BYTES`, is now 1,048,576 bytes (1 MiB), up from 65,536, so `cbor::decode` accepts larger objects"
+            "internal",
+            "pubkit is now pubrules: the repository runs on pubrules 0.43.0 (pubrules.json, ./pubrules, the managed workflows and test pins)"
+          ],
+          [
+            "fixed",
+            "the README and crate docs link to the specification at its new path, design/spec/specification.md"
+          ],
+          [
+            "internal",
+            "The supply-chain report lists curve25519-dalek 5.1.0, covered by a delta audit from 5.0.0"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-core-v0.2.0 of publet-core",
+      "scope": "the published release publet-core-v0.2.1 of publet-core",
       "sources": [
         {
           "ref": "publet-core",
-          "revision": "f3a9ed2337f6c22b042a12b548ec4af046986af0"
+          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-core 0.2.0 passed these security checks before release on 2026-11-02.",
+      "content": "publet-core 0.2.1 passed these security checks before release on 2026-12-10.",
       "data": {
         "columns": [
           {
@@ -115,28 +119,28 @@
             "supply-chain audits",
             "cargo vet --locked",
             "cargo-vet 0.10.2",
-            "Vetting Succeeded (73 fully audited, 4 partially audited, 151 exempted)"
+            "Vetting Succeeded (77 fully audited, 6 partially audited, 146 exempted)"
           ],
           [
             "check",
             "supply-chain reports current",
-            ".venv/bin/pubkit supply-chain --check publet-core publet-algorithms",
-            "pubkit 0.24.0",
+            ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
+            "pubrules 0.57.1",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
-            ".venv/bin/pubkit audit --check",
-            "pubkit 0.24.0",
-            "audit/publet-core-0.2.0.md: publet-core 0.2.0 audited on 2026-11-02 by rust-crate-quality against the current standard (bc3c5b6eeba4); 0 findings block a release"
+            ".venv/bin/pubrules audit --check",
+            "pubrules 0.57.1",
+            "audit/publet-core-0.2.1.md: publet-core 0.2.1 audited on 2026-12-10 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "263a4d951a0867d4bddc29dddd6d59427c78f9a7 (2026-11-02)"
+            "b6bd079d7ce4e1ea314929f0f34728f9a4bef488 (2026-12-10)"
           ],
           [
             "fact",
@@ -150,16 +154,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-core-v0.2.0 of publet-core",
+      "scope": "the published release publet-core-v0.2.1 of publet-core",
       "sources": [
         {
           "ref": "publet-core",
-          "revision": "f3a9ed2337f6c22b042a12b548ec4af046986af0"
+          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
         }
       ]
     }
   },
-  "created": "2026-11-02T00:00:00Z",
+  "created": "2026-12-10T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

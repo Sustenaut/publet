@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-cli 0.5.0 is released as v0.5.0 from commit 3aa4569ee97d3d456205bed30dfc69eeee60335c.",
+      "content": "publet-cli 0.5.1 is released as v0.5.1 from commit 9a4c074804577aa8e3b43bbf9472a92be476761f.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub",
-            "0.5.0",
+            "0.5.1",
             "pub --version",
-            "pub 0.5.0",
-            "v0.5.0",
-            "3aa4569ee97d3d456205bed30dfc69eeee60335c"
+            "pub 0.5.1",
+            "v0.5.1",
+            "9a4c074804577aa8e3b43bbf9472a92be476761f"
           ]
         ]
       },
-      "scope": "the published release v0.5.0 of publet-cli",
+      "scope": "the published release v0.5.1 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "3aa4569ee97d3d456205bed30dfc69eeee60335c"
+          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-cli 0.5.0 was released on 2026-11-26 from commit 3aa4569ee97d3d456205bed30dfc69eeee60335c with these changes.",
+      "content": "publet-cli 0.5.1 was released on 2026-12-10 from commit 9a4c074804577aa8e3b43bbf9472a92be476761f with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,33 @@
         ],
         "rows": [
           [
-            "changed",
-            "Keys and signatures are dated when they are made: pub sign --generate-key, --rotate and --target, and the signatures pub build --sign and pub publish make, set created to now (UTC, to the second) instead of a fixed 2026-09 instant. --created= still dates one, and PUB_CREATED in the environment pins every one. pub sign --restore-key without a committed key object now needs --created: for a key made by pub 0.4.1 or earlier without --created, --created=2026-09-16T00:00:00Z"
+            "added",
+            "A corpus fills its store from its committed objects/: every corpus command first adds each object the store lacks, checked against the identifier its file is named by (a mismatch is refused, naming the file), so a fresh clone holding only the signing key and author builds and publishes what the long-lived checkout does; `pub corpus import` runs the step on its own; a parent that is not checked out is named with the path corpus.json gives it"
+          ],
+          [
+            "added",
+            "pub make-public: publish one signed record once every record it links to is published, with a signed published annotation (spec Section 7.1), and --verify, the offline check of a project's list of published records"
           ],
           [
             "security",
-            "url 2.5.9, for RUSTSEC-2026-0592: a stack overflow in Url::origin() on nested blob: URLs"
+            "serde_json 1.0.157 (RUSTSEC-2026-0649, -0650 and -0659) and curve25519-dalek 5.1.0 (RUSTSEC-2026-0620, wrong results in its AVX-512 backend), with serde 1.0.230 and pin-project-lite 0.2.19 for the yanked serde 1.0.229 and pin-project-lite 0.2.17; the interim simd-only build setting and the advisory ignores are gone"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.5.0 of publet-cli",
+      "scope": "the published release v0.5.1 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "3aa4569ee97d3d456205bed30dfc69eeee60335c"
+          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-cli 0.5.0 passed these security checks before release on 2026-11-26.",
+      "content": "publet-cli 0.5.1 passed these security checks before release on 2026-12-10.",
       "data": {
         "columns": [
           {
@@ -111,28 +115,28 @@
             "supply-chain audits",
             "cargo vet --locked",
             "cargo-vet 0.10.2",
-            "Vetting Succeeded (73 fully audited, 4 partially audited, 152 exempted)"
+            "Vetting Succeeded (77 fully audited, 6 partially audited, 146 exempted)"
           ],
           [
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.45.0",
+            "pubrules 0.57.1",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.45.0",
-            "audit/publet-cli-0.5.0.md: publet-cli 0.5.0 audited on 2026-11-26 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.57.1",
+            "audit/publet-cli-0.5.1.md: publet-cli 0.5.1 audited on 2026-12-10 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "c9f6c91a44dbad9d71742329e9df061279f9c4be (2026-11-26)"
+            "b6bd079d7ce4e1ea314929f0f34728f9a4bef488 (2026-12-10)"
           ],
           [
             "fact",
@@ -146,16 +150,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.5.0 of publet-cli",
+      "scope": "the published release v0.5.1 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "3aa4569ee97d3d456205bed30dfc69eeee60335c"
+          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
         }
       ]
     }
   },
-  "created": "2026-11-26T00:00:00Z",
+  "created": "2026-12-10T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
