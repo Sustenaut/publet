@@ -197,6 +197,8 @@ pub revise CID [--data=FILE] [--source=REF]   # next version + supersedes, or no
 pub build [DIR] [--sign]    # compile named publet sources (in a corpus: unsigned drafts only)
 pub render SLUG [--check]   # run the render pipeline a publet names, once it checks out
 pub publish SLUG... | --all # sign, export, and record drafts; pin their accepted renderings
+pub make-public CID [--yes|--dry-run] [--key-file=FILE]   # publish one record whose links are published
+pub make-public --verify [--json]          # check the project's list of published records, offline
 pub myst SLUG --out=DIR --template=PATH   # a MyST project for a document
 pub bundle --out=DIR [--dir=DIR] [--base=URL] # reading data for a theme: a JSON bundle per object and per defined name
 pub corpus init [--parent=ALIAS=PATH]     # make this directory a corpus
@@ -345,6 +347,35 @@ rendering identical to the one already pinned files nothing. Documents
 cite their pipeline by lineage and pipelines state version constraints
 (`requires`) against tool lineages (`~ref`), so a tool upgrade revises the
 tool's identity claim and nothing else.
+
+**Making a record public.** Signing says who vouches for a record; it does
+not make the record public. A project keeps everything it signs in a
+private storage tenant and what it publishes in a public one, both named in
+the `publishing` block of its `pubrules.json` (version 1, which publet owns):
+`tenants` (one `{"name", "private": true}`, one `{"name", "private":
+false}`), `publishers` (the key objects allowed to sign a published record),
+`objects` and `blobs` (where its signed records and their files are on the
+machine), `list` (default `published.json`), `carried` (default
+`published/objects`) and `elsewhere` (other corpora whose public files count
+as published: `{"url", "objects"}`). `pub make-public CID` publishes one
+record, and only once every record it links to directly is published:
+`depends`, `evidence` naming a claim or a blob, a document's items, a
+relation's `from` and `to`, an annotation's `target`, and the blob a
+claim's `data` names (`basis`, external evidence and a claim's `medium`,
+which may be the paper itself, never block). A blob
+goes public under its identifier's name with its type's extension
+(`pub_sha2-256_<…>.pdf`), as an object goes under its identifier's, so
+either is found from the CID that cites it. It names any link that is not, and stops; otherwise
+it shows what becomes public (the record, its signatures, its author's key
+object, a document's renders), asks, and writes a signed `published`
+annotation (Section 7.1), adds the record to the list and carries the
+objects in the checkout, for a pull request. `pub make-public --verify`
+checks that list from the checkout alone, as CI does: each carried file
+against its name, each `published` annotation signed by a listed publisher,
+and every link published earlier in the list; a link the list does not
+settle is printed, with its addresses in the public tenants, for the caller
+to look up. Exit codes follow the pub* command-line rules (0, 1, 2, 65, 66,
+77, 78); the command does not use the pubcli crate yet.
 
 **Environments.** A pipeline names the environment it runs in: a publet
 listing its **host requirements** (what the machine must already have to

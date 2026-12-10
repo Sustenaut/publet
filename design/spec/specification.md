@@ -1792,6 +1792,16 @@ than as assertions.
 |---|---|---|---|
 | `timestamped` | `at`, `service`, `proof` | `attributive` | Section 10.5. A service asserts the object existed. |
 | `witnessed` | `generation`, `log_root`, `observed` | `empirical` | Section 14.1.2. Observable, and compared across witnesses. |
+| `published` | empty | `performative` | The signer makes `target` public. Saying it is the act. |
+
+A `published` annotation is the flag that a project has made `target`
+public. It names which record (`target`), and its header says when
+(`created`) and by whom (`author`); its `value` is empty. A project lists
+the keys whose `published` annotations it honours, and a reader honours one
+only from such a key. Publishing is final: copies spread, so a record is
+withdrawn by a `retracts` relation (Section 6), never by removing the flag.
+A `published` annotation links to its `target` without requiring `target` to
+have been published before it, because it is what makes `target` published.
 
 Implementations MUST NOT present raw annotation counts as a quality signal;
 annotations MUST be evaluated through a viewpoint before display (R7).

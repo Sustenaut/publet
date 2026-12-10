@@ -748,7 +748,8 @@ impl Annotation {
             | "triage"
             | "resolution"
             | "trusts"
-            | "assumes-accountability" => Class::Performative,
+            | "assumes-accountability"
+            | "published" => Class::Performative,
             "classifies" | "tagged" => Class::Definitional,
             "usage" | "affiliated" | "timestamped" => Class::Attributive,
             "personhood" => Class::Formal,

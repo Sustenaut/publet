@@ -25,6 +25,7 @@ mod document;
 mod domain;
 mod env;
 mod get;
+mod make_public;
 mod payload;
 mod policy;
 mod propose;
@@ -56,6 +57,7 @@ fn usage() -> ExitCode {
     eprintln!("  revise CID           publish the next version and its supersedes edge");
     eprintln!("  build [DIR]          compile named publet sources (in a corpus: drafts only)");
     eprintln!("  publish SLUG...|--all  sign, export, and record drafts; pin their renderings");
+    eprintln!("  make-public CID      publish one signed record whose links are all published");
     eprintln!("  render SLUG|CID      check, then run, the render pipeline a publet names");
     eprintln!(
         "  corpus init|status|upgrade|map|renderings|import   a corpus, its parents, its network"
@@ -94,6 +96,10 @@ async fn main() -> ExitCode {
     {
         eprintln!("{message}");
         return ExitCode::from(EXIT_USAGE);
+    }
+
+    if command == "make-public" {
+        return make_public::run(&rest);
     }
 
     let result = match command {

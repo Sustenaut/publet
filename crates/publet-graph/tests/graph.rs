@@ -474,6 +474,25 @@ fn class_rules_survive_out_of_order_insertion() {
 }
 
 #[test]
+fn a_published_flag_is_performative_and_takes_no_verdict() {
+    // Publishing a record is an act (Section 7.1): saying it does it, so
+    // there is nothing in it to affirm or deny.
+    let ka = author("K_a");
+    let mut g = Graph::new();
+    let (p, pb) = claim(&ka, "2026-09-12T10:00:00Z", "empirical", "measured", &[]);
+    add(&mut g, &p, &pb).unwrap();
+    let (flag, flagb) = annotation(&ka, "2026-09-12T10:01:00Z", "published", &p, &[]);
+    add(&mut g, &flag, &flagb).unwrap();
+    let (v, vb) = verdict(&ka, &flag, None);
+    assert!(matches!(
+        add(&mut g, &v, &vb).unwrap_err(),
+        GraphError::VerdictOnNonTruthApt {
+            class: "performative"
+        }
+    ));
+}
+
+#[test]
 fn class_identifiers_round_trip() {
     for id in [
         "formal",
