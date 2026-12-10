@@ -201,6 +201,7 @@ pub myst SLUG --out=DIR --template=PATH   # a MyST project for a document
 pub bundle --out=DIR [--dir=DIR] [--base=URL] # reading data for a theme: a JSON bundle per object and per defined name
 pub corpus init [--parent=ALIAS=PATH]     # make this directory a corpus
 pub corpus status | upgrade [ALIAS]       # is a parent newer than the pin; re-pin
+pub corpus import                         # fill the store from the committed objects/
 pub corpus map [--format=mermaid|dot|json] # the publet network across corpora
 pub corpus renderings [--prune]           # pinned renderings; drop inactive kept outputs
 pub env build|status|path SLUG            # provision the toolchain a pipeline runs in
@@ -319,6 +320,19 @@ own key; a parent hands curation of a lineage to a child's key with
 `pub delegate`, without which the child's new versions are proposals
 (Sections 6, 10.6). This repository's own publets live in `corpus/`, built
 on `publet-corpus`.
+
+**A fresh checkout needs only the key.** `objects/` is the corpus; the
+store in `.publet/` is a cache of it. Every corpus command first adds to
+the store each committed object it lacks, after checking that the file
+hashes to the identifier it is named by, and refuses, naming the file, one
+that does not. So a clone holding only `.publet/signing.key` and the
+`author` line of `.publet/config` builds and publishes exactly what the
+checkout that made the objects would, and a release job needs no copy of
+anyone's store. Import never writes to `objects/`, and leaves out what
+`.draft-discards` lists. `pub corpus import` runs the same step on its own
+and reports what it added. Opening a corpus, even for `pub read`, may
+so write to the store, and never to anything else. A parent is read from
+its own `objects/` and must be checked out where `corpus.json` says.
 
 **Build freely, publish deliberately.** In a corpus, `pub build` and
 `pub render` are a workshop: drafts are unsigned, stay in the workspace,

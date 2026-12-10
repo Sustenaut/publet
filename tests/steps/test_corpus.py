@@ -7,6 +7,7 @@ workspace and key, as a parent corpus and a project corpus would have.
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then, when
@@ -309,3 +310,81 @@ def child_accepted(result):
     assert result.returncode == 0, result.stderr
     assert "unsigned" not in result.stderr, result.stderr
 
+
+
+# --- a fresh checkout: the store rebuilt from objects/ -------------------------
+
+
+@when("I check the child out afresh, with only its key and author")
+def fresh_checkout(corpora):
+    """What a clone gives a release job: every committed file, and of the
+    workspace only the secret key and the `author` line it is configured with."""
+    fresh = corpora.runner.cwd / "fresh"
+    shutil.copytree(corpora.child, fresh, ignore=shutil.ignore_patterns(".publet"))
+    (fresh / ".publet").mkdir()
+    shutil.copy2(corpora.child / ".publet" / "signing.key", fresh / ".publet" / "signing.key")
+    config = (corpora.child / ".publet" / "config").read_text().splitlines()
+    (fresh / ".publet" / "config").write_text(
+        "".join(line + "\n" for line in config if line.startswith("author=")))
+    corpora.fresh = fresh
+
+
+@when("the child's publet is retitled and I publish both checkouts")
+def retitle_both(corpora):
+    body = {**doc(*corpora.refs), "title": "A project doc, revised"}
+    for where in (corpora.child, corpora.fresh):
+        corpora.source(where, "doc", body)
+        corpora.published(where)
+
+
+@then("both checkouts hold the same objects and the same lock")
+def same_objects(corpora):
+    def objects(where: Path) -> dict[str, bytes]:
+        return {p.name: p.read_bytes() for p in (where / "objects").glob("*.cbor")}
+    long_lived, fresh = objects(corpora.child), objects(corpora.fresh)
+    assert sorted(long_lived) == sorted(fresh), set(long_lived) ^ set(fresh)
+    assert long_lived == fresh
+    assert corpora.lock(corpora.child) == corpora.lock(corpora.fresh)
+
+
+@when("one committed object of the fresh checkout is altered")
+def alter_object(corpora):
+    path = corpora.lock(corpora.fresh)["publets"][0]["cid"].replace(":", "_") + ".cbor"
+    target = corpora.fresh / "objects" / path
+    data = bytearray(target.read_bytes())
+    data[-1] ^= 0x01
+    target.write_bytes(bytes(data))
+    corpora.altered = target.name
+
+
+@when("I build the fresh checkout", target_fixture="result")
+def build_fresh(corpora):
+    return corpora.pub(corpora.fresh, "build")
+
+
+@then("stderr names the altered object's file")
+def names_altered(corpora, result):
+    assert corpora.altered in result.stderr, result.stderr
+    assert "does not hash to" in result.stderr, result.stderr
+
+
+@when("I import the fresh checkout's objects twice", target_fixture="imports")
+def import_twice(corpora):
+    return [corpora.ok(corpora.fresh, "corpus", "import").stdout for _ in range(2)]
+
+
+@then("the first import added every committed object and the second none")
+def imported_once(corpora, imports):
+    committed = len(list((corpora.fresh / "objects").glob("*.cbor")))
+    assert imports[0].startswith(f"imported {committed} object(s)"), imports[0]
+    assert imports[1].startswith("imported 0 object(s)"), imports[1]
+    assert imports[1].rstrip().endswith(f"{committed} already held"), imports[1]
+
+
+@when("I build the child with the parent directory moved away", target_fixture="result")
+def build_without_parent(corpora):
+    corpora.parent.rename(corpora.parent.with_name("away"))
+    try:
+        return corpora.pub(corpora.child, "build")
+    finally:
+        corpora.parent.with_name("away").rename(corpora.parent)

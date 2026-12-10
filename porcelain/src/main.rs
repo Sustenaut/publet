@@ -57,7 +57,9 @@ fn usage() -> ExitCode {
     eprintln!("  build [DIR]          compile named publet sources (in a corpus: drafts only)");
     eprintln!("  publish SLUG...|--all  sign, export, and record drafts; pin their renderings");
     eprintln!("  render SLUG|CID      check, then run, the render pipeline a publet names");
-    eprintln!("  corpus init|status|upgrade|map|renderings   a corpus, its parents, its network");
+    eprintln!(
+        "  corpus init|status|upgrade|map|renderings|import   a corpus, its parents, its network"
+    );
     eprintln!("  delegate --to=KEY    authorize another key to continue this key's lineages");
     eprintln!("  env build|status|path SLUG   provision the pinned toolchain a pipeline runs in");
     eprintln!("  myst SLUG|CID        write a MyST project for a document");
