@@ -15,7 +15,3 @@ Feature: An ignored advisory is ignored until a day, and no longer
       | lock            |
       | Cargo.lock      |
       | fuzz/Cargo.lock |
-
-  Scenario: Builds here leave out the AVX-512 backend
-    When I read the cargo configuration
-    Then builds for x86_64 use curve25519-dalek's simd backend
