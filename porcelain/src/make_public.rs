@@ -12,6 +12,8 @@
 //! | `depends` | yes |
 //! | `evidence` naming a claim or a blob | yes |
 //! | `evidence` naming something external | no |
+//! | a claim's `data` blob | yes |
+//! | a claim's `medium` blob | no: it may be the paper itself |
 //! | a document's items | yes |
 //! | a relation's `from` and `to` | yes, both |
 //! | an annotation's `target` | yes, except a `published` one's |
@@ -545,8 +547,10 @@ pub(crate) struct Link {
 }
 
 /// A record's direct links that must be published first, per the table in
-/// this module's documentation: and the blob its `data` (or `medium`)
-/// names, which a reader needs to check the claim as much as `depends`.
+/// this module's documentation: and the blob a claim's `data` names, which a
+/// reader needs to check the claim as much as `depends`. A claim's `medium`
+/// never blocks: an extract's medium may be the paper itself, which a
+/// project may not publish.
 pub(crate) fn links(object: &Object) -> Vec<Link> {
     let body = object.body();
     let mut out: Vec<Link> = Vec::new();
@@ -579,21 +583,18 @@ pub(crate) fn links(object: &Object) -> Vec<Link> {
                     }
                 }
             }
-            for field in ["data", "medium"] {
-                let Some(file) = body.get(field) else {
-                    continue;
-                };
-                if let Some(cid) = file.get("ref").and_then(Value::as_text) {
-                    let name = file
-                        .get("media")
-                        .and_then(Value::as_text)
-                        .and_then(media_ext)
-                        .map(|ext| blob_name(cid, ext));
-                    out.push(Link {
-                        cid: cid.to_owned(),
-                        name,
-                    });
-                }
+            if let Some(file) = body.get("data")
+                && let Some(cid) = file.get("ref").and_then(Value::as_text)
+            {
+                let name = file
+                    .get("media")
+                    .and_then(Value::as_text)
+                    .and_then(media_ext)
+                    .map(|ext| blob_name(cid, ext));
+                out.push(Link {
+                    cid: cid.to_owned(),
+                    name,
+                });
             }
         }
         "doc" => {

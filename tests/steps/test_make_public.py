@@ -131,6 +131,17 @@ def a_data_claim(project, author, name, blob):
     project.sign(name, author, data)
 
 
+@given(parsers.parse('the author "{author}" has signed the claim "{name}" whose medium is "{blob}"'))
+def a_medium_claim(project, author, name, blob):
+    data = obj("claim.prose", project.key(author).cid, CREATED, [
+        ("class", text("attributive")), ("lang", text("en")), ("content", text(f"{name} is read from a paper")),
+        ("scope", scope()), ("depends", head(4, 0)),
+        ("medium", cbor_map([("media", text("application/pdf")), ("ref", text(project.records[blob])),
+                             ("size", uint(project.sizes[blob]))])),
+    ])
+    project.sign(name, author, data)
+
+
 @then(parsers.parse('the list publishes "{name}" as content named from its identifier with "{ext}"'))
 def content_named(project, name, ext):
     (entry,) = project.entries()

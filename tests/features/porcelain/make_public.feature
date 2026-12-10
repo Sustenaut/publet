@@ -132,3 +132,11 @@ Feature: Make a signed record public, one record at a time
     And I make "D" public with "--yes"
     Then it succeeds
     And the list publishes "P" then "D"
+
+  Scenario: A claim whose medium is a blob is published without it, as the paper may stay private
+    Given the project holds the PDF "P" in its blobs directory
+    And the author "reader" has signed the claim "M" whose medium is "P"
+    When I make "M" public with "--yes"
+    Then it succeeds
+    And the list publishes "M", flagged by a published annotation of "M" signed by "steward"
+    And the checkout does not carry "P"
