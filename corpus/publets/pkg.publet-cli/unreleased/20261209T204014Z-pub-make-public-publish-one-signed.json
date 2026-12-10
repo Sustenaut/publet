@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "pub make-public: publish one signed record once every record it links to is published, with a signed published annotation (spec Section 7.1), and --verify, the offline check of a project's list of published records"
-}
