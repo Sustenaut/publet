@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "The supply-chain report lists curve25519-dalek 5.1.0, covered by a delta audit from 5.0.0"
+}
