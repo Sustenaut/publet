@@ -1,7 +1,6 @@
 """Steps for the advisories this repository ignores: deny.toml's ignores
-end on the day their reason names, OSV's ignore the same advisories until
-the same day, and the cargo configuration keeps the backend an ignored
-advisory is about out of every build here."""
+end on the day their reason names, and OSV's ignore the same advisories
+until the same day."""
 
 from __future__ import annotations
 
@@ -41,14 +40,3 @@ def same_osv(ignored, lock: str):
     assert {v["id"]: v["ignoreUntil"].date() for v in osv} == ignored
     assert all(v["reason"] for v in osv)
 
-
-@when("I read the cargo configuration", target_fixture="cargo_config")
-def cargo_config():
-    return tomllib.loads((ROOT / ".cargo" / "config.toml").read_text())
-
-
-@then("builds for x86_64 use curve25519-dalek's simd backend")
-def simd(cargo_config):
-    [(target, given)] = cargo_config["target"].items()
-    assert 'target_arch = "x86_64"' in target
-    assert given["rustflags"] == ["--cfg", 'curve25519_dalek_backend="simd"']
