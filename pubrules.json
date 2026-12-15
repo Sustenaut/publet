@@ -10,13 +10,13 @@
       "cross-test-args": "--workspace --all-features"
     },
     "release": {
-      "pubrel": "0.9.1"
+      "pubrel": "0.9.2"
     },
     "tools": [
       {
         "crate": "publet-cli",
         "git": "https://github.com/Sustenaut/publet",
-        "tag": "v0.5.0"
+        "tag": "publet-core-v0.2.1"
       }
     ]
   },
