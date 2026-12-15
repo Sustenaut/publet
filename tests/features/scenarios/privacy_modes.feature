@@ -12,7 +12,7 @@ Feature: The mode in use is visible, not assumed
     Given a workspace containing the cohort claim
     When I ask why
     Then it prints "locally"
-    And it prints "policy pub:sha2-256:"
+    And it prints "policy pub:sha2-384:"
 
   Scenario: Syncing says what it disclosed
     Given a workspace containing the cohort claim

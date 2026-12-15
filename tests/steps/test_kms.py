@@ -1,0 +1,225 @@
+"""Steps for `pub key new --kms`, `pub sign --prepare/--attach` and
+`pub key succeed`. The KMS here is a stand-in: Python's cryptography holds
+an ML-DSA-87 key and signs the mu each request carries, as Cloud KMS signs
+`digest.externalMu`. Signatures are checked with the same library, not with
+publet's code."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PrivateKey, MLDSA87PublicKey
+from pytest_bdd import given, parsers, scenarios, then, when
+
+from support.objects import cid_of
+
+scenarios("../features/porcelain/kms_keys.feature")
+
+KEY_REF = ("projects/p/locations/europe-north1/keyRings/release-keys/"
+           "cryptoKeys/release-test-schryer/cryptoKeyVersions/1")
+VERIFIERS = {"mldsa87": MLDSA87PublicKey, "ed25519": Ed25519PublicKey}
+
+
+def _ok(out) -> str:
+    assert out.code == 0, out.stderr
+    return out.stdout
+
+
+def _config(runner) -> dict[str, str]:
+    lines = (runner.cwd / ".publet" / "config").read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+def _read(runner, cid: str) -> dict:
+    return json.loads(_ok(runner.run("pub", "read", "--json", cid)))
+
+
+def _signed_message(purpose: str, target: bytes) -> bytes:
+    return b"pub/v1/sig\x00" + purpose.encode() + b"\x00" + target
+
+
+def _mu(public_key: bytes, message: bytes) -> bytes:
+    """FIPS 204's external mu, with the empty context."""
+    tr = hashlib.shake_256(public_key).digest(64)
+    return hashlib.shake_256(tr + b"\x00\x00" + message).digest(64)
+
+
+# --- Given -----------------------------------------------------------------
+
+@given("a workspace", target_fixture="ws")
+def workspace(runner) -> dict:
+    _ok(runner.run("pub", "init"))
+    return {}
+
+
+@given("an ML-DSA-87 key a KMS holds")
+def kms_key(runner, ws):
+    ws["kms"] = MLDSA87PrivateKey.generate()
+    (runner.cwd / "kms.pub").write_bytes(ws["kms"].public_key().public_bytes_raw())
+
+
+@given("a file of 32 bytes posing as a KMS key's public key")
+def short_key(runner, ws):
+    (runner.cwd / "kms.pub").write_bytes(bytes(32))
+
+
+def _claim(runner, ws):
+    ws["claim"] = _ok(runner.run("pub", "compose", "--class=normative", "--scope=unconditional",
+                                 "--content=Trays rest on the lowest shelf.")).split()[0]
+
+
+@given("a workspace whose author is a KMS key, and a claim it composed", target_fixture="ws")
+def kms_workspace(runner) -> dict:
+    ws = workspace(runner)
+    kms_key(runner, ws)
+    _ok(runner.run("pub", "key", "new", f"--kms={KEY_REF}", "--public-key=kms.pub",
+                   "--principal=organization"))
+    _claim(runner, ws)
+    return ws
+
+
+@given("a workspace with a local key, and a claim it composed", target_fixture="ws")
+def local_workspace(runner) -> dict:
+    ws = workspace(runner)
+    _ok(runner.run("pub", "sign", "--generate-key", "--principal=human"))
+    ws["old"] = _config(runner)["author"]
+    _claim(runner, ws)
+    return ws
+
+
+# --- When ------------------------------------------------------------------
+
+@when(parsers.parse('I run pub key "{args}"'))
+def run_pub(runner, ws, args: str):
+    argv = args.replace("{claim}", ws.get("claim", "")).split()
+    ws["result"] = runner.act("pub", *argv)
+
+
+@when("I register the KMS key")
+def register(runner, ws):
+    runner.act("pub", "key", "new", f"--kms={KEY_REF}", "--public-key=kms.pub",
+               "--principal=organization")
+
+
+@when("I succeed the workspace's key with the KMS key")
+def succeed_with_kms(runner, ws):
+    runner.act("pub", "key", "succeed", f"--kms={KEY_REF}", "--public-key=kms.pub",
+               "--principal=organization")
+
+
+def _prepare_sign_attach(runner, ws, purpose: str, target: str, other: bool):
+    request = _ok(runner.run("pub", "sign", "--prepare", f"--purpose={purpose}",
+                             f"--target={target}"))
+    (runner.cwd / "request.json").write_text(request)
+    mu = bytes.fromhex(json.loads(request)["mu"])
+    if other:
+        public = ws["kms"].public_key().public_bytes_raw()
+        mu = _mu(public, _signed_message(purpose, b"other bytes"))
+    signature = ws["kms"].sign_mu(mu)
+    runner.act("pub", "sign", "--attach", "--request=request.json",
+               f"--signature={signature.hex()}")
+
+
+@when(parsers.parse('I prepare the claim\'s "{purpose}" signature, the KMS signs its mu, and I attach it'))
+def attach_claim(runner, ws, purpose: str):
+    _prepare_sign_attach(runner, ws, purpose, ws["claim"], other=False)
+
+
+@when(parsers.parse('I prepare the claim\'s "{purpose}" signature, the KMS signs other bytes, '
+                    'and I attach it'))
+def attach_other(runner, ws, purpose: str):
+    _prepare_sign_attach(runner, ws, purpose, ws["claim"], other=True)
+
+
+@when(parsers.parse('I prepare the new key\'s "{purpose}" signature, the KMS signs its mu, '
+                    'and I attach it'))
+def attach_rotation(runner, ws, purpose: str):
+    _prepare_sign_attach(runner, ws, purpose, _config(runner)["author"], other=False)
+
+
+# --- Then ------------------------------------------------------------------
+
+@then(parsers.parse('the workspace\'s author is an "{alg}" key named by "{hash_alg}"'))
+def author_alg(runner, alg: str, hash_alg: str):
+    author = _config(runner)["author"]
+    assert author.startswith(f"pub:{hash_alg}:"), author
+    key = _read(runner, author)["object"]
+    assert key["type"] == "key" and key["body"]["alg"] == alg, key
+
+
+@then("the workspace's author is the KMS key")
+def author_is_kms(runner, ws):
+    key = _read(runner, _config(runner)["author"])["object"]
+    assert key["body"]["alg"] == "mldsa87"
+    assert bytes.fromhex(key["body"]["pubkey"]["$bytes"]) == ws["kms"].public_key().public_bytes_raw()
+
+
+@then("the workspace holds no secret")
+def no_secret(runner):
+    assert not (runner.cwd / ".publet" / "signing.key").exists()
+
+
+@then("the workspace's key-ref is the KMS key version")
+def key_ref(runner):
+    assert _config(runner)["key-ref"] == KEY_REF
+
+
+@then(parsers.parse('reading the claim as JSON gives the signature "{status}"'))
+def claim_signature(runner, ws, status: str):
+    assert _read(runner, ws["claim"])["signature"] == status
+
+
+@then("the request names the claim, the purpose and the KMS key, with a mu this suite computed")
+def request_fields(runner, ws):
+    request = json.loads(ws["result"].stdout)
+    assert list(request) == ["version", "message_id", "purpose", "key_ref", "algorithm",
+                             "public_key", "mu"]
+    assert request["message_id"] == ws["claim"]
+    assert request["purpose"] == "authored" and request["key_ref"] == KEY_REF
+    public = bytes.fromhex(request["public_key"])
+    assert public == ws["kms"].public_key().public_bytes_raw()
+    claim = _held_bytes(runner, ws["claim"])
+    assert request["mu"] == _mu(public, _signed_message("authored", claim)).hex()
+
+
+def _held_bytes(runner, cid: str) -> bytes:
+    out = runner.run("pub-cat", "--store=.publet/objects.redb", cid)
+    assert out.code == 0, out.stderr
+    data = out.out
+    assert cid_of(data, cid.split(":")[1]) == cid
+    return data
+
+
+def _rotation_signers(runner, new: str) -> set[str]:
+    """The keys whose `rotation` signature over the new key's object
+    verifies, checked here with Python's cryptography."""
+    listed = _ok(runner.run("pub-store", "--store=.publet/objects.redb", "list")).split()
+    target = _held_bytes(runner, new)
+    signers = set()
+    for cid in listed:
+        obj = _read(runner, cid)["object"]
+        body = obj["body"]
+        if obj["type"] != "sig" or body.get("target") != new or body.get("purpose") != "rotation":
+            continue
+        key = _read(runner, obj["author"])["object"]["body"]
+        assert body["alg"] == key["alg"]
+        VERIFIERS[key["alg"]].from_public_bytes(bytes.fromhex(key["pubkey"]["$bytes"])).verify(
+            bytes.fromhex(body["value"]["$bytes"]), _signed_message("rotation", target))
+        signers.add(obj["author"])
+    return signers
+
+
+@then(parsers.parse('the new key rotates the old one, signed by both for "{purpose}"'))
+def rotated_by_both(runner, ws, purpose: str):
+    new = _config(runner)["author"]
+    assert _read(runner, new)["object"]["body"]["rotates"] == ws["old"]
+    assert _rotation_signers(runner, new) == {ws["old"], new}
+
+
+@then("the new key rotates the old one, signed by the old key alone")
+def rotated_by_old(runner, ws):
+    new = _config(runner)["author"]
+    assert _read(runner, new)["object"]["body"]["rotates"] == ws["old"]
+    assert _rotation_signers(runner, new) == {ws["old"]}

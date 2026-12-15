@@ -697,7 +697,7 @@ impl Store {
             };
             if !cid.verifies(value.value()) {
                 out.push(Corruption {
-                    actual: Cid::of(value.value(), HashAlg::Sha2_256).to_string(),
+                    actual: Cid::of(value.value(), cid.alg()).to_string(),
                     stored_as,
                 });
             }

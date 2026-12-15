@@ -123,7 +123,7 @@ fn build_and_adopt(ws: &Workspace, args: &[String]) -> Result<(), String> {
         .field("independence_distance", Value::Uint(independence_distance))
         .build()
         .map_err(|e| e.to_string())?;
-    let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    let cid = Cid::of(&bytes, HashAlg::DEFAULT);
     store.put(&cid, &bytes).map_err(|e| e.to_string())?;
     ws.set("policy", &cid.to_string())?;
 

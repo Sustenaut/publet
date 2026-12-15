@@ -109,12 +109,30 @@ pub fn from_dir(dir: &Path) -> Result<Graph, LoadError> {
             || path.display().to_string(),
             |n| n.to_string_lossy().into_owned(),
         );
-        let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+        let cid = cid_of_file(&path, &bytes);
         items.push((name, cid, bytes));
     }
     let graph = build(&items)?;
     report(&graph);
     Ok(graph)
+}
+
+/// The identifier `bytes` hash to under the algorithm `path`'s file name
+/// names, as an object file is named (`pub_sha2-384_<digest>.cbor`): an
+/// object named by `sha2-384` is identified by it, one named by legacy
+/// `sha2-256` by that. A file whose name is no identifier is hashed with
+/// `sha2-256`, as every object file was before `sha2-384` (Section 4.2).
+///
+/// The identifier is the one the bytes have, not the one the name spells:
+/// a misnamed file is found out by whoever compares the two.
+#[must_use]
+pub fn cid_of_file(path: &Path, bytes: &[u8]) -> Cid {
+    let alg = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .and_then(|s| s.replace('_', ":").parse::<Cid>().ok())
+        .map_or(HashAlg::Sha2_256, |named| named.alg());
+    Cid::of(bytes, alg)
 }
 
 /// Index named objects, leaving out what is inadmissible given the rest.

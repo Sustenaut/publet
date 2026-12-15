@@ -829,7 +829,7 @@ fn publish(project: &Project, options: &Options) -> Result<u8, Failure> {
     }
 
     // Step 3: the signed `published` annotation.
-    let (seed, key) = publisher(project, &finder, options.key_file.as_deref())?;
+    let (seed, key, alg) = publisher(project, &finder, options.key_file.as_deref())?;
     let created = crate::sign::created();
     let bytes = Object::builder("claim.annotation", &key)
         .created(&created)
@@ -839,18 +839,18 @@ fn publish(project: &Project, options: &Options) -> Result<u8, Failure> {
         .field("value", Value::Map(BTreeMap::new()))
         .build()
         .map_err(|e| Failure::BadData(e.to_string()))?;
-    let published = Cid::of(&bytes, HashAlg::Sha2_256);
-    let sig_value = publet_core::sign(SigAlg::Ed25519, &seed, AUTHORED, &bytes)
+    let published = Cid::of(&bytes, HashAlg::DEFAULT);
+    let sig_value = publet_core::sign(alg, &seed, AUTHORED, &bytes)
         .map_err(|e| Failure::BadData(e.to_string()))?;
     let sig_bytes = Object::builder("sig", &key)
         .created(&created)
         .field("target", Value::Text(published.to_string()))
-        .field("alg", Value::Text("ed25519".to_owned()))
+        .field("alg", Value::Text(alg.id().to_owned()))
         .field("value", Value::Bytes(sig_value))
         .field("purpose", Value::Text(AUTHORED.to_owned()))
         .build()
         .map_err(|e| Failure::BadData(e.to_string()))?;
-    let sig = Cid::of(&sig_bytes, HashAlg::Sha2_256);
+    let sig = Cid::of(&sig_bytes, HashAlg::DEFAULT);
 
     // Step 4: carry the files in the checkout, and list the record.
     std::fs::create_dir_all(&project.carried).map_err(|e| Failure::BadData(e.to_string()))?;
@@ -914,13 +914,14 @@ fn short(cid: &str) -> String {
         .collect()
 }
 
-/// The publisher's secret and key object: `--key-file`, or this
-/// workspace's key. Its key object must be one the project lists.
+/// The publisher's secret, key object and the algorithm it states:
+/// `--key-file`, or this workspace's key. Its key object must be one the
+/// project lists.
 fn publisher(
     project: &Project,
     finder: &Finder<'_>,
     key_file: Option<&Path>,
-) -> Result<([u8; 32], String), Failure> {
+) -> Result<([u8; 32], String, SigAlg), Failure> {
     let path = key_file.map_or_else(
         || project.root.join(crate::workspace::DIR).join("signing.key"),
         Path::to_path_buf,
@@ -928,14 +929,12 @@ fn publisher(
     let seed = crate::sign::read_seed(&path).map_err(|e| {
         Failure::NoInput(format!("{e}; pass --key-file FILE, a publisher's secret"))
     })?;
-    let public = publet_core::verifying_key(SigAlg::Ed25519, &seed)
-        .map_err(|e| Failure::BadData(e.to_string()))?;
     for key in &project.publishers {
         if let Some(o) = finder.object(key)
-            && o.kind() == "key"
-            && o.body().get("pubkey").and_then(Value::as_bytes) == Some(public.as_slice())
+            && let Some((alg, stated)) = publet_graph::key_of(&o)
+            && publet_core::verifying_key(alg, &seed).is_ok_and(|held| held == stated)
         {
-            return Ok((seed, key.clone()));
+            return Ok((seed, key.clone(), alg));
         }
     }
     Err(Failure::Denied(format!(
@@ -1186,12 +1185,9 @@ fn signed(
         ));
     }
     let key = object(author)?;
-    let public = key
-        .body()
-        .get("pubkey")
-        .and_then(Value::as_bytes)
-        .filter(|_| key.kind() == "key")
-        .ok_or_else(|| format!("{author} is not a key object"))?;
+    if publet_graph::key_of(&key).is_none() {
+        return Err(format!("{author} is not a key object"));
+    }
     let target = carried(cid)?;
     for f in entry.files.iter().filter(|f| f.role == Role::Signature) {
         let Ok(sig) = object(&f.cid) else { continue };
@@ -1202,15 +1198,7 @@ fn signed(
         {
             continue;
         }
-        let value = body
-            .get("value")
-            .and_then(Value::as_bytes)
-            .unwrap_or_default();
-        let purpose = body
-            .get("purpose")
-            .and_then(Value::as_text)
-            .unwrap_or_default();
-        if publet_core::verify(SigAlg::Ed25519, public, value, purpose, AUTHORED, &target).is_ok() {
+        if publet_graph::signature_verifies(&key, &sig, AUTHORED, &target) {
             return Ok(());
         }
     }

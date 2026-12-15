@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pub makes new keys ML-DSA-87 and names new objects by sha2-384, so the same input now composes to new identifiers: every fact composed with an earlier pub keeps its own, and a corpus rebuilt over it keeps every unchanged object. A key made earlier stays Ed25519 and still signs and verifies. .publet/signing.key now names its algorithm (mldsa87:<hex>); hexadecimal alone is still an Ed25519 secret. Generation records hold 640 members, sized for sha2-384 identifiers. ML-DSA-87 signing is hedged, so two checkouts publishing the same objects now sign them differently. pub-sign signs with ML-DSA-87 unless --legacy asks for Ed25519"
+}

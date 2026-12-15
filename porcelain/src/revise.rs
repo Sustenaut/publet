@@ -121,7 +121,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     };
 
     let relation = supersedes(&author, &created, &cid, &old_cid)?;
-    let relation_cid = Cid::of(&relation, HashAlg::Sha2_256);
+    let relation_cid = Cid::of(&relation, HashAlg::DEFAULT);
 
     // Offer the new version first so the relation's `from` resolves, but
     // offer the relation before telling anyone about either: a version no

@@ -12,6 +12,7 @@ import json
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PublicKey
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from support import family_vectors as fv
@@ -918,11 +919,16 @@ def _assert_signed(runner, objects_dir, generation: str, purpose: str):
     sig = read(signers[0])["object"]
     assert sig["author"] == bundle["object"]["author"]
     assert sig["body"]["purpose"] == purpose and sig["body"]["target"] == generation
-    key = read(sig["author"])["object"]["body"]["pubkey"]["$bytes"]
+    key_body = read(sig["author"])["object"]["body"]
+    key = key_body["pubkey"]["$bytes"]
     record = (objects_dir / (generation.replace(":", "_") + ".cbor")).read_bytes()
     message = runner.run("pub-sign", f"--purpose={purpose}", "--message", stdin=record)
     assert message.code == 0, message.stderr
-    Ed25519PublicKey.from_public_bytes(bytes.fromhex(key)).verify(
+    # Verified by Python's cryptography, under the algorithm the key states,
+    # which the signature names too: not by publet's own code.
+    verifier = {"mldsa87": MLDSA87PublicKey, "ed25519": Ed25519PublicKey}[key_body["alg"]]
+    assert sig["body"]["alg"] == key_body["alg"]
+    verifier.from_public_bytes(bytes.fromhex(key)).verify(
         bytes.fromhex(sig["body"]["value"]["$bytes"]), bytes.fromhex(message.stdout.strip()))
     return signers[0]
 
@@ -951,7 +957,7 @@ def _bundles_of_cached(runner, corpus):
     return lambda cid: json.loads((bundles / "o" / f"{cid}.json").read_text())
 
 
-# `pub` keeps each record to 900 members, far inside the 1 MiB object limit.
+# `pub` keeps each record to 640 members, far inside the 1 MiB object limit.
 OBJECT_LIMIT = 64 * 1024
 
 

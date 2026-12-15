@@ -604,30 +604,9 @@ impl Graph {
     /// Whether `sig` is a valid signature over `target` for `purpose`, by
     /// the key its own `author` names, against that key's held object.
     fn verifies(&self, sig: &Object, target: &Object, purpose: &str) -> bool {
-        let Some(key) = self.objects.get(&sig.author().to_string()) else {
-            return false;
-        };
-        let text =
-            |o: &Object, k: &str| o.body().get(k).and_then(Value::as_text).map(str::to_owned);
-        if key.kind() != "key" || text(key, "alg").as_deref() != Some("ed25519") {
-            return false;
-        }
-        let (Some(Value::Bytes(public)), Some(Value::Bytes(value))) =
-            (key.body().get("pubkey"), sig.body().get("value"))
-        else {
-            return false;
-        };
-        text(sig, "purpose").is_some_and(|found| {
-            publet_core::verify(
-                SigAlg::Ed25519,
-                public,
-                value,
-                &found,
-                purpose,
-                target.bytes(),
-            )
-            .is_ok()
-        })
+        self.objects
+            .get(&sig.author().to_string())
+            .is_some_and(|key| signature_verifies(key, sig, purpose, target.bytes()))
     }
 
     /// Every `sig` object in this graph whose `target` is `target`, whoever
@@ -657,14 +636,6 @@ impl Graph {
         let Some(key_object) = self.objects.get(&key.to_string()) else {
             return false;
         };
-        let text =
-            |o: &Object, k: &str| o.body().get(k).and_then(Value::as_text).map(str::to_owned);
-        if key_object.kind() != "key" || text(key_object, "alg").as_deref() != Some("ed25519") {
-            return false;
-        }
-        let Some(Value::Bytes(public)) = key_object.body().get("pubkey") else {
-            return false;
-        };
         let Some(target_object) = self.objects.get(&target.to_string()) else {
             return false;
         };
@@ -672,11 +643,8 @@ impl Graph {
         self.objects.values().any(|o| {
             o.kind() == "sig"
                 && o.author() == key
-                && text(o, "target").as_deref() == Some(target_text.as_str())
-                && matches!(o.body().get("value"), Some(Value::Bytes(value))
-                    if text(o, "purpose").is_some_and(|found| publet_core::verify(
-                        SigAlg::Ed25519, public, value, &found, purpose, target_object.bytes(),
-                    ).is_ok()))
+                && o.body().get("target").and_then(Value::as_text) == Some(target_text.as_str())
+                && signature_verifies(key_object, o, purpose, target_object.bytes())
         })
     }
 
@@ -1146,4 +1114,49 @@ impl Graph {
             .filter_map(|s| s.parse::<Cid>().ok())
             .collect()
     }
+}
+
+/// The algorithm and public key a `key` object states (Section 10.1), when
+/// it is a key object naming an algorithm this build knows: `mldsa87`, or
+/// legacy `ed25519`.
+#[must_use]
+pub fn key_of(key: &Object) -> Option<(SigAlg, &[u8])> {
+    if key.kind() != "key" {
+        return None;
+    }
+    let alg = key
+        .body()
+        .get("alg")
+        .and_then(Value::as_text)
+        .and_then(SigAlg::from_id)?;
+    match key.body().get("pubkey") {
+        Some(Value::Bytes(public)) => Some((alg, public.as_slice())),
+        _ => None,
+    }
+}
+
+/// Whether the `sig` object `sig` is a signature by the key object `key`
+/// over `target` for `purpose` (Section 4.4): made with the algorithm the
+/// key states, which the signature names too, and verifying against its
+/// public key.
+///
+/// A legacy `ed25519` signature verifies here as it always has. Whether it
+/// still counts is a policy's decision (Section 18.8), which
+/// [`publet_core::accepted`] makes.
+#[must_use]
+pub fn signature_verifies(key: &Object, sig: &Object, purpose: &str, target: &[u8]) -> bool {
+    let Some((alg, public)) = key_of(key) else {
+        return false;
+    };
+    let body = sig.body();
+    if body.get("alg").and_then(Value::as_text) != Some(alg.id()) {
+        return false;
+    }
+    let (Some(Value::Bytes(value)), Some(found)) = (
+        body.get("value"),
+        body.get("purpose").and_then(Value::as_text),
+    ) else {
+        return false;
+    };
+    publet_core::verify(alg, public, value, found, purpose, target).is_ok()
 }

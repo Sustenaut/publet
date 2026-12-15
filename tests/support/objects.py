@@ -238,3 +238,15 @@ def bounty(author: str, created: str, target: str, policy: str | None,
     body.append(("base_share", uint(base_share)))
     body.append(("target", text(target)))
     return obj("bounty", author, created, body)
+
+
+def kind_of(data: bytes) -> str:
+    """An object's `type`, read from its canonical bytes: the text after the
+    map key "type", whose canonical encoding is the byte 0x64 then "type"."""
+    at = data.index(b"\x64type") + 5
+    first = data[at]
+    if first < 0x60 or first > 0x78:
+        raise ValueError("the type is not text")
+    if first == 0x78:
+        return data[at + 2:at + 2 + data[at + 1]].decode()
+    return data[at + 1:at + 1 + first - 0x60].decode()

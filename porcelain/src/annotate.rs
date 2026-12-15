@@ -360,7 +360,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         builder = builder.field("aspect", Value::Text(aspect.clone()));
     }
     let bytes = builder.build().map_err(|e| e.to_string())?;
-    let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    let cid = Cid::of(&bytes, HashAlg::DEFAULT);
 
     crate::compose::offer_then_store(&store, &cid, &bytes, "this annotation was refused")?;
     println!("{cid}");

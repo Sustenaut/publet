@@ -853,7 +853,7 @@ impl Build<'_> {
         let (status, genesis) = match &prior {
             Some(prior) => {
                 let relation = crate::revise::supersedes(self.author, &created, &cid, prior)?;
-                let relation_cid = Cid::of(&relation, HashAlg::Sha2_256);
+                let relation_cid = Cid::of(&relation, HashAlg::DEFAULT);
                 if self.graph.object(&relation_cid).is_none() {
                     self.admit(&relation_cid, relation, &node.id)?;
                 }
@@ -1084,7 +1084,7 @@ impl Build<'_> {
             return Ok(());
         }
         let annotation = tagged(self.author, &created, &genesis, &source.tag)?;
-        let annotation_cid = Cid::of(&annotation, HashAlg::Sha2_256);
+        let annotation_cid = Cid::of(&annotation, HashAlg::DEFAULT);
         self.admit(&annotation_cid, annotation, &source.slug)?;
         self.owned
             .push((annotation_cid.clone(), source.slug.clone()));
@@ -1112,7 +1112,7 @@ impl Build<'_> {
                 .field("scope", crate::compose::scope_value("unconditional"))
                 .build()
                 .map_err(|e| e.to_string())?;
-            let relation_cid = Cid::of(&relation, HashAlg::Sha2_256);
+            let relation_cid = Cid::of(&relation, HashAlg::DEFAULT);
             self.admit(&relation_cid, relation, &source.slug)?;
             self.owned.push((relation_cid, source.slug.clone()));
             self.report.push((

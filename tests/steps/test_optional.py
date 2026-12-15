@@ -168,7 +168,7 @@ def compose_without_personhood(runner, workspace_dir):
 def no_attestation_required(result):
     body = result.stdout + result.stderr
     assert "personhood" not in body.lower(), body
-    assert body.strip().startswith("pub:sha2-256:"), body
+    assert body.strip().startswith("pub:sha2-384:"), body
 
 
 # --- assumption and triage -------------------------------------------------

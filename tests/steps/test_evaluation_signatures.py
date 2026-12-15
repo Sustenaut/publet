@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import re
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from support.objects import cid_of, obj, text
-from support.signing import CREATED, Key, bstr
+from support.signing import CREATED, Key, bstr, workspace_signer
 
 scenarios("../features/conformance/evaluation_signatures.feature")
 
@@ -63,11 +62,10 @@ def signed_altered(runner, ws):
     # The workspace's own secret, read as `pub sign` keeps it, signing other
     # bytes than the affirmation's: a signature by the right key that does
     # not verify for this object.
-    seed = bytes.fromhex((runner.cwd / ".publet" / "signing.key").read_text().strip())
-    private = Ed25519PrivateKey.from_private_bytes(seed)
+    alg, private = workspace_signer((runner.cwd / ".publet" / "signing.key").read_text())
     value = private.sign(b"pub/v1/sig\x00authored\x00" + b"other bytes")
     _add(runner, obj("sig", ws["key"], CREATED, [
-        ("target", text(ws["affirmation"])), ("alg", text("ed25519")),
+        ("target", text(ws["affirmation"])), ("alg", text(alg)),
         ("value", bstr(value)), ("purpose", text("authored")),
     ]))
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from support.objects import cid_of, head, obj, text
@@ -41,3 +42,15 @@ class Key:
             ("value", bstr(value if value is not None else self.private.sign(message))),
             ("purpose", text(purpose)),
         ])
+
+
+def workspace_signer(secret: str):
+    """The algorithm and private key of a secret as `pub sign` keeps it in
+    `.publet/signing.key`: `mldsa87:<hex>`, or hexadecimal alone for a
+    legacy Ed25519 secret."""
+    alg, _, hexed = secret.strip().rpartition(":")
+    seed = bytes.fromhex(hexed)
+    if alg == "mldsa87":
+        return alg, MLDSA87PrivateKey.from_seed_bytes(seed)
+    assert alg == "", f"an algorithm this suite does not know: {alg}"
+    return "ed25519", Ed25519PrivateKey.from_private_bytes(seed)

@@ -40,7 +40,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use publet_core::{Cid, HashAlg, Object, SigAlg, cbor::Value};
+use publet_core::{Cid, HashAlg, Object, cbor::Value};
 use publet_graph::{Class, Data, Graph, Lineage, ProseClaim};
 
 use crate::workspace::Workspace;
@@ -292,7 +292,10 @@ pub(crate) fn execute(
                         path.display()
                     )
                 })?;
-                let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+                // A pinned output is checked under the algorithm it was
+                // pinned with; a new one is named by sha2-384.
+                let alg = pinned.as_ref().map_or(HashAlg::DEFAULT, Cid::alg);
+                let cid = Cid::of(&bytes, alg);
                 if let Some(pinned) = pinned
                     && pinned != cid
                 {
@@ -1010,28 +1013,9 @@ fn verifies(graph: &Graph, sig: &Object, cid: &Cid, target: &Object) -> bool {
     if body.get("target").and_then(Value::as_text) != Some(cid.to_string().as_str()) {
         return false;
     }
-    let (Some(value), Some(purpose)) = (
-        body.get("value").and_then(Value::as_bytes),
-        body.get("purpose").and_then(Value::as_text),
-    ) else {
-        return false;
-    };
-    let Some(pubkey) = graph
-        .object(sig.author())
-        .filter(|k| k.kind() == "key")
-        .and_then(|k| k.body().get("pubkey").and_then(Value::as_bytes))
-    else {
-        return false;
-    };
-    publet_core::verify(
-        SigAlg::Ed25519,
-        pubkey,
-        value,
-        purpose,
-        crate::build::PURPOSE,
-        target.bytes(),
-    )
-    .is_ok()
+    graph.object(sig.author()).is_some_and(|key| {
+        publet_graph::signature_verifies(key, sig, crate::build::PURPOSE, target.bytes())
+    })
 }
 
 /// The keys the workspace policy names as roots.
@@ -1263,7 +1247,7 @@ pub(crate) fn rendering_objects(
         .field("value", Value::Map(value))
         .build()
         .map_err(|e| e.to_string())?;
-    let settled_cid = Cid::of(&settled, HashAlg::Sha2_256);
+    let settled_cid = Cid::of(&settled, HashAlg::DEFAULT);
     Ok(vec![(result, result_bytes), (settled_cid, settled)])
 }
 

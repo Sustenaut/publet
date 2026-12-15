@@ -2241,6 +2241,16 @@ SHOULD display counts wherever an anchor is shown.
 The CID of the key object is the identity. `label` is advisory, non-unique,
 and MUST NOT be used for resolution or display without a fingerprint.
 
+`alg` names one of Section 18.8's signature algorithms. A new key SHOULD be
+`mldsa87`, and its key object named by `sha2-384` (Section 4.2). A `sig`
+object's `alg` MUST be the `alg` of the key object its author names; a
+signature whose `alg` differs from its key's does not verify.
+
+A key object states only a public key, so its secret MAY be held anywhere,
+including a key-management service that never releases it. Such a key signs
+an object's signed message (Section 4.4) through its external mu, which is
+the same signature.
+
 There is no identity registry, no proof of personhood requirement, and no
 one-human-one-key assumption. Every mechanism here is designed to remain
 correct while an adversary holds arbitrarily many keys.
@@ -2324,7 +2334,9 @@ distinguished from four independent ones.
 ### 10.5 Rotation, Revocation, Timestamping
 
 A new key object with `rotates` set, signed by **both** keys, transfers
-continuity. A `revoke` object signed by the key, or by a threshold it
+continuity. Moving from a legacy `ed25519` key to an `mldsa87` key is such a
+rotation, and is how a legacy key's line of work continues under a current
+algorithm. A `revoke` object signed by the key, or by a threshold it
 designated in advance, declares it invalid from a stated instant with scope
 `all` or `after-effective`.
 

@@ -69,6 +69,7 @@ fn usage() -> ExitCode {
     eprintln!("  relate               author a relation between two objects");
     eprintln!("  annotate             say something about an object without touching it");
     eprintln!("  sign                 generate a signing key, rotate it, or sign a stored object");
+    eprintln!("  key                  register a key a KMS holds, or succeed the current key");
     eprintln!("  policy               author a policy object and set it as the workspace's");
     eprintln!("  propose CID...       report what has moved under objects since their basis");
     eprintln!("  witness DOMAIN       print a domain's generation and log root, to publish");
@@ -127,6 +128,7 @@ async fn main() -> ExitCode {
         "relate" => relate::run(&rest),
         "annotate" => annotate::run(&rest),
         "sign" => sign::run(&rest),
+        "key" => sign::run_key(&rest),
         "policy" => policy::run(&rest),
         "propose" => propose::run(&rest),
         "witness" => witness(&rest),
@@ -190,10 +192,10 @@ fn init(args: &[String]) -> Result<(), String> {
     // and the user is told it is theirs to replace.
     let author = publet_core::Cid::of(
         format!("{}", std::process::id()).as_bytes(),
-        publet_core::HashAlg::Sha2_256,
+        publet_core::HashAlg::DEFAULT,
     );
     let policy = compose::default_policy(&author)?;
-    let cid = publet_core::Cid::of(&policy, publet_core::HashAlg::Sha2_256);
+    let cid = publet_core::Cid::of(&policy, publet_core::HashAlg::DEFAULT);
     store.put(&cid, &policy).map_err(|e| e.to_string())?;
     ws.set("policy", &cid.to_string())?;
     ws.set("author", &author.to_string())?;

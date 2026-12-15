@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pub key new --kms=REF --public-key=FILE registers a key a KMS holds, never making one; pub sign --prepare prints pubsign's sign request for it, and pub sign --attach stores the signature once it verifies. pub key succeed moves a workspace to a new ML-DSA-87 key, local or held in a KMS, as a rotation the current key signs"
+}

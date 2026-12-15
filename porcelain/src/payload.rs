@@ -110,7 +110,7 @@ pub(crate) fn data_from_json(
         let file_path = base.map_or_else(|| Path::new(&file).to_path_buf(), |dir| dir.join(&file));
         let bytes = std::fs::read(&file_path)
             .map_err(|e| format!("cannot read {}: {e}", file_path.display()))?;
-        let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+        let cid = Cid::of(&bytes, HashAlg::DEFAULT);
         store.put_blob(&cid, &bytes).map_err(|e| e.to_string())?;
         map.insert("ref".to_owned(), Value::Text(cid.to_string()));
         map.insert("size".to_owned(), Value::Uint(bytes.len() as u64));
@@ -193,7 +193,7 @@ mod tests {
         )
         .unwrap();
         let value = data_from_file(&store, &dir.path().join("data.json")).unwrap();
-        let cid = Cid::of(b"%PDF-1.7", HashAlg::Sha2_256);
+        let cid = Cid::of(b"%PDF-1.7", HashAlg::DEFAULT);
         assert_eq!(
             value.get("ref").and_then(Value::as_text),
             Some(cid.to_string().as_str())

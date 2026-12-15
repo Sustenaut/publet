@@ -477,7 +477,7 @@ pub(crate) fn build_claim(
         builder = builder.field(&key, value);
     }
     let bytes = builder.build().map_err(|e| e.to_string())?;
-    let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    let cid = Cid::of(&bytes, HashAlg::DEFAULT);
     let verified = Object::parse(&bytes)
         .map_err(|e| e.to_string())?
         .verify(&cid)

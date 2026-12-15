@@ -324,7 +324,7 @@ def kept(corpus):
     out = corpus.root / "publets" / "demo-doc" / "result.txt"
     data = out.read_bytes()
     from support.objects import cid_of
-    assert (corpus.root / "blobs" / cid_of(data).replace(":", "_")).read_bytes() == data
+    assert (corpus.root / "blobs" / cid_of(data, "sha2-384").replace(":", "_")).read_bytes() == data
 
 
 @then(parsers.parse('the publet "{slug}" is reported "{state}"'))
