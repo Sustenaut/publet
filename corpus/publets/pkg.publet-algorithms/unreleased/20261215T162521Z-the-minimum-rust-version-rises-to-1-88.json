@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "The minimum Rust version rises to 1.88, with publet-core's, which now signs ML-DSA-87 through pubsign"
+}

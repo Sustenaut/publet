@@ -373,9 +373,11 @@ re-canonicalize and accept.
   pub:<hash-algorithm-id>:<base32-lower-no-pad(digest)>
 ```
 
-`sha2-256` is REQUIRED; `sha3-256` and `blake3` are RECOMMENDED. A
-reference MAY carry retrieval hints; an implementation MUST verify
-retrieved bytes against the CID and ignore conflicting hints.
+`sha2-384` and `sha2-256` are REQUIRED to verify. A new object SHOULD be
+named by `sha2-384`; `sha2-256` is legacy, kept so that every object
+already named by it keeps its name. `sha3-256` and `blake3` are
+RECOMMENDED. A reference MAY carry retrieval hints; an implementation MUST
+verify retrieved bytes against the CID and ignore conflicting hints.
 
 ### 4.3 Common Header
 
@@ -410,8 +412,13 @@ canonical-bytes-of-target`. An implementation MUST reject a signature whose
 Any number of signatures from any number of keys MAY accrue to an object at
 any time without changing its CID.
 
-`ed25519` is REQUIRED. `ml-dsa-65` [FIPS204] is RECOMMENDED for new
-deployments.
+`mldsa87`, ML-DSA-87 [FIPS204] used pure with the empty context string, is
+REQUIRED, and new signatures SHOULD use it. `ed25519` is REQUIRED to
+verify: it is legacy, and a new signature SHOULD NOT use it. A key held
+outside the signer's process, such as in a key-management service, MAY sign
+ML-DSA-87's external mu (FIPS 204 Section 6.2) for the message above instead
+of the message itself; the result is the same signature, and it MUST be
+verified against the public key and the message before it is used.
 
 **When signatures are checked.** A signature covers one whole object, and is
 an object of its own that can arrive later than its target, from anyone. So a
@@ -3118,10 +3125,11 @@ still-valid keys, and **timestamping** (Section 10.5), which is the only
 mechanism that preserves authorship evidence for authors no longer
 available to re-sign.
 
-Implementations SHOULD sign with both a classical and a post-quantum
-algorithm during transitions, and MUST treat a signature from a deprecated
-algorithm as authentic only alongside a timestamp predating that
-algorithm's deprecation.
+A signature from a legacy algorithm (Section 18.8) MUST NOT count towards
+any standing on its own. It counts only when a signature by a current
+algorithm attests it, never because of its date: a date is a claim
+(Section 4.3), and a timestamp (Section 10.5) is evidence of when, not of
+who.
 
 `ext` carries deployment-specific fields keyed by reverse-DNS name. `ext`
 contents are included in the CID and in signatures. An implementation
@@ -3269,14 +3277,14 @@ Registries below operate under Specification Required.
 
 | | Registry | Initial entries |
 |---|---|---|
-| 18.1 | Hash algorithms | `sha2-256` (required), `sha3-256`, `blake3` |
+| 18.1 | Hash algorithms | `sha2-384` (required, new objects), `sha2-256` (required, legacy), `sha3-256`, `blake3` |
 | 18.2 | Object types | `claim.prose`, `claim.relation`, `claim.annotation`, `doc`, `key`, `sig`, `revoke`, `policy`, `snapshot`, `eval`, `bounty`, `tombstone`, `anchor`, `domain`, `generation`, `proposal` |
 | 18.3 | Claim classes | `formal`, `empirical`, `attributive`, `definitional`, `normative`, `expressive`, `archival`, `procedural`, `performative` |
 | 18.4 | Relation kinds | `supersedes`, `translates`, `implements`, `depends`, `disputes`, `supports`, `equivalent`, `retracts`, `derived-from`, `delegates` |
 | 18.5 | Annotation kinds | `assessment`, `verdict`, `settled`, `classifies`, `tagged`, `critique`, `usage`, `resolution`, `trusts`, `attests`, `affiliated`, `personhood`, `assumes-accountability`, `timestamped`, `triage`, `well-formed`, `witnessed` |
 | 18.6 | Principal types | `human`, `organization`, `automated` |
 | 18.7 | Reproducibility classes | `open`, `restricted`, `unique-event`, `destructive` |
-| 18.8 | Signature algorithms | `ed25519` (required), `ml-dsa-65` (recommended) |
+| 18.8 | Signature algorithms | `mldsa87` (required, new signatures), `ed25519` (required to verify, legacy), `slh-dsa` (reserved) |
 | 18.9 | URI scheme | `pub:` |
 
 Additions to 18.3 MUST specify required evidence fields and permitted

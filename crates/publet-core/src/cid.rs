@@ -29,22 +29,56 @@
 use std::fmt;
 use std::str::FromStr;
 
-use sha2::{Digest as _, Sha256};
+use sha2::{Digest as _, Sha256, Sha384};
 use thiserror::Error;
 
 /// A hash algorithm usable for content identifiers.
 ///
-/// `sha2-256` is required by Section 4.2. Further algorithms are added as
+/// `sha2-384` names every new object ([`HashAlg::DEFAULT`]). `sha2-256` is
+/// legacy: every implementation still reads it (Section 4.2), and objects
+/// already named by it keep their names, but nothing new is named by it.
+/// Further algorithms are added as
 /// variants rather than as a trait object, because the set is small, closed
 /// at any given protocol version, and exhaustively matched.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum HashAlg {
-    /// SHA-256, required by Section 4.2.
+    /// SHA-256: legacy, read but not used for new objects.
     Sha2_256,
+    /// SHA-384 (FIPS 180-4), the identifier of new objects.
+    Sha2_384,
 }
 
 impl HashAlg {
+    /// The algorithm that names new objects: SHA-384.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg};
+    ///
+    /// let cid = Cid::of(b"", HashAlg::DEFAULT);
+    /// assert!(cid.to_string().starts_with("pub:sha2-384:"));
+    /// assert!(HashAlg::Sha2_256.is_legacy());
+    /// ```
+    pub const DEFAULT: HashAlg = HashAlg::Sha2_384;
+
+    /// Whether this algorithm is legacy: its identifiers are read and
+    /// verified, and no new object is named by it.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::HashAlg;
+    ///
+    /// assert!(HashAlg::Sha2_256.is_legacy());
+    /// assert!(!HashAlg::Sha2_384.is_legacy());
+    /// ```
+    #[must_use]
+    pub fn is_legacy(self) -> bool {
+        matches!(self, Self::Sha2_256)
+    }
+
     /// The in-band identifier used in a CID.
     ///
     /// # Example
@@ -58,6 +92,7 @@ impl HashAlg {
     pub fn id(self) -> &'static str {
         match self {
             Self::Sha2_256 => "sha2-256",
+            Self::Sha2_384 => "sha2-384",
         }
     }
 
@@ -76,6 +111,7 @@ impl HashAlg {
     pub fn from_id(id: &str) -> Option<Self> {
         match id {
             "sha2-256" => Some(Self::Sha2_256),
+            "sha2-384" => Some(Self::Sha2_384),
             _ => None,
         }
     }
@@ -96,6 +132,7 @@ impl HashAlg {
     pub fn digest(self, bytes: &[u8]) -> Vec<u8> {
         match self {
             Self::Sha2_256 => Sha256::digest(bytes).to_vec(),
+            Self::Sha2_384 => Sha384::digest(bytes).to_vec(),
         }
     }
 }
@@ -384,5 +421,30 @@ mod tests {
         let cid = Cid::of(b"a", HashAlg::Sha2_256);
         assert!(cid.verifies(b"a"));
         assert!(!cid.verifies(b"b"));
+    }
+
+    // covers: HashAlg::digest, Cid::of
+    #[test]
+    fn sha2_384_names_new_objects_and_round_trips() {
+        // FIPS 180-4 example: SHA-384("abc").
+        let want = "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7";
+        let want: Vec<u8> = (0..want.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(want.get(i..i + 2).unwrap(), 16).unwrap())
+            .collect();
+        assert_eq!(HashAlg::Sha2_384.digest(b"abc"), want);
+        let cid = Cid::of(b"abc", HashAlg::DEFAULT);
+        assert_eq!(cid.alg(), HashAlg::Sha2_384);
+        let text = cid.to_string();
+        assert!(text.starts_with("pub:sha2-384:"));
+        assert_eq!(text.parse::<Cid>(), Ok(cid));
+        // A sha2-256 digest under the sha2-384 name is refused.
+        let short = Cid::of(b"abc", HashAlg::Sha2_256)
+            .to_string()
+            .replace("sha2-256", "sha2-384");
+        assert!(matches!(
+            short.parse::<Cid>(),
+            Err(CidError::WrongDigestLength { .. })
+        ));
     }
 }

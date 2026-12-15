@@ -36,3 +36,7 @@ wildcards = "deny"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# TEMPORARY, until pubsign 0.1.1 is on crates.io: publet-core takes pubsign
+# from git at one pinned commit. Remove this line when the dependency becomes
+# `pubsign = "0.1"`; the PR that adds it must not merge before then.
+allow-git = ["https://github.com/Sustenaut/pubsign"]

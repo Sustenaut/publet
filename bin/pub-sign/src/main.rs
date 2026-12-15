@@ -18,12 +18,24 @@
 //! lowest layer of that: raw hex in, raw hex out, no workspace, no object
 //! store, no opinion about where a caller keeps the result. `porcelain`'s
 //! `pub sign` is the layer that knows about `.publet/signing.key` and
-//! writes a `sig` object; this one only knows Ed25519.
+//! writes a `sig` object.
+//!
+//! `--alg` names the algorithm: `ed25519`, the default here so existing
+//! callers keep working, or `mldsa87`, ML-DSA-87, which new keys use
+//! (Section 18.8). Both take a 32-byte secret seed.
+//!
+//! `--prepare` and `--attach` are for a key held elsewhere, such as a KMS,
+//! which signs ML-DSA-87's mu and never sees the object. `--prepare` prints
+//! pubsign's sign request as JSON: `version`, `message_id` (the target's
+//! CID), `purpose`, `key_ref`, `algorithm` (`mldsa87`), `public_key` and
+//! `mu`, both hexadecimal. The signer signs `mu`. `--attach` checks the
+//! signature it returns against the request's public key and the object,
+//! and prints it only if it verifies.
 
 use std::io::Read as _;
 use std::process::ExitCode;
 
-use publet_core::{SigAlg, sign, signing_message, verify, verifying_key};
+use publet_core::{Cid, HashAlg, SigAlg, sign, signing_message, verify, verifying_key};
 
 const EXIT_VIOLATION: u8 = 1;
 const EXIT_USAGE: u8 = 2;
@@ -34,11 +46,19 @@ fn usage() -> ExitCode {
     eprintln!("       pub-sign --purpose=P --sign --key=HEX < object.cbor");
     eprintln!("       pub-sign --purpose=P --verify --key=HEX --sig=HEX < object.cbor");
     eprintln!("       pub-sign --generate-key");
+    eprintln!(
+        "       pub-sign --purpose=P --prepare --key-ref=REF --key=HEX [--hash=H] < object.cbor"
+    );
+    eprintln!("       pub-sign --attach --request=FILE --sig=HEX [--hash=H] < object.cbor");
     eprintln!();
+    eprintln!("  --alg=A          ed25519 (the default) or mldsa87");
     eprintln!("  --message        emit the domain-separated bytes a signature covers");
     eprintln!("  --sign           produce a signature over those bytes with a secret key");
     eprintln!("  --verify         check a signature against those bytes");
-    eprintln!("  --generate-key   print a new Ed25519 secret and public key, hex-encoded");
+    eprintln!("  --generate-key   print a new secret and public key, hex-encoded");
+    eprintln!("  --prepare        print the sign request for a key held elsewhere (mldsa87)");
+    eprintln!("  --attach         check a signature for a prepared request, and print it");
+    eprintln!("  --hash=H         the target's CID algorithm for --prepare/--attach (sha2-384)");
     ExitCode::from(EXIT_USAGE)
 }
 
@@ -65,7 +85,7 @@ fn from_hex(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-/// A fresh Ed25519 secret key, from the OS's own CSPRNG -- never a
+/// A fresh 32-byte secret seed, from the OS's own CSPRNG -- never a
 /// pseudo-random source this binary seeds itself, which is exactly the
 /// mistake that has broken Ed25519 keys in the wild before.
 ///
@@ -79,7 +99,7 @@ fn generate_key() -> Result<[u8; 32], String> {
     Ok(seed)
 }
 
-fn run_generate() -> ExitCode {
+fn run_generate(alg: SigAlg) -> ExitCode {
     let seed = match generate_key() {
         Ok(seed) => seed,
         Err(e) => {
@@ -87,7 +107,7 @@ fn run_generate() -> ExitCode {
             return ExitCode::from(EXIT_IO);
         }
     };
-    match verifying_key(SigAlg::Ed25519, &seed) {
+    match verifying_key(alg, &seed) {
         Ok(public) => {
             println!("secret {}", to_hex(&seed));
             println!("public {}", to_hex(&public));
@@ -100,7 +120,7 @@ fn run_generate() -> ExitCode {
     }
 }
 
-fn run_sign(purpose: &str, key: Option<String>, target: &[u8]) -> ExitCode {
+fn run_sign(alg: SigAlg, purpose: &str, key: Option<String>, target: &[u8]) -> ExitCode {
     let Some(key) = key else {
         eprintln!("--key is required with --sign");
         return usage();
@@ -109,7 +129,7 @@ fn run_sign(purpose: &str, key: Option<String>, target: &[u8]) -> ExitCode {
         eprintln!("--key must be hexadecimal");
         return ExitCode::from(EXIT_USAGE);
     };
-    match sign(SigAlg::Ed25519, &key, purpose, target) {
+    match sign(alg, &key, purpose, target) {
         Ok(signature) => {
             println!("{}", to_hex(&signature));
             ExitCode::SUCCESS
@@ -122,6 +142,7 @@ fn run_sign(purpose: &str, key: Option<String>, target: &[u8]) -> ExitCode {
 }
 
 fn run_verify(
+    alg: SigAlg,
     purpose: &str,
     key: Option<String>,
     signature: Option<String>,
@@ -135,9 +156,78 @@ fn run_verify(
         eprintln!("--key and --sig must be hexadecimal");
         return ExitCode::from(EXIT_USAGE);
     };
-    match verify(SigAlg::Ed25519, &key, &signature, purpose, purpose, target) {
+    match verify(alg, &key, &signature, purpose, purpose, target) {
         Ok(()) => {
             println!("ok {purpose}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(EXIT_VIOLATION)
+        }
+    }
+}
+
+fn run_prepare(
+    purpose: &str,
+    key_ref: Option<String>,
+    key: Option<String>,
+    hash: HashAlg,
+    target: &[u8],
+) -> ExitCode {
+    let (Some(key_ref), Some(key)) = (key_ref, key) else {
+        eprintln!("--key-ref and --key (the public key) are required with --prepare");
+        return usage();
+    };
+    let Some(key) = from_hex(&key) else {
+        eprintln!("--key must be hexadecimal");
+        return ExitCode::from(EXIT_USAGE);
+    };
+    let cid = Cid::of(target, hash);
+    match publet_core::prepare(&key_ref, &key, &cid, purpose, target) {
+        Ok(request) => {
+            println!("{}", request.to_json());
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(EXIT_VIOLATION)
+        }
+    }
+}
+
+fn run_attach(
+    request: Option<String>,
+    signature: Option<String>,
+    hash: HashAlg,
+    target: &[u8],
+) -> ExitCode {
+    let (Some(request), Some(signature)) = (request, signature) else {
+        eprintln!("--request and --sig are required with --attach");
+        return usage();
+    };
+    let Some(signature) = from_hex(&signature) else {
+        eprintln!("--sig must be hexadecimal");
+        return ExitCode::from(EXIT_USAGE);
+    };
+    let text = match std::fs::read_to_string(&request) {
+        Ok(text) => text,
+        Err(e) => {
+            eprintln!("cannot read {request}: {e}");
+            return ExitCode::from(EXIT_IO);
+        }
+    };
+    let request = match publet_core::pubsign::SignRequest::from_json(&text) {
+        Ok(request) => request,
+        Err(e) => {
+            eprintln!("{request}: {e}");
+            return ExitCode::from(EXIT_VIOLATION);
+        }
+    };
+    let cid = Cid::of(target, hash);
+    match publet_core::attach(&request, &cid, target, &signature) {
+        Ok(signature) => {
+            println!("{}", to_hex(&signature));
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -155,9 +245,35 @@ fn main() -> ExitCode {
     let mut do_sign = false;
     let mut check = false;
     let mut do_generate = false;
+    let mut do_prepare = false;
+    let mut do_attach = false;
+    let mut key_ref: Option<String> = None;
+    let mut request: Option<String> = None;
+    let mut alg = SigAlg::Ed25519;
+    let mut hash = HashAlg::DEFAULT;
 
     for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--purpose=") {
+        if let Some(v) = arg.strip_prefix("--alg=") {
+            let Some(a) = SigAlg::from_id(v) else {
+                eprintln!("unknown signature algorithm: {v}");
+                return ExitCode::from(EXIT_USAGE);
+            };
+            alg = a;
+        } else if let Some(v) = arg.strip_prefix("--hash=") {
+            let Some(h) = HashAlg::from_id(v) else {
+                eprintln!("unknown hash algorithm: {v}");
+                return ExitCode::from(EXIT_USAGE);
+            };
+            hash = h;
+        } else if let Some(v) = arg.strip_prefix("--key-ref=") {
+            key_ref = Some(v.to_owned());
+        } else if let Some(v) = arg.strip_prefix("--request=") {
+            request = Some(v.to_owned());
+        } else if arg == "--prepare" {
+            do_prepare = true;
+        } else if arg == "--attach" {
+            do_attach = true;
+        } else if let Some(v) = arg.strip_prefix("--purpose=") {
             purpose = Some(v.to_owned());
         } else if let Some(v) = arg.strip_prefix("--key=") {
             key = Some(v.to_owned());
@@ -178,7 +294,18 @@ fn main() -> ExitCode {
     }
 
     if do_generate {
-        return run_generate();
+        return run_generate(alg);
+    }
+
+    if do_attach {
+        // The purpose is the request's: nothing on the command line can
+        // change what the signature was prepared for.
+        let mut target = Vec::new();
+        if let Err(e) = std::io::stdin().read_to_end(&mut target) {
+            eprintln!("cannot read stdin: {e}");
+            return ExitCode::from(EXIT_IO);
+        }
+        return run_attach(request, signature, hash, &target);
     }
 
     let Some(purpose) = purpose else {
@@ -205,12 +332,16 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
+    if do_prepare {
+        return run_prepare(&purpose, key_ref, key, hash, &target);
+    }
+
     if do_sign {
-        return run_sign(&purpose, key, &target);
+        return run_sign(alg, &purpose, key, &target);
     }
 
     if check {
-        return run_verify(&purpose, key, signature, &target);
+        return run_verify(alg, &purpose, key, signature, &target);
     }
 
     usage()

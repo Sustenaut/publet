@@ -26,6 +26,11 @@ publet-quantity = { path = "crates/publet-quantity", version = "0.5.1" }
 # Units, kinds and exact conversion (Section 5.9), at a pinned release.
 pubunit = "=0.1.0"
 serde_json = "1"
+# ML-DSA-87 signing and verification, external mu and the prepare/attach
+# contract (Sustenaut/pubsign). From git until pubsign 0.1.1 is on
+# crates.io; this PR switches to `pubsign = "0.1"` before it merges, as a
+# crate on crates.io cannot depend on git.
+pubsign = { version = "0.1.0", git = "https://github.com/Sustenaut/pubsign", rev = "ed8adcce669f150e6f2fb0cec86bfe3c4d9caa83" }
 
 # Applied to every crate via `[lints] workspace = true`. Handbook chapter 2:
 # configure lints once, at the workspace, and fix rather than silence.
