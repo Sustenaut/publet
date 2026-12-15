@@ -89,6 +89,14 @@ fn make(here: &Path, created: &str) -> Result<(), String> {
             alg.map_or("not a key", SigAlg::id)
         ));
     }
+    // The succession `pub key succeed` left in the store -- the keys back
+    // from `author` and their rotation signatures, the old key's Ed25519 one
+    // among them -- reaches `objects/` only at the next publish. Commit it
+    // now, and attest it with the rest: a reader that trusts the new key
+    // must see it continue the old one.
+    for (cid, bytes) in succession(&store, &author)? {
+        write(&store, &objects, &cid, &bytes)?;
+    }
     let held = committed(&objects)?;
     let built = Attestation::build(
         &corpus,
@@ -97,10 +105,10 @@ fn make(here: &Path, created: &str) -> Result<(), String> {
         held.iter().map(|(cid, bytes)| (cid, bytes.as_slice())),
     )
     .map_err(|e| e.to_string())?;
-    let covered = held.iter().filter(|(cid, _)| cid.alg().is_legacy()).count();
+    let covered = built.entries;
     if covered == 0 {
         println!(
-            "nothing to attest: every object in {} is named by a current hash",
+            "nothing to attest: {} holds no object named by a legacy hash and no legacy signature",
             objects.display()
         );
         return Ok(());
@@ -175,6 +183,54 @@ fn attach_index(here: &Path, request: &str, signature: &str, created: &str) -> R
     Ok(())
 }
 
+/// The keys `author` succeeds, back through every rotation, and the
+/// `rotation` signatures over each, as the store holds them.
+fn succession(store: &Store, author: &Cid) -> Result<Vec<(Cid, Vec<u8>)>, String> {
+    let get = |cid: &Cid| store.get(cid).map_err(|e| e.to_string());
+    let mut keys = vec![author.clone()];
+    let mut key = author.clone();
+    for _ in 0..=publet_graph::MAX_ROTATIONS {
+        let Some(bytes) = get(&key)? else { break };
+        let Ok(object) = Object::parse(&bytes) else {
+            break;
+        };
+        let Some(previous) = object
+            .peek()
+            .body()
+            .get("rotates")
+            .and_then(Value::as_text)
+            .and_then(|p| p.parse::<Cid>().ok())
+        else {
+            break;
+        };
+        keys.push(previous.clone());
+        key = previous;
+    }
+    let wanted: BTreeSet<String> = keys.iter().map(ToString::to_string).collect();
+    let mut found = Vec::new();
+    for text in store.cids().map_err(|e| e.to_string())? {
+        let Ok(cid) = text.parse::<Cid>() else {
+            continue;
+        };
+        let Some(bytes) = get(&cid)? else { continue };
+        let keep = wanted.contains(&text)
+            || Object::parse(&bytes).is_ok_and(|o| {
+                let o = o.peek();
+                o.kind() == "sig"
+                    && o.body().get("purpose").and_then(Value::as_text)
+                        == Some(publet_graph::ROTATION_PURPOSE)
+                    && o.body()
+                        .get("target")
+                        .and_then(Value::as_text)
+                        .is_some_and(|target| wanted.contains(target))
+            });
+        if keep && cid.verifies(&bytes) {
+            found.push((cid, bytes));
+        }
+    }
+    Ok(found)
+}
+
 /// Every object committed in `objects/`, each checked against its name.
 fn committed(objects: &Path) -> Result<Vec<(Cid, Vec<u8>)>, String> {
     let mut held = Vec::new();
@@ -225,11 +281,7 @@ pub(crate) fn apply(ws: &Workspace, store: &Store, graph: &mut Graph) -> Result<
     let Some(trust) = trusted(ws) else {
         return Ok(());
     };
-    let corpus = std::env::current_dir()
-        .ok()
-        .and_then(|here| crate::corpus::named_here(&here).ok())
-        .map(|(name, _)| name);
-    let (attested, problems) = gather(store, &trust, corpus.as_deref())?;
+    let (attested, problems) = gather(store, &trust)?;
     for problem in problems {
         eprintln!("warning: {problem}");
     }
@@ -239,11 +291,7 @@ pub(crate) fn apply(ws: &Workspace, store: &Store, graph: &mut Graph) -> Result<
 
 /// What every attestation in `store` that a key of `trust` signed covers,
 /// and what was wrong with those that could not be read.
-fn gather(
-    store: &Store,
-    trust: &BTreeSet<String>,
-    corpus: Option<&str>,
-) -> Result<(Attested, Vec<String>), String> {
+fn gather(store: &Store, trust: &BTreeSet<String>) -> Result<(Attested, Vec<String>), String> {
     let get = |cid: &Cid| store.get(cid).ok().flatten();
     let object = |cid: &Cid| {
         get(cid).and_then(|bytes| {
@@ -282,12 +330,9 @@ fn gather(
         if !signed {
             continue;
         }
-        let stated = index
-            .body()
-            .get("corpus")
-            .and_then(Value::as_text)
-            .unwrap_or_default();
-        match Attested::read(&index, corpus.unwrap_or(stated), |c| get(c)) {
+        // Whatever corpus it names: trust lives in the key that signed it,
+        // and a child corpus holds its parent's objects at their identifiers.
+        match Attested::read(&index, |c| get(c)) {
             Ok(read) => attested.merge(read),
             Err(e) => problems.push(format!("the attestation {cid} covers nothing: {e}")),
         }

@@ -52,6 +52,8 @@ pub struct Attestation {
     pub chunks: Vec<(Cid, Vec<u8>)>,
     /// The index's identifier and bytes.
     pub index: (Cid, Vec<u8>),
+    /// How many legacy objects it lists.
+    pub entries: usize,
 }
 
 impl Attestation {
@@ -85,6 +87,7 @@ impl Attestation {
             entries.insert(old.to_string(), HashAlg::Sha2_384.digest(bytes));
         }
         let entries: Vec<(String, Vec<u8>)> = entries.into_iter().collect();
+        let listed = entries.len();
         let count = entries.len().div_ceil(CHUNK_ENTRIES);
         let mut chunks = Vec::with_capacity(count);
         for (number, part) in entries.chunks(CHUNK_ENTRIES).enumerate() {
@@ -122,6 +125,7 @@ impl Attestation {
         Ok(Self {
             chunks,
             index: (Cid::of(&index, HashAlg::DEFAULT), index),
+            entries: listed,
         })
     }
 }
@@ -134,22 +138,30 @@ pub struct Attested {
 }
 
 impl Attested {
-    /// Read the attestation whose index is `index`, for the corpus `corpus`,
-    /// fetching each chunk's bytes with `chunk`. The index's signature is
-    /// not checked here: see the module documentation.
+    /// Read the attestation whose index is `index`, fetching each chunk's
+    /// bytes with `chunk`. The index's signature is not checked here: see
+    /// the module documentation. Nor is the corpus it names a filter: what
+    /// counts is who signed it, and a corpus that copies in a parent's
+    /// objects is covered by the parent's attestation too. Each chunk must
+    /// name the same corpus as its index.
     ///
     /// # Errors
     ///
     /// Returns an [`AttestError`] naming the first thing wrong: a chunk
     /// missing or not the bytes its identifier names, a field missing or of
-    /// the wrong form, another format or corpus, chunks out of order or not
+    /// the wrong form, another format, a chunk naming another corpus than its
+    /// index, chunks out of order or not
     /// of the fixed size, entries out of order or repeated, or an entry that
     /// is not a legacy identifier and a 48-byte digest.
     pub fn read(
         index: &Object,
-        corpus: &str,
         mut chunk: impl FnMut(&Cid) -> Option<Vec<u8>>,
     ) -> Result<Self, AttestError> {
+        let corpus = index
+            .body()
+            .get("corpus")
+            .and_then(Value::as_text)
+            .ok_or_else(|| AttestError::Malformed("the index names no corpus".into()))?;
         expect_header(index, INDEX, corpus)?;
         let count = uint(index, "count")?;
         let Some(Value::Array(listed)) = index.body().get("chunks") else {
@@ -326,12 +338,12 @@ pub enum AttestError {
     /// Bytes are not the ones their identifier names.
     #[error("{0} does not name these bytes")]
     Mismatch(String),
-    /// The attestation is for another corpus.
-    #[error("the attestation is for the corpus {found:?}, not {expected:?}")]
+    /// A chunk names another corpus than its index.
+    #[error("a chunk names the corpus {found:?}, and its index {expected:?}")]
     OtherCorpus {
-        /// The corpus it names.
+        /// The corpus the chunk names.
         found: String,
-        /// The corpus it was read for.
+        /// The corpus its index names.
         expected: String,
     },
     /// Something is missing or not of the form `attestation/1` requires.
@@ -374,7 +386,7 @@ mod tests {
         .unwrap()
     }
 
-    fn read(a: &Attestation, corpus: &str) -> Result<Attested, AttestError> {
+    fn read(a: &Attestation) -> Result<Attested, AttestError> {
         let index = Object::parse(&a.index.1)
             .unwrap()
             .verify(&a.index.0)
@@ -385,7 +397,7 @@ mod tests {
             .iter()
             .map(|(c, b)| (c.to_string(), b.clone()))
             .collect();
-        Attested::read(&index, corpus, |cid| held.get(&cid.to_string()).cloned())
+        Attested::read(&index, |cid| held.get(&cid.to_string()).cloned())
     }
 
     #[test]
@@ -393,7 +405,7 @@ mod tests {
         let objects = legacy(CHUNK_ENTRIES + 3);
         let a = built(&objects);
         assert_eq!(a.chunks.len(), 2);
-        let attested = read(&a, "demo").unwrap();
+        let attested = read(&a).unwrap();
         assert_eq!(attested.len(), CHUNK_ENTRIES + 3);
         assert!(objects.iter().all(|(c, b)| attested.covers(c, b)));
         let (first, _) = objects.first().unwrap();
@@ -409,19 +421,16 @@ mod tests {
     }
 
     #[test]
-    fn refuses_another_corpus_and_a_missing_chunk() {
+    fn refuses_a_missing_chunk_and_reads_any_corpus_it_names() {
         let a = built(&legacy(3));
-        assert!(matches!(
-            read(&a, "other"),
-            Err(AttestError::OtherCorpus { .. })
-        ));
+        assert_eq!(read(&a).unwrap().len(), 3);
         let index = Object::parse(&a.index.1)
             .unwrap()
             .verify(&a.index.0)
             .unwrap()
             .into_inner();
         assert!(matches!(
-            Attested::read(&index, "demo", |_| None),
+            Attested::read(&index, |_| None),
             Err(AttestError::MissingChunk(_))
         ));
     }
@@ -429,7 +438,7 @@ mod tests {
     #[test]
     fn a_conflicting_digest_covers_nothing() {
         let objects = legacy(1);
-        let mut a = read(&built(&objects), "demo").unwrap();
+        let mut a = read(&built(&objects)).unwrap();
         let mut b = Attested::default();
         let (cid, bytes) = objects.first().unwrap();
         b.digests.insert(cid.to_string(), vec![0; 48]);

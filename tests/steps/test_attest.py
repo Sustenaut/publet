@@ -156,6 +156,20 @@ def reader_altered(corpus):
     _reader(corpus, corpus.new, altered=True)
 
 
+@given("the corpus trusts its new key to attest")
+def corpus_trusts(corpus):
+    config = corpus.root / ".publet" / "config"
+    config.write_text(config.read_text() + f"attest-trust={corpus.new}\n")
+
+
+@given(parsers.parse('the reader checkout\'s corpus is renamed "{name}"'))
+def rename_reader(corpus, name: str):
+    path = corpus.reader / "corpus.json"
+    config = json.loads(path.read_text())
+    config["name"] = name
+    path.write_text(json.dumps(config, indent=2))
+
+
 # --- When ------------------------------------------------------------------
 
 @when("I read the publet's claim in the corpus")
@@ -188,6 +202,14 @@ def attest_kms(runner, corpus):
     signature = corpus.kms.sign_mu(bytes.fromhex(request["mu"]))
     runner.act("pub", "corpus", "attest", "--attach", "--request=request.json",
                f"--signature={signature.hex()}", cwd=corpus.root)
+
+
+@when("the new key revises the old key's claim")
+def revise_old_claim(corpus):
+    doc = decode((corpus.root / "objects" / (corpus.target.replace(":", "_") + ".cbor")).read_bytes())
+    corpus.claim = doc["body"]["sections"][0]["items"][0]["ref"]
+    out = corpus.ok("revise", corpus.claim, "--content=tool.x 1.1 is the tool.")
+    corpus.revision = out.split()[0]
 
 
 # --- Then ------------------------------------------------------------------
@@ -231,3 +253,10 @@ def chunks_cover(corpus):
 @then("the corpus's generation is as it was")
 def same_generation(corpus):
     assert corpus.lock().get("generation") == corpus.generation
+
+
+@then("the bundle of the old claim shows the revision as its lineage's head")
+def revision_heads(corpus):
+    corpus.ok("bundle", "--out=bundle")
+    page = json.loads((corpus.root / "bundle" / "o" / f"{corpus.claim}.json").read_text())
+    assert page["lineage"]["heads"] == [corpus.revision], page["lineage"]

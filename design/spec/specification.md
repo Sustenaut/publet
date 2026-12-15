@@ -3154,8 +3154,12 @@ the index, states the format, the corpus, the chunk count and each chunk's
 `sha2-384` identifier in order, and a `sig` for the purpose `attest` by a
 key of a current algorithm seals it. A reader MUST treat an attestation as
 covering nothing when a chunk it lists is not held or not the bytes its
-identifier names, when it names another corpus, or when its entries are
-out of order, repeated, or not in chunks of the stated size. A legacy
+identifier names, when a chunk names another corpus than its index, or
+when its entries are out of order, repeated, or not in chunks of the stated
+size. The corpus an index names is what its signer sealed, not a filter: a
+reader MUST accept an attestation a key it trusts signed whatever corpus it
+names, since a corpus holds the objects it copies from a parent at their
+identifiers, and the parent's attestation covers them there too. A legacy
 signature then counts when an attestation covers it, its key, and its
 target, each with exactly the bytes held.
 

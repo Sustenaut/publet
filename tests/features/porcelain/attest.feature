@@ -24,6 +24,19 @@ Feature: A corpus attests its legacy objects, and a reader decides whom to trust
     Then it prints "yes, by its author"
     And reading it as JSON in the reader checkout gives the signature "verified"
 
+  Scenario: A trusting reader sees the new key continue the old key's work
+    Given the corpus moves to an ML-DSA-87 key and attests its objects
+    And the corpus trusts its new key to attest
+    When the new key revises the old key's claim
+    Then the bundle of the old claim shows the revision as its lineage's head
+
+  Scenario: An attestation counts in a corpus that names itself otherwise
+    Given the corpus moves to an ML-DSA-87 key and attests its objects
+    And a reader checkout of the corpus that trusts the corpus's new key
+    And the reader checkout's corpus is renamed "child"
+    When I read the publet's claim in the reader checkout
+    Then reading it as JSON in the reader checkout gives the signature "verified"
+
   Scenario: Attesting writes chunks and a signed index, and no new generation
     When the corpus moves to an ML-DSA-87 key and attests its objects
     Then the attestation's chunks cover every legacy object the corpus commits
