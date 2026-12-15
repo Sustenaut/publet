@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "pub corpus attest signs an attestation/1 of a corpus's legacy objects with its ML-DSA-87 key (or, for a KMS key, --attach after pub sign --prepare); readers that set attest-trust count a legacy signature only when a trusted attestation covers it."
+}

@@ -87,6 +87,21 @@ pub struct Graph {
     edge_relations: BTreeMap<(RelationKind, String, String), BTreeSet<String>>,
     /// What loading left out, and why (Section 5.2).
     dropped: Vec<Dropped>,
+    /// The legacy objects a trusted attestation covers, when the reader
+    /// applies Section 18.8: then a legacy signature counts only if it, its
+    /// key and its target are covered. `None` applies no policy.
+    attested: Option<crate::attest::Attested>,
+}
+
+/// How a signature that verifies stands under the reader's policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    /// It counts: a current algorithm, or a legacy one attested.
+    Counts,
+    /// A legacy one, and the reader names no attester: it counts for now.
+    Legacy,
+    /// A legacy one no trusted attestation covers: it does not count.
+    No,
 }
 
 /// The purpose an author signs what they publish for (Section 4.4).
@@ -106,6 +121,12 @@ pub enum SignatureStatus {
     /// signature is the attestation, and a key is what one is checked
     /// against.
     NotApplicable,
+    /// A legacy signature by its author verifies, and no attestation the
+    /// reader trusts covers it, so it does not count (Section 18.8).
+    Unattested,
+    /// A legacy signature by its author verifies, and the reader names no
+    /// attester, so it still counts, until the Section 18.8 cutoff.
+    Legacy,
 }
 
 impl SignatureStatus {
@@ -117,6 +138,8 @@ impl SignatureStatus {
             Self::Missing => "missing",
             Self::Invalid => "invalid",
             Self::NotApplicable => "not-applicable",
+            Self::Unattested => "unattested",
+            Self::Legacy => "legacy",
         }
     }
 }
@@ -592,8 +615,17 @@ impl Graph {
                     && s.body().get("purpose").and_then(Value::as_text) == Some(AUTHORED)
             })
             .collect();
-        if by_author.iter().any(|s| self.verifies(s, object, AUTHORED)) {
+        let verified: Vec<&&&Object> = by_author
+            .iter()
+            .filter(|s| self.verifies(s, object, AUTHORED))
+            .collect();
+        let standings: Vec<Standing> = verified.iter().map(|s| self.standing(s, object)).collect();
+        if standings.contains(&Standing::Counts) {
             SignatureStatus::Verified
+        } else if standings.contains(&Standing::Legacy) {
+            SignatureStatus::Legacy
+        } else if !verified.is_empty() {
+            SignatureStatus::Unattested
         } else if by_author.is_empty() {
             SignatureStatus::Missing
         } else {
@@ -632,6 +664,49 @@ impl Graph {
         self.signed_by(key, target, purpose)
     }
 
+    /// Apply Section 18.8 to the reader's attestations, or no policy when
+    /// it has none: then a legacy signature counts only when the attestation
+    /// covers the signature, its key and its target, each that is named by a
+    /// legacy hash, with exactly the bytes held.
+    pub fn set_attested(&mut self, attested: Option<crate::attest::Attested>) {
+        self.attested = attested;
+    }
+
+    /// Whether a signature that verifies counts, under the reader's policy.
+    fn counts(&self, sig: &Object, target: &Object) -> bool {
+        self.standing(sig, target) != Standing::No
+    }
+
+    /// How a signature that verifies stands under the reader's policy.
+    fn standing(&self, sig: &Object, target: &Object) -> Standing {
+        let Some((key, alg)) = self
+            .objects
+            .get(&sig.author().to_string())
+            .and_then(|key| key_of(key).map(|(alg, _)| (key, alg)))
+        else {
+            return Standing::No;
+        };
+        if !alg.is_legacy() {
+            return Standing::Counts;
+        }
+        let Some(attested) = &self.attested else {
+            return Standing::Legacy;
+        };
+        let covered = [sig, key, target].iter().all(|o| {
+            // Held under a legacy name: covered, or it does not count.
+            let legacy = Cid::of(o.bytes(), publet_core::HashAlg::Sha2_256);
+            !self.objects.contains_key(&legacy.to_string()) || attested.covers(&legacy, o.bytes())
+        });
+        // The legacy signature itself, however it is named.
+        let sig_old = Cid::of(sig.bytes(), publet_core::HashAlg::Sha2_256);
+        let covered = covered && attested.covers(&sig_old, sig.bytes());
+        if covered {
+            Standing::Counts
+        } else {
+            Standing::No
+        }
+    }
+
     fn signed_by(&self, key: &Cid, target: &Cid, purpose: &str) -> bool {
         let Some(key_object) = self.objects.get(&key.to_string()) else {
             return false;
@@ -645,6 +720,7 @@ impl Graph {
                 && o.author() == key
                 && o.body().get("target").and_then(Value::as_text) == Some(target_text.as_str())
                 && signature_verifies(key_object, o, purpose, target_object.bytes())
+                && self.counts(o, target_object)
         })
     }
 

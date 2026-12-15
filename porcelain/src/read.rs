@@ -170,7 +170,8 @@ fn fetch(
         .get(target)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| format!("not in your replica: {target}"))?;
-    let graph = signature_context(&store, target, &bytes)?;
+    let mut graph = signature_context(&store, target, &bytes)?;
+    crate::attest::apply(&ws, &store, &mut graph)?;
     Ok((bytes, Some(mode), graph))
 }
 
@@ -222,6 +223,11 @@ fn signature_line(status: Option<publet_graph::SignatureStatus>) -> &'static str
         Some(S::Verified) => "yes, by its author",
         Some(S::Missing) => "no: it counts towards no standing until its author signs it",
         Some(S::Invalid) => "no: a signature by its author does not verify",
+        Some(S::Legacy) => {
+            "legacy (not yet attested): an Ed25519 signature by its author, \
+                            which counts until the Section 18.8 cutoff"
+        }
+        Some(S::Unattested) => "no: a legacy signature no attestation this workspace trusts covers",
         Some(_) => "not applicable: signatures and keys are not signed for publishing",
         None => "not checked: a file read alone holds no key or signature to check against",
     }

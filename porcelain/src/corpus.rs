@@ -59,8 +59,10 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         Some("map") => map(&rest),
         Some("renderings") => renderings(&rest),
         Some("import") => import(&rest),
+        Some("attest") => crate::attest::run(&rest),
         _ => Err(
-            "usage: pub corpus <init|status|upgrade|map|renderings|import> [options]".to_owned(),
+            "usage: pub corpus <init|status|upgrade|map|renderings|import|attest> [options]"
+                .to_owned(),
         ),
     }
 }
@@ -447,7 +449,19 @@ fn read_generation(objects: &Path, cid: &str) -> Result<publet_domain::Generatio
     publet_domain::Generation::from_object(&object).map_err(|e| e.to_string())
 }
 
-fn file_name(cid: &Cid) -> String {
+/// The corpus whose directory is `here`: its name and its `objects/`.
+///
+/// # Errors
+///
+/// Returns a message if `here` holds no readable corpus description.
+pub(crate) fn named_here(here: &Path) -> Result<(String, PathBuf), String> {
+    let cfg = Config::read(here)?;
+    let objects = cfg.objects();
+    Ok((cfg.name, objects))
+}
+
+/// The file an object is committed in, in `objects/`.
+pub(crate) fn file_name(cid: &Cid) -> String {
     format!("{}.cbor", cid.to_string().replace(':', "_"))
 }
 
@@ -493,10 +507,14 @@ fn scan_objects(objects: &Path) -> Result<(BTreeSet<String>, u64), String> {
             .map_err(|e| format!("{}: {e}", path.display()))?;
         match object.object().kind() {
             "domain" => continue,
-            "generation" => {
+            // An attestation is about the corpus's objects, not one of
+            // them: attesting leaves the membership, and the generation,
+            // as they were. Its index's signature is left out with it.
+            "generation" | publet_graph::attest::INDEX => {
                 generations.insert(cid.to_string());
                 continue;
             }
+            publet_graph::attest::CHUNK => continue,
             "sig" => {
                 if let Some(target) = object
                     .object()

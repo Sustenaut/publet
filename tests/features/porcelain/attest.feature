@@ -1,0 +1,69 @@
+@porcelain @must-15
+Feature: A corpus attests its legacy objects, and a reader decides whom to trust
+  An Ed25519 signature is legacy (Section 18.8): it counts only when a
+  current signature attests it. `pub corpus attest` lists every legacy
+  object of a corpus -- each named by sha2-256, and each Ed25519 signature
+  -- with the sha2-384 digest of its bytes, in numbered chunks one
+  ML-DSA-87 signature over an index seals. Which attesters count is the
+  reader's own setting, `attest-trust`, never the corpus's. A reader that
+  names none still counts legacy signatures, and says they are not yet
+  attested.
+
+  Background:
+    Given a corpus "demo" whose legacy Ed25519 key published the publet "tool.x"
+
+  Scenario: A legacy signature reads as not yet attested when the reader names no attester
+    When I read the publet's claim in the corpus
+    Then it prints "legacy (not yet attested)"
+    And reading it as JSON gives the signature "legacy"
+
+  Scenario: An attested legacy signature counts for a reader that trusts the attester
+    Given the corpus moves to an ML-DSA-87 key and attests its objects
+    And a reader checkout of the corpus that trusts the corpus's new key
+    When I read the publet's claim in the reader checkout
+    Then it prints "yes, by its author"
+    And reading it as JSON in the reader checkout gives the signature "verified"
+
+  Scenario: Attesting writes chunks and a signed index, and no new generation
+    When the corpus moves to an ML-DSA-87 key and attests its objects
+    Then the attestation's chunks cover every legacy object the corpus commits
+    And the corpus's generation is as it was
+
+  Scenario: A legacy signature counts for nothing when the trusted attester has not attested it
+    Given the corpus moves to an ML-DSA-87 key
+    And a reader checkout of the corpus that trusts the corpus's new key
+    When I read the publet's claim in the reader checkout
+    Then it prints "no: a legacy signature no attestation this workspace trusts covers"
+    And reading it as JSON in the reader checkout gives the signature "unattested"
+
+  Scenario: An attestation by a key the reader does not trust covers nothing
+    Given the corpus moves to an ML-DSA-87 key and attests its objects
+    And a reader checkout of the corpus that trusts only another key
+    When I read the publet's claim in the reader checkout
+    Then reading it as JSON in the reader checkout gives the signature "unattested"
+
+  Scenario: An attestation missing a chunk covers nothing
+    Given the corpus moves to an ML-DSA-87 key and attests its objects
+    And a reader checkout of the corpus that trusts the corpus's new key, missing one chunk
+    When I read the publet's claim in the reader checkout
+    Then stderr mentions "covers nothing"
+    And stderr mentions "is not held"
+    And reading it as JSON in the reader checkout gives the signature "unattested"
+
+  Scenario: A chunk altered after it was committed is refused by name
+    Given the corpus moves to an ML-DSA-87 key and attests its objects
+    And a reader checkout of the corpus whose first chunk was altered in place
+    When I import the reader checkout's objects
+    Then it fails
+    And stderr mentions "does not hash to"
+
+  Scenario: A corpus whose key a KMS holds attests through a prepared request
+    Given the corpus moves to an ML-DSA-87 key a KMS holds
+    When I attest the corpus, the KMS signs the index's mu, and I attach it
+    Then it succeeds
+    And a reader checkout of the corpus that trusts the KMS key reads the claim as "verified"
+
+  Scenario: A corpus still on a legacy key is told to move first
+    When I run pub corpus attest in the corpus
+    Then it fails
+    And stderr mentions "run `pub key succeed` first"

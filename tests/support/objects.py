@@ -250,3 +250,45 @@ def kind_of(data: bytes) -> str:
     if first == 0x78:
         return data[at + 2:at + 2 + data[at + 1]].decode()
     return data[at + 1:at + 1 + first - 0x60].decode()
+
+
+def decode(data: bytes):
+    """Decode canonical CBOR as publet writes it -- definite lengths, text
+    keys, integers, byte and text strings, arrays, maps, true, false and
+    null -- independently of the implementation."""
+    def item(i: int):
+        major, info = data[i] >> 5, data[i] & 0x1F
+        i += 1
+        if info < 24:
+            arg = info
+        else:
+            width = {24: 1, 25: 2, 26: 4, 27: 8}[info]
+            arg = int.from_bytes(data[i:i + width], "big")
+            i += width
+        if major == 0:
+            return arg, i
+        if major == 1:
+            return -1 - arg, i
+        if major in (2, 3):
+            raw = data[i:i + arg]
+            return (raw if major == 2 else raw.decode()), i + arg
+        if major == 4:
+            out = []
+            for _ in range(arg):
+                value, i = item(i)
+                out.append(value)
+            return out, i
+        if major == 5:
+            out = {}
+            for _ in range(arg):
+                key, i = item(i)
+                out[key], i = item(i)
+            return out, i
+        if major == 7 and arg in (20, 21, 22):
+            return {20: False, 21: True, 22: None}[arg], i
+        raise ValueError(f"unsupported CBOR at byte {i - 1}")
+
+    value, end = item(0)
+    if end != len(data):
+        raise ValueError("trailing bytes after the CBOR item")
+    return value

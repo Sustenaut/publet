@@ -17,6 +17,7 @@
 //! not know which mode they are in cannot know whether they have them.
 
 mod annotate;
+mod attest;
 mod build;
 mod bundle;
 mod compose;
