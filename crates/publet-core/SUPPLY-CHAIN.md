@@ -12,8 +12,8 @@ procedural macro (P): code that runs while compiling.
 
 | Crate | Version | Build-time code | Status | Evidence |
 |---|---|---|---|---|
-| `aws-lc-rs` | 1.20.0 | B | trusted publisher (justsmth) | David decided on 2026-12-14 to trust AWS's crates.io publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust. |
-| `aws-lc-sys` | 0.48.0 | B | trusted publisher (justsmth) | David decided on 2026-12-14 to trust AWS's crates.io publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust. |
+| `aws-lc-rs` | 1.20.0 | B | trusted publisher (justsmth) | David decided on 2026-12-14 to trust AWS's publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust. |
+| `aws-lc-sys` | 0.48.0 | B | trusted publisher (justsmth) | David decided on 2026-12-14 to trust AWS's publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust. |
 | `block-buffer` | 0.12.1 | - | not audited (exempt) | Ships in publet-core and publet-algorithms (via digest, for sha2 0.11 and ed25519-dalek 3); replaces 0.10.4, which has GHSA-qwgh-2vcv-g2f7. Imported audits chain to 0.10.4 (Zcash crypto-reviewed delta 0.10.3 to 0.10.4); nothing covers 0.10.4 to 0.12.1 (9 files, +964/-281). 22 unsafe uses in src. No advisory against 0.12.1. As of 2026-10-28. Review by 2027-01-28. |
 | `cc` | 1.4.5 | - | not audited (exempt) |  |
 | `cfg-if` | 1.0.4 | - | audited by isrg |  |

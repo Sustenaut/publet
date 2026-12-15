@@ -43,14 +43,14 @@ criteria = "safe-to-deploy"
 user-id = 156764 # Justin W Smith (justsmth)
 start = "2023-04-11"
 end = "2027-10-09"
-notes = "David decided on 2026-12-14 to trust AWS's crates.io publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust."
+notes = "David decided on 2026-12-14 to trust AWS's publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust."
 
 [[trusted.aws-lc-sys]]
 criteria = "safe-to-deploy"
 user-id = 156764 # Justin W Smith (justsmth)
 start = "2022-11-09"
 end = "2027-10-09"
-notes = "David decided on 2026-12-14 to trust AWS's crates.io publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust."
+notes = "David decided on 2026-12-14 to trust AWS's publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust."
 
 [[trusted.num-bigint]]
 criteria = "safe-to-deploy"
