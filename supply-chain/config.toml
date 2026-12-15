@@ -31,16 +31,6 @@ audit-as-crates-io = false
 [policy.publet-core]
 audit-as-crates-io = false
 
-[[exemptions.aws-lc-rs]]
-version = "1.20.0"
-criteria = "safe-to-deploy"
-notes = "Was exempt at 1.18.1 for rustls; 1.20.0 is pubsign's minimum, and now ships in publet-core for ML-DSA-87 and SHA-384. pubsign trusts AWS's publisher (justsmth) instead, which David approved on 2026-12-14 for pubsign only, so publet keeps its exemption. No advisory against 1.20.0. As of 2026-12-15. Review by 2027-03-15."
-
-[[exemptions.aws-lc-sys]]
-version = "0.48.0"
-criteria = "safe-to-deploy"
-notes = "AWS-LC's C and assembly, for aws-lc-rs 1.20.0 (see its note): was exempt at 0.45.0. No advisory against 0.48.0. As of 2026-12-15. Review by 2027-03-15."
-
 [[exemptions.axum]]
 version = "0.8.9"
 criteria = "safe-to-deploy"
