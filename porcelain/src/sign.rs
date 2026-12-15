@@ -956,6 +956,19 @@ pub(crate) fn signature(
     sig_with(&seed, alg, author, created, purpose, target, target_bytes)
 }
 
+/// Say on stderr that a signature is about to be made with a legacy key,
+/// and how to move off it. Signing still goes ahead: a legacy key is
+/// refused only once attestation (Section 18.8) is in place.
+pub(crate) fn warn_if_legacy(alg: SigAlg) {
+    if alg.is_legacy() {
+        eprintln!(
+            "warning: signing with a legacy {} key; run `pub key succeed` to move this \
+             workspace to an ML-DSA-87 key",
+            alg.id()
+        );
+    }
+}
+
 fn sign_target(
     ws: &Workspace,
     here: &std::path::Path,
@@ -987,6 +1000,8 @@ fn sign_target(
     let author = ws
         .get("author")
         .ok_or("no author configured; run `pub sign --generate-key` first")?;
+    let (alg, _) = read_key_file(&key_path(here))?;
+    warn_if_legacy(alg);
     let (cid, bytes) = signature(here, &author, created, purpose, &target_cid, &target_bytes)?;
     store.put(&cid, &bytes).map_err(|e| e.to_string())?;
 

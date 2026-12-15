@@ -89,6 +89,21 @@ def local_workspace(runner) -> dict:
     return ws
 
 
+@given("a workspace with a legacy Ed25519 key, and a claim it composed", target_fixture="ws")
+def legacy_workspace(runner) -> dict:
+    # A secret file of bare hex is an Ed25519 secret, as every workspace
+    # made before ML-DSA-87 holds; --restore-key gives back its key object.
+    ws = workspace(runner)
+    made = dict(line.split(" ", 1)
+                for line in _ok(runner.run("pub-sign", "--generate-key", "--legacy")).splitlines())
+    (runner.cwd / ".publet" / "signing.key").write_text(made["secret"].strip() + "\n")
+    _ok(runner.run("pub", "sign", "--restore-key", "--principal=human",
+                   "--created=2026-01-01T00:00:00Z"))
+    ws["old"] = _config(runner)["author"]
+    _claim(runner, ws)
+    return ws
+
+
 # --- When ------------------------------------------------------------------
 
 @when(parsers.parse('I run pub key "{args}"'))

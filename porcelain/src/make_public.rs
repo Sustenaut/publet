@@ -934,6 +934,7 @@ fn publisher(
             && let Some((alg, stated)) = publet_graph::key_of(&o)
             && publet_core::verifying_key(alg, &seed).is_ok_and(|held| held == stated)
         {
+            crate::sign::warn_if_legacy(alg);
             return Ok((seed, key.clone(), alg));
         }
     }

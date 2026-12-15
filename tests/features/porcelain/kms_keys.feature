@@ -86,3 +86,17 @@ Feature: A key a KMS holds signs through a request, and a key is succeeded
     When I prepare the new key's "rotation" signature, the KMS signs its mu, and I attach it
     Then it succeeds
     And the new key rotates the old one, signed by both for "rotation"
+
+  Scenario: Signing with a legacy Ed25519 key warns, and names the way off it
+    Given a workspace with a legacy Ed25519 key, and a claim it composed
+    When I run pub key "sign --purpose=authored --target={claim}"
+    Then it succeeds
+    And stderr mentions "legacy ed25519 key"
+    And stderr mentions "pub key succeed"
+    And reading the claim as JSON gives the signature "verified"
+
+  Scenario: Signing with an ML-DSA-87 key gives no warning
+    Given a workspace with a local key, and a claim it composed
+    When I run pub key "sign --purpose=authored --target={claim}"
+    Then it succeeds
+    And stderr does not mention "warning"
