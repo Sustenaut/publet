@@ -547,7 +547,9 @@ unreleased, so a render pipeline requiring a released `pub` (`requires
 - the files read and written: `.publet/config` (with its `pub=`
   requirement), `pub-version.txt`, `corpus.json`, `publet.json` sources,
   document manifests, `publets.lock` and `corpus.lock`;
-- environment variables: `PUB_IGNORE_VERSION`.
+- environment variables: `PUB_IGNORE_VERSION`, and `PUB_SIGNER` with what
+  its program reads on stdin (the request `pub sign --prepare` prints, plus
+  `target`) and writes on stdout (the signature, hexadecimal).
 
 A change to any of them is recorded as `changed` or `removed`.
 
