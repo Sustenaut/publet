@@ -1000,8 +1000,11 @@ pub(crate) fn signature(
 pub(crate) const SIGNER_VAR: &str = "PUB_SIGNER";
 
 /// A `sig` object made by the KMS key `held`, through the program
-/// `$PUB_SIGNER` names: it reads the request `pub sign --prepare` would
-/// print on stdin and writes the signature, hexadecimal, on stdout. Nothing
+/// `$PUB_SIGNER` names: it reads on stdin the request `pub sign --prepare`
+/// would print, with one more field, `target`, the object's canonical bytes
+/// in base64 (so the signer can check what it signs: the request's mu and
+/// `message_id` are only digests of them), and writes the signature,
+/// hexadecimal, on stdout. Nothing
 /// it returns is taken on trust: the signature is kept only once it
 /// verifies against `author`'s key and `target_bytes`, as `--attach` checks.
 #[allow(clippy::too_many_arguments)]
@@ -1072,12 +1075,45 @@ pub(crate) fn held_value(
 ) -> Result<Vec<u8>, String> {
     let request = publet_core::prepare(held, public, target, purpose, target_bytes)
         .map_err(|e| e.to_string())?;
-    let hex = run_signer(program, &request.to_json())?;
+    let hex = run_signer(program, &signer_input(&request.to_json(), target_bytes)?)?;
     let signature = from_hex(hex.trim()).ok_or(format!(
         "{SIGNER_VAR} ({program}) did not print a hexadecimal signature"
     ))?;
     publet_core::attach(&request, target, target_bytes, &signature)
         .map_err(|e| format!("{SIGNER_VAR} ({program}): {e}; nothing was stored"))
+}
+
+/// What a `$PUB_SIGNER` program reads: the request, and `target`, the
+/// object's bytes in base64.
+fn signer_input(request: &str, target_bytes: &[u8]) -> Result<String, String> {
+    let mut value: serde_json::Value =
+        serde_json::from_str(request).map_err(|e| format!("a request pub cannot read: {e}"))?;
+    let fields = value
+        .as_object_mut()
+        .ok_or("a request that is not a JSON object")?;
+    fields.insert(
+        "target".to_owned(),
+        serde_json::Value::String(base64(target_bytes)),
+    );
+    Ok(value.to_string())
+}
+
+/// `bytes` in standard base64, padded (RFC 4648, Section 4).
+fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let byte = |i: usize| u32::from(chunk.get(i).copied().unwrap_or(0));
+        let n = byte(0) << 16 | byte(1) << 8 | byte(2);
+        for i in 0..4 {
+            let sextet = (n >> (18 - 6 * i) & 63) as usize;
+            match ALPHABET.get(sextet) {
+                Some(&c) if i <= chunk.len() => out.push(char::from(c)),
+                _ => out.push('='),
+            }
+        }
+    }
+    out
 }
 
 /// What `program` prints with `request` on its stdin, if it exits 0.
@@ -1170,6 +1206,32 @@ fn sign_target(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn base64_is_rfc_4648s() {
+        for (bytes, text) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+            ("fooba", "Zm9vYmE="),
+            ("foobar", "Zm9vYmFy"),
+        ] {
+            assert_eq!(super::base64(bytes.as_bytes()), text);
+        }
+        assert_eq!(super::base64(&[0xfb, 0xff]), "+/8=");
+    }
+
+    #[test]
+    fn a_signer_reads_the_request_and_its_target() {
+        let input = super::signer_input(r#"{"version":1,"mu":"00"}"#, b"foobar").unwrap();
+        let value: serde_json::Value = serde_json::from_str(&input).unwrap();
+        assert_eq!(value["target"], "Zm9vYmFy");
+        assert_eq!(value["version"], 1);
+        assert!(super::signer_input("[]", b"").is_err());
+        assert!(super::signer_input("not json", b"").is_err());
+    }
     use publet_core::cbor::Value;
 
     use super::*;

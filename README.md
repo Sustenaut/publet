@@ -504,8 +504,9 @@ request's mu. Succeeding a key a KMS already holds is not supported yet.
 A workspace whose key a KMS holds signs everything else, such as `pub build
 --sign`, `pub publish`, `pub domain` and `pub make-public`, through
 `PUB_SIGNER`, which must be the absolute path of a program. For each signature,
-pub writes the request `pub sign --prepare` would print to the program's stdin
-and reads the signature, in hexadecimal, from its stdout. It keeps the
+pub writes the request `pub sign --prepare` would print to the program's stdin,
+with one more field, `target`, the object's canonical bytes in base64, so the
+signer can check what it is asked to sign, and reads the signature, in hexadecimal, from its stdout. It keeps the
 signature only once it verifies against the key and the object. A release
 Job's program asks the convergence engine, which signs with the approver's
 key. Without `PUB_SIGNER`, those commands fail and say how to set it.

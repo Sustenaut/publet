@@ -107,9 +107,15 @@ def legacy_workspace(runner) -> dict:
 
 # A stand-in for the program a release Job names in $PUB_SIGNER: it reads
 # pubsign's request on stdin and prints the KMS's signature of its mu.
-SIGNER = """import json, sys
+SIGNER = """import base64, hashlib, json, sys
 from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PrivateKey
 request = json.load(sys.stdin)
+# The object signed comes with the request: its identifier is the request's.
+target = base64.b64decode(request["target"], validate=True)
+alg, _, digest = request["message_id"].removeprefix("pub:").partition(":")
+made = {"sha2-384": hashlib.sha384, "sha2-256": hashlib.sha256}[alg](target).digest()
+if base64.b32encode(made).decode().rstrip("=").lower() != digest:
+    sys.exit("the request's target is not the object it names")
 key = MLDSA87PrivateKey.from_seed_bytes(bytes.fromhex(open(sys.argv[1]).read()))
 mu = bytes.fromhex(request["mu"])
 if sys.argv[2] == "other":
