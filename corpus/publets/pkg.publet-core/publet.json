@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-core 0.2.1 is released as publet-core-v0.2.1 from commit 9a4c074804577aa8e3b43bbf9472a92be476761f.",
+      "content": "publet-core 0.3.0 is released as publet-core-v0.3.0 from commit 998ca4a2d3a276312a985e61cdee57cfde8a6a9f.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "publet-core",
-            "0.2.1",
+            "0.3.0",
             "",
             "",
-            "publet-core-v0.2.1",
-            "9a4c074804577aa8e3b43bbf9472a92be476761f"
+            "publet-core-v0.3.0",
+            "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
           ]
         ]
       },
-      "scope": "the published release publet-core-v0.2.1 of publet-core",
+      "scope": "the published release publet-core-v0.3.0 of publet-core",
       "sources": [
         {
           "ref": "publet-core",
-          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
+          "revision": "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-core 0.2.1 was released on 2026-12-10 from commit 9a4c074804577aa8e3b43bbf9472a92be476761f with these changes.",
+      "content": "publet-core 0.3.0 was released on 2026-12-16 from commit 998ca4a2d3a276312a985e61cdee57cfde8a6a9f with these changes.",
       "data": {
         "columns": [
           {
@@ -57,37 +57,29 @@
         ],
         "rows": [
           [
-            "internal",
-            "Update other crates the supply-chain audits cover"
-          ],
-          [
-            "internal",
-            "pubkit is now pubrules: the repository runs on pubrules 0.43.0 (pubrules.json, ./pubrules, the managed workflows and test pins)"
+            "changed",
+            "ML-DSA-87 signs new work and SHA-384 names new objects: SigAlg::MlDsa87 (mldsa87) and HashAlg::Sha2_384 (sha2-384), with SigAlg::DEFAULT and HashAlg::DEFAULT naming them and is_legacy() marking ed25519 and sha2-256, which still verify. prepare and attach let a key held elsewhere (a KMS) sign ML-DSA-87's mu for an object without seeing it: prepare returns pubsign's SignRequest for the object's CID and purpose, and attach accepts a signature only once it verifies against the object. accepted() counts a legacy Ed25519 signature only when attested, never by date. ML-DSA-87 comes from pubsign, re-exported as publet_core::pubsign. The minimum Rust version rises to 1.88, pubsign's"
           ],
           [
             "fixed",
-            "the README and crate docs link to the specification at its new path, design/spec/specification.md"
-          ],
-          [
-            "internal",
-            "The supply-chain report lists curve25519-dalek 5.1.0, covered by a delta audit from 5.0.0"
+            "The docs say ML-DSA-87 signing is hedged, so signing twice gives two signatures, and verify names ML-DSA-87's key and signature lengths; the README gives Rust 1.88 and the current version"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-core-v0.2.1 of publet-core",
+      "scope": "the published release publet-core-v0.3.0 of publet-core",
       "sources": [
         {
           "ref": "publet-core",
-          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
+          "revision": "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-core 0.2.1 passed these security checks before release on 2026-12-10.",
+      "content": "publet-core 0.3.0 passed these security checks before release on 2026-12-16.",
       "data": {
         "columns": [
           {
@@ -119,28 +111,28 @@
             "supply-chain audits",
             "cargo vet --locked",
             "cargo-vet 0.10.2",
-            "Vetting Succeeded (77 fully audited, 6 partially audited, 146 exempted)"
+            "Vetting Succeeded (81 fully audited, 6 partially audited, 145 exempted)"
           ],
           [
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.57.1",
+            "pubrules 0.59.0",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.57.1",
-            "audit/publet-core-0.2.1.md: publet-core 0.2.1 audited on 2026-12-10 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.59.0",
+            "audit/publet-core-0.3.0.md: publet-core 0.3.0 audited on 2026-12-16 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "b6bd079d7ce4e1ea314929f0f34728f9a4bef488 (2026-12-10)"
+            "e6a4960f44887d97ef7978baf51dbfcb12c89ef2 (2026-12-15)"
           ],
           [
             "fact",
@@ -154,16 +146,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-core-v0.2.1 of publet-core",
+      "scope": "the published release publet-core-v0.3.0 of publet-core",
       "sources": [
         {
           "ref": "publet-core",
-          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
+          "revision": "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
         }
       ]
     }
   },
-  "created": "2026-12-10T00:00:00Z",
+  "created": "2026-12-16T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

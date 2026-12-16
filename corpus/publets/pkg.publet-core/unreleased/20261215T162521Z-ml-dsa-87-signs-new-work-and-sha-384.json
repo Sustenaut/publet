@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "ML-DSA-87 signs new work and SHA-384 names new objects: SigAlg::MlDsa87 (mldsa87) and HashAlg::Sha2_384 (sha2-384), with SigAlg::DEFAULT and HashAlg::DEFAULT naming them and is_legacy() marking ed25519 and sha2-256, which still verify. prepare and attach let a key held elsewhere (a KMS) sign ML-DSA-87's mu for an object without seeing it: prepare returns pubsign's SignRequest for the object's CID and purpose, and attach accepts a signature only once it verifies against the object. accepted() counts a legacy Ed25519 signature only when attested, never by date. ML-DSA-87 comes from pubsign, re-exported as publet_core::pubsign. The minimum Rust version rises to 1.88, pubsign's"
-}
