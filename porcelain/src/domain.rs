@@ -313,12 +313,13 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     // Section 14.1.1: the publishing key signs each record in the same step.
     // A workspace with no key yet has only a placeholder `author`, which
     // nothing could be signed as; that is said below.
-    let signed = crate::sign::has_key(&here);
+    let signed = crate::sign::can_sign(&here);
     let mut signatures = Vec::new();
     if signed {
         for (cid, bytes) in &built.generations {
             signatures.push(crate::sign::signature(
                 &here,
+                None,
                 &author,
                 &a.created,
                 crate::build::PURPOSE,

@@ -924,6 +924,10 @@ impl Build<'_> {
             let bytes = object.bytes().to_vec();
             let (cid, sig) = crate::sign::signature(
                 here,
+                self.author
+                    .parse::<Cid>()
+                    .ok()
+                    .and_then(|a| self.graph.object(&a)),
                 self.author,
                 &crate::sign::created(),
                 PURPOSE,

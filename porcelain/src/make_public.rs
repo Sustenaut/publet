@@ -840,8 +840,16 @@ fn publish(project: &Project, options: &Options) -> Result<u8, Failure> {
         .build()
         .map_err(|e| Failure::BadData(e.to_string()))?;
     let published = Cid::of(&bytes, HashAlg::DEFAULT);
-    let sig_value = publet_core::sign(alg, &seed, AUTHORED, &bytes)
-        .map_err(|e| Failure::BadData(e.to_string()))?;
+    let sig_value = match &seed {
+        Secret::Seed(seed) => publet_core::sign(alg, seed, AUTHORED, &bytes)
+            .map_err(|e| Failure::BadData(e.to_string()))?,
+        Secret::Held {
+            key_ref,
+            public,
+            program,
+        } => crate::sign::held_value(program, key_ref, public, AUTHORED, &published, &bytes)
+            .map_err(Failure::BadData)?,
+    };
     let sig_bytes = Object::builder("sig", &key)
         .created(&created)
         .field("target", Value::Text(published.to_string()))
@@ -914,14 +922,30 @@ fn short(cid: &str) -> String {
         .collect()
 }
 
+/// How the publisher signs: with a secret here, or with a key a KMS holds,
+/// through the program `$PUB_SIGNER` names.
+enum Secret {
+    Seed([u8; 32]),
+    Held {
+        key_ref: String,
+        public: Vec<u8>,
+        program: String,
+    },
+}
+
 /// The publisher's secret, key object and the algorithm it states:
-/// `--key-file`, or this workspace's key. Its key object must be one the
-/// project lists.
+/// `--key-file`, or this workspace's key, local or held in a KMS. Its key
+/// object must be one the project lists.
 fn publisher(
     project: &Project,
     finder: &Finder<'_>,
     key_file: Option<&Path>,
-) -> Result<([u8; 32], String, SigAlg), Failure> {
+) -> Result<(Secret, String, SigAlg), Failure> {
+    if key_file.is_none()
+        && let Some(found) = held_publisher(project, finder)?
+    {
+        return Ok(found);
+    }
     let path = key_file.map_or_else(
         || project.root.join(crate::workspace::DIR).join("signing.key"),
         Path::to_path_buf,
@@ -935,13 +959,56 @@ fn publisher(
             && publet_core::verifying_key(alg, &seed).is_ok_and(|held| held == stated)
         {
             crate::sign::warn_if_legacy(alg);
-            return Ok((seed, key.clone(), alg));
+            return Ok((Secret::Seed(seed), key.clone(), alg));
         }
     }
     Err(Failure::Denied(format!(
         "{} is not the secret of a publisher {CONFIG} lists whose key object is in the \
          project's objects: only a listed publisher may sign a published record",
         path.display()
+    )))
+}
+
+/// The workspace's KMS-held key, if a KMS holds it: refused unless the
+/// project lists its key object as a publisher and `$PUB_SIGNER` is set.
+fn held_publisher(
+    project: &Project,
+    finder: &Finder<'_>,
+) -> Result<Option<(Secret, String, SigAlg)>, Failure> {
+    let Ok(ws) = crate::workspace::Workspace::open(&project.root) else {
+        return Ok(None);
+    };
+    let Some(key_ref) = crate::sign::key_ref(&ws) else {
+        return Ok(None);
+    };
+    let author = ws.get("author").unwrap_or_default();
+    let listed = project.publishers.iter().any(|k| *k == author);
+    let key = finder.object(&author).filter(|_| listed).ok_or_else(|| {
+        Failure::Denied(format!(
+            "{author}, this workspace's KMS key, is not a publisher {CONFIG} lists whose key \
+             object is in the project's objects: only a listed publisher may sign a published record"
+        ))
+    })?;
+    let Some((SigAlg::MlDsa87, public)) = publet_graph::key_of(&key) else {
+        return Err(Failure::BadData(format!(
+            "{author} is not an ML-DSA-87 key"
+        )));
+    };
+    let program = crate::sign::signer_program().ok_or_else(|| {
+        Failure::NoInput(format!(
+            "this workspace's key is held in a KMS ({key_ref}): set {} to a program that signs \
+             a request's mu",
+            crate::sign::SIGNER_VAR
+        ))
+    })?;
+    Ok(Some((
+        Secret::Held {
+            key_ref,
+            public: public.to_vec(),
+            program,
+        },
+        author,
+        SigAlg::MlDsa87,
     )))
 }
 

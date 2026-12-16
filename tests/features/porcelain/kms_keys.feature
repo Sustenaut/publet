@@ -100,3 +100,32 @@ Feature: A key a KMS holds signs through a request, and a key is succeeded
     When I run pub key "sign --purpose=authored --target={claim}"
     Then it succeeds
     And stderr does not mention "warning"
+
+  Scenario: With PUB_SIGNER, a KMS key signs everything pub build --sign makes
+    Given a workspace whose author is a KMS key, and a source tree
+    And PUB_SIGNER names a program that has the KMS sign each request's mu
+    When I run pub key "build --sign publets"
+    Then it succeeds
+    And every object the build made carries an "authored" signature by the KMS key, checked here
+
+  Scenario: A signer whose signature is over other bytes is refused, and nothing is signed
+    Given a workspace whose author is a KMS key, and a source tree
+    And PUB_SIGNER names a program that has the KMS sign other bytes
+    When I run pub key "build --sign publets"
+    Then it fails
+    And stderr mentions "nothing was stored"
+    And no object carries a signature by the KMS key
+
+  Scenario: A signer that fails is refused, and nothing is signed
+    Given a workspace whose author is a KMS key, and a source tree
+    And PUB_SIGNER names a program that exits 1
+    When I run pub key "build --sign publets"
+    Then it fails
+    And stderr mentions "PUB_SIGNER"
+    And no object carries a signature by the KMS key
+
+  Scenario: Without PUB_SIGNER, a KMS key does not sign a build, and says how it could
+    Given a workspace whose author is a KMS key, and a source tree
+    When I run pub key "build --sign publets"
+    Then it fails
+    And stderr mentions "set PUB_SIGNER"
