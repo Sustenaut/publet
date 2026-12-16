@@ -19,7 +19,7 @@ every item is tested, and how each dependency is vouched for.
 
 ```toml
 [dependencies]
-publet-algorithms = "0.2"
+publet-algorithms = "0.3"
 ```
 
 ### Example
@@ -41,7 +41,7 @@ assert!(verify_inclusion(&leaves[1], 1, leaves.len() as u64, &path, &head));
 
 ### Minimum Rust version
 
-Rust 1.85, tested in CI. The minimum may rise in a release that bumps the
+Rust 1.88, tested in CI. The minimum may rise in a release that bumps the
 minor version, and never in a patch release.
 
 ### Security

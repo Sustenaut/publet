@@ -82,7 +82,7 @@ use publet_core::{SigAlg, sign, verify, verifying_key};
 
 let object = b"an object's canonical bytes";
 
-// A real seed comes from a random source; this crate needs no RNG.
+// A real seed comes from a random source, never a constant.
 let seed = [7u8; 32];
 let public = verifying_key(SigAlg::DEFAULT, &seed)?;
 
