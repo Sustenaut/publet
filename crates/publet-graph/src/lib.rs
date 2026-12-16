@@ -29,7 +29,7 @@ pub use document::{Anchor, Bind, Document, Item, Role};
 pub use error::GraphError;
 pub use graph::{
     AUTHORED, Dropped, Graph, Lineage, LineageView, MAX_ROTATIONS, ROTATION_PURPOSE,
-    SignatureStatus,
+    SignatureStatus, key_of, signature_verifies,
 };
 pub use lint::{Finding, check, check_in};
 pub use quantity::{

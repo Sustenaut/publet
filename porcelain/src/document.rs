@@ -304,7 +304,7 @@ pub(crate) fn build_document(
         builder = builder.field(&key, value);
     }
     let bytes = builder.build().map_err(|e| e.to_string())?;
-    Ok((Cid::of(&bytes, HashAlg::Sha2_256), bytes))
+    Ok((Cid::of(&bytes, HashAlg::DEFAULT), bytes))
 }
 
 fn store_document(

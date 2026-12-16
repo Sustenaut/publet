@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from support.objects import cid_of, obj, text
-from support.signing import CREATED, bstr
+from support.signing import CREATED, bstr, workspace_signer
 
 scenarios("../features/porcelain/signature_status.feature")
 
@@ -38,10 +37,10 @@ def sign_claim(runner, ws):
 
 @when("a signature by the author over other bytes is filed for the claim")
 def bad_signature(runner, ws):
-    seed = bytes.fromhex((runner.cwd / ".publet" / "signing.key").read_text().strip())
-    value = Ed25519PrivateKey.from_private_bytes(seed).sign(b"pub/v1/sig\x00authored\x00other")
+    alg, private = workspace_signer((runner.cwd / ".publet" / "signing.key").read_text())
+    value = private.sign(b"pub/v1/sig\x00authored\x00other")
     data = obj("sig", ws["key"], CREATED, [
-        ("target", text(ws["claim"])), ("alg", text("ed25519")),
+        ("target", text(ws["claim"])), ("alg", text(alg)),
         ("value", bstr(value)), ("purpose", text("authored")),
     ])
     out = runner.run("pub-store", "--store=.publet/objects.redb", "add", stdin=data)

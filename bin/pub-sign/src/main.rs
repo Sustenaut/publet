@@ -20,9 +20,10 @@
 //! `pub sign` is the layer that knows about `.publet/signing.key` and
 //! writes a `sig` object.
 //!
-//! `--alg` names the algorithm: `ed25519`, the default here so existing
-//! callers keep working, or `mldsa87`, ML-DSA-87, which new keys use
-//! (Section 18.8). Both take a 32-byte secret seed.
+//! `--alg` names the algorithm: `mldsa87`, ML-DSA-87, the default, or
+//! legacy `ed25519` (Section 18.8). Both take a 32-byte secret seed. An
+//! Ed25519 signature still verifies with `--alg=ed25519`; making one, or an
+//! Ed25519 key, needs `--legacy` too, so nothing new is Ed25519 by accident.
 //!
 //! `--prepare` and `--attach` are for a key held elsewhere, such as a KMS,
 //! which signs ML-DSA-87's mu and never sees the object. `--prepare` prints
@@ -51,7 +52,8 @@ fn usage() -> ExitCode {
     );
     eprintln!("       pub-sign --attach --request=FILE --sig=HEX [--hash=H] < object.cbor");
     eprintln!();
-    eprintln!("  --alg=A          ed25519 (the default) or mldsa87");
+    eprintln!("  --alg=A          mldsa87 (the default) or ed25519, to verify a legacy signature");
+    eprintln!("  --legacy         sign or generate with ed25519, which is legacy");
     eprintln!("  --message        emit the domain-separated bytes a signature covers");
     eprintln!("  --sign           produce a signature over those bytes with a secret key");
     eprintln!("  --verify         check a signature against those bytes");
@@ -237,6 +239,7 @@ fn run_attach(
     }
 }
 
+#[allow(clippy::too_many_lines)] // one branch per flag, in the order usage() lists them
 fn main() -> ExitCode {
     let mut purpose: Option<String> = None;
     let mut key: Option<String> = None;
@@ -249,7 +252,8 @@ fn main() -> ExitCode {
     let mut do_attach = false;
     let mut key_ref: Option<String> = None;
     let mut request: Option<String> = None;
-    let mut alg = SigAlg::Ed25519;
+    let mut alg = SigAlg::DEFAULT;
+    let mut legacy = false;
     let mut hash = HashAlg::DEFAULT;
 
     for arg in std::env::args().skip(1) {
@@ -259,6 +263,9 @@ fn main() -> ExitCode {
                 return ExitCode::from(EXIT_USAGE);
             };
             alg = a;
+        } else if arg == "--legacy" {
+            legacy = true;
+            alg = SigAlg::Ed25519;
         } else if let Some(v) = arg.strip_prefix("--hash=") {
             let Some(h) = HashAlg::from_id(v) else {
                 eprintln!("unknown hash algorithm: {v}");
@@ -291,6 +298,14 @@ fn main() -> ExitCode {
             eprintln!("unknown argument: {arg}");
             return usage();
         }
+    }
+
+    if alg.is_legacy() && !legacy && (do_generate || do_sign) {
+        eprintln!(
+            "{} is legacy: signing or generating with it needs --legacy",
+            alg.id()
+        );
+        return ExitCode::from(EXIT_USAGE);
     }
 
     if do_generate {

@@ -95,7 +95,7 @@ Feature: Project corpora build on parent corpora they are pinned to
     When I publish the child
     And I check the child out afresh, with only its key and author
     And the child's publet is retitled and I publish both checkouts
-    Then both checkouts hold the same objects and the same lock
+    Then both checkouts hold the same objects and the same lock, but for their own signatures
 
   Scenario: A committed object that does not hash to its name is refused, and named
     When I publish the child

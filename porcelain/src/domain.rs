@@ -96,10 +96,11 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
     })
 }
 
-/// Most members one generation record lists. An identifier takes 67 bytes in
-/// `added`, so a record stays about 60 KB: well inside the object size limit
-/// (Section 4.5), and cheap to fetch and check (Section 14.1.1).
-const MAX_ADDED_PER_RECORD: usize = 900;
+/// Most members one generation record lists. A `sha2-384` identifier takes
+/// 92 bytes in `added` (a legacy `sha2-256` one 67), so a record stays under
+/// about 60 KB: well inside the object size limit (Section 4.5), and cheap to
+/// fetch and check (Section 14.1.1).
+const MAX_ADDED_PER_RECORD: usize = 640;
 
 /// The manifest and the genesis generation records, with their CIDs and the
 /// root the manifest and the last record both name.
@@ -386,7 +387,7 @@ mod tests {
 
     fn members(count: usize) -> Vec<String> {
         (0..count)
-            .map(|n| Cid::of(&n.to_le_bytes(), HashAlg::Sha2_256).to_string())
+            .map(|n| Cid::of(&n.to_le_bytes(), HashAlg::DEFAULT).to_string())
             .collect()
     }
 

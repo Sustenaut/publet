@@ -12,6 +12,8 @@ from pathlib import Path
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
+from support.objects import kind_of
+
 scenarios("../features/porcelain/corpus.feature")
 
 
@@ -337,14 +339,30 @@ def retitle_both(corpora):
         corpora.published(where)
 
 
-@then("both checkouts hold the same objects and the same lock")
+@then("both checkouts hold the same objects and the same lock, but for their own signatures")
 def same_objects(corpora):
-    def objects(where: Path) -> dict[str, bytes]:
-        return {p.name: p.read_bytes() for p in (where / "objects").glob("*.cbor")}
+    # ML-DSA-87 signing is hedged (FIPS 204): each signature mixes in fresh
+    # randomness, so the two checkouts sign the same objects with different
+    # signatures, and the generation record listing them differs too.
+    def objects(where: Path) -> tuple[dict[str, bytes], dict[str, int]]:
+        same, signed = {}, {"sig": 0, "generation": 0}
+        for p in (where / "objects").glob("*.cbor"):
+            data = p.read_bytes()
+            kind = kind_of(data)
+            if kind in signed:
+                signed[kind] += 1
+            else:
+                same[p.name] = data
+        return same, signed
     long_lived, fresh = objects(corpora.child), objects(corpora.fresh)
-    assert sorted(long_lived) == sorted(fresh), set(long_lived) ^ set(fresh)
+    assert sorted(long_lived[0]) == sorted(fresh[0]), set(long_lived[0]) ^ set(fresh[0])
     assert long_lived == fresh
-    assert corpora.lock(corpora.child) == corpora.lock(corpora.fresh)
+
+    def lock(where: Path) -> dict:
+        held = corpora.lock(where)
+        held["corpus"]["generation"].pop("cid")
+        return held
+    assert lock(corpora.child) == lock(corpora.fresh)
 
 
 @when("one committed object of the fresh checkout is altered")

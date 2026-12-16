@@ -278,7 +278,7 @@ def listed(project, name, same, who):
     (entry,) = project.entries()
     assert entry["record"] == project.records[name]
     flag = (project.root / "published" / "objects" / (entry["published"].replace(":", "_") + ".cbor")).read_bytes()
-    assert cid_of(flag) == entry["published"]
+    assert cid_of(flag, "sha2-384") == entry["published"]
     assert text("published") in flag and text(project.records[same]) in flag and text(project.key(who).cid) in flag
     assert entry["files"][-1] == {"cid": entry["published"], "role": "published",
                                   "name": entry["published"].replace(":", "_") + ".cbor"}
@@ -291,7 +291,7 @@ def carries(project, name):
     assert roles == ["key", "record", "signature", "key", "signature", "published"], roles
     for f in entry["files"]:
         path = project.root / "published" / "objects" / (f["cid"].replace(":", "_") + ".cbor")
-        assert cid_of(path.read_bytes()) == f["cid"]
+        assert cid_of(path.read_bytes(), f["cid"].split(":")[1]) == f["cid"]
 
 
 @then(parsers.re(r'the list publishes (?P<names>"[^"]+"(?: then "[^"]+")+)'))

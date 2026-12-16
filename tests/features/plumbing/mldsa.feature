@@ -10,6 +10,19 @@ Feature: ML-DSA-87 signs new work, and a key held elsewhere signs through a requ
     And an ML-DSA-87 key
     When I sign it with that key for purpose "endorse" and verify it for purpose "endorse"
     Then the verification succeeds
+    And Python's ML-DSA-87 verifies the signature over the signed message
+
+  Scenario: ML-DSA-87 is the default; Ed25519 is made only when asked for as legacy
+    Given a well-formed object
+    When I generate a key with "--alg=ed25519"
+    Then it fails
+    And stderr mentions "needs --legacy"
+
+  Scenario: A legacy Ed25519 signature is made with --legacy, and verifies
+    Given a well-formed object
+    And a legacy Ed25519 key
+    When I sign it with that key with --legacy for purpose "endorse" and verify it as ed25519
+    Then the verification succeeds
 
   Scenario: An ML-DSA-87 signature does not verify for another purpose
     Given a well-formed object

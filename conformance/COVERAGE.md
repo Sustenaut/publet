@@ -13,9 +13,9 @@ untested.
 
 | Section | Statements | Scenarios |
 |---|---|---|
-| 10.1 | 2 | conformance/human_signatory.feature |
+| 10.1 | 3 | conformance/human_signatory.feature |
 | 10.3 | 9 | conformance/personhood.feature |
-| 10.5 | 1 | conformance/archive.feature |
+| 10.5 | 1 | conformance/archive.feature, porcelain/kms_keys.feature |
 | 10.7 | 4 | conformance/assumption.feature |
 | 11.1 | 1 | conformance/viewpoint.feature |
 | 11.2 | 3 | conformance/determinism.feature |
@@ -44,7 +44,7 @@ untested.
 | 4.1 | 1 | conformance/canonical_form.feature |
 | 4.2 | 2 | plumbing/cid.feature, plumbing/verify.feature |
 | 4.3 | 5 | plumbing/verify.feature |
-| 4.4 | 4 | conformance/evaluation_signatures.feature, conformance/signatures.feature, plumbing/mldsa.feature, porcelain/signature_status.feature |
+| 4.4 | 4 | conformance/evaluation_signatures.feature, conformance/signatures.feature, plumbing/mldsa.feature, porcelain/kms_keys.feature, porcelain/signature_status.feature |
 | 4.5 | 1 | conformance/object_size.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature |
 | 4.7 | 3 | conformance/blobs.feature |
 | 5.1 | 4 | conformance/immutability.feature, porcelain/compose.feature |

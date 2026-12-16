@@ -212,6 +212,9 @@ pub relate --kind=... --from=CID --to=CID --scope=...      # a relation between 
 pub annotate --kind=... --target=CID --scope=...           # say something about an object
 pub sign --generate-key --principal=... | --rotate --principal=... | --purpose=... --target=CID
 pub sign --restore-key [--expect=CID] [--principal=... --created=...]  # the key of a secret put back from a backup
+pub sign --prepare --purpose=... --target=CID | --attach --request=FILE --signature=HEX  # sign with a key a KMS holds
+pub key new --kms=REF --public-key=FILE --principal=...    # register a key a KMS holds; no secret here
+pub key succeed [--kms=REF --public-key=FILE]              # move to a new ML-DSA-87 key, local or KMS-held
 pub policy --root=CID[:WEIGHT]...                          # author a policy, and adopt it
 pub domain --dir=DIR --label=... --bound=BYTES             # a domain's manifest and genesis generation
 pub propose CID... [--basis=N]   # what has moved under these objects since the basis
@@ -488,6 +491,14 @@ the object is rebuilt from the secret and the settings it was made with:
 `--principal`, `--label` if one was given, and `--created`, the instant the
 key was made at, and it must come out as CID. A key made by pub 0.4.1 or
 earlier without `--created` was made at `--created=2026-09-16T00:00:00Z`.
+
+New keys are ML-DSA-87. A workspace that still signs with an Ed25519 key
+(a `.publet/signing.key` of bare hex) warns on every signature and keeps
+working. To move a release corpus to a key Cloud KMS holds, run
+`pub key succeed --kms=REF --public-key=FILE` in it: the current key signs
+the rotation at once, and the release engine attaches the new key's own
+half with `pub sign --prepare` and `pub sign --attach`, the KMS signing the
+request's mu. Succeeding a key a KMS already holds is not supported yet.
 
 The keys and signatures pub makes are dated when they are made, in UTC to
 the second: `created` is the signer's claim of when it signed (Section

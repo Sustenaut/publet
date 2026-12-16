@@ -418,7 +418,7 @@ fn check_parent_signatures(objects: &Path, generation: &str) -> Result<(), Strin
         let path = entry.map_err(|e| e.to_string())?.path();
         if path.extension().is_some_and(|x| x == "cbor") {
             let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-            held.push((Cid::of(&bytes, HashAlg::Sha2_256), bytes));
+            held.push((publet_graph::load::cid_of_file(&path, &bytes), bytes));
         }
     }
     let graph = publet_domain::signature_graph(&held);
@@ -486,7 +486,7 @@ fn scan_objects(objects: &Path) -> Result<(BTreeSet<String>, u64), String> {
             continue;
         }
         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-        let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+        let cid = publet_graph::load::cid_of_file(&path, &bytes);
         let object = Object::parse(&bytes)
             .map_err(|e| format!("{}: {e}", path.display()))?
             .verify(&cid)
@@ -1204,7 +1204,7 @@ fn pin_rendering(session: &mut Session, row: &crate::build::LockEntry) -> Result
             continue;
         };
         let bytes = std::fs::read(out.join(path)).unwrap_or_default();
-        if Cid::of(&bytes, HashAlg::Sha2_256).to_string() != cid {
+        if !cid.parse::<Cid>().is_ok_and(|named| named.verifies(&bytes)) {
             return Ok(Pinned::Skipped(format!(
                 "{path} changed since it was rendered; re-render to pin it"
             )));
@@ -1229,7 +1229,7 @@ fn pin_rendering(session: &mut Session, row: &crate::build::LockEntry) -> Result
         .and_then(serde_json::Value::as_str)
         .ok_or("the rendering record names no final output")?;
     let final_bytes = std::fs::read(out.join(final_path)).map_err(|e| e.to_string())?;
-    let blob = Cid::of(&final_bytes, HashAlg::Sha2_256);
+    let blob = Cid::of(&final_bytes, HashAlg::DEFAULT);
     session
         .store
         .put_blob(&blob, &final_bytes)
@@ -2251,7 +2251,7 @@ pub(crate) fn delegate(args: &[String]) -> Result<(), String> {
         builder = builder.field("dormancy_days", Value::Uint(days));
     }
     let bytes = builder.build().map_err(|e| e.to_string())?;
-    let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    let cid = Cid::of(&bytes, HashAlg::DEFAULT);
     crate::compose::offer_then_store(&store, &cid, &bytes, "this delegation was refused")?;
     println!("{cid}");
     eprintln!();

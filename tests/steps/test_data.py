@@ -216,7 +216,7 @@ def compose_from_nothing(runner, ctx):
 @when(parsers.parse('I compose a claim whose data is the file "{name}" as "{media}"'),
       target_fixture="result")
 def compose_with_file(runner, ctx, name: str, media: str):
-    ctx["blob"] = cid_of((runner.cwd / name).read_bytes())
+    ctx["blob"] = cid_of((runner.cwd / name).read_bytes(), "sha2-384")
     return _compose_budget(runner, ctx, {"media": media, "file": name})
 
 
@@ -230,7 +230,7 @@ def compose_with_missing_blob(runner, ctx):
 @when(parsers.parse("I compose a claim citing that blob with size {size:d}"),
       target_fixture="result")
 def compose_with_wrong_size(runner, ctx, size: int):
-    blob = cid_of((runner.cwd / "plan.pdf").read_bytes())
+    blob = cid_of((runner.cwd / "plan.pdf").read_bytes(), "sha2-384")
     return _compose_budget(runner, ctx, {"media": "application/pdf",
                                          "ref": blob, "size": size})
 

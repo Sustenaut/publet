@@ -234,7 +234,7 @@ fn signature_line(status: Option<publet_graph::SignatureStatus>) -> &'static str
 /// shown -- under the identifier its bytes actually have.
 fn from_file(path: &std::path::Path) -> Result<(Cid, Vec<u8>), String> {
     let bytes = std::fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-    let cid = Cid::of(&bytes, publet_core::HashAlg::Sha2_256);
+    let cid = publet_graph::load::cid_of_file(path, &bytes);
     let named = path
         .file_stem()
         .and_then(|s| s.to_str())
