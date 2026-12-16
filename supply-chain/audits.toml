@@ -73,6 +73,13 @@ start = "2019-04-23"
 end = "2027-10-05"
 notes = "Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing."
 
+[[trusted.pubsign]]
+criteria = "safe-to-deploy"
+user-id = 443263 # Schryer (schryer)
+start = "2026-12-16"
+end = "2027-12-16"
+notes = "First-party: pubsign is published by the same maintainer as publet, from Sustenaut/pubsign, whose own supply chain is vetted (it trusts the same aws-lc publisher); it forbids unsafe code. 0.1.1's .cargo_vcs_info.json names commit 5a75542, the v0.1.1 tag."
+
 [[trusted.pubunit]]
 criteria = "safe-to-deploy"
 user-id = 443263 # Schryer (schryer)
