@@ -142,6 +142,16 @@ def kms_workspace_tree(runner) -> dict:
     return ws
 
 
+@given("a workspace whose author is a KMS key, a leftover local secret, and a source tree", target_fixture="ws")
+def kms_workspace_leftover(runner) -> dict:
+    ws = kms_workspace_tree(runner)
+    # A local ML-DSA-87 secret that is not the KMS key, as a stale checkout
+    # might keep: `author` still names the KMS key.
+    other = MLDSA87PrivateKey.generate().private_bytes_raw().hex()
+    (runner.cwd / ".publet" / "signing.key").write_text(f"mldsa87:{other}\n")
+    return ws
+
+
 @given(parsers.parse("PUB_SIGNER names a program that {does}"))
 def signer(runner, ws, monkeypatch, does: str):
     mode = {"has the KMS sign each request's mu": "mu", "has the KMS sign other bytes": "other",

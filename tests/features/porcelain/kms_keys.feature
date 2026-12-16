@@ -129,3 +129,17 @@ Feature: A key a KMS holds signs through a request, and a key is succeeded
     When I run pub key "build --sign publets"
     Then it fails
     And stderr mentions "set PUB_SIGNER"
+
+  Scenario: A leftover local secret beside a KMS key never signs as the KMS key
+    Given a workspace whose author is a KMS key, a leftover local secret, and a source tree
+    And PUB_SIGNER names a program that has the KMS sign each request's mu
+    When I run pub key "build --sign publets"
+    Then it succeeds
+    And every object the build made carries an "authored" signature by the KMS key, checked here
+
+  Scenario: A leftover local secret beside a KMS key does not sign without PUB_SIGNER
+    Given a workspace whose author is a KMS key, a leftover local secret, and a source tree
+    When I run pub key "build --sign publets"
+    Then it fails
+    And stderr mentions "set PUB_SIGNER"
+    And no object carries a signature by the KMS key

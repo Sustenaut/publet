@@ -950,12 +950,14 @@ pub(crate) fn has_key(here: &std::path::Path) -> bool {
     key_path(here).exists()
 }
 
-/// Whether this workspace can sign: it holds a secret key, or a KMS holds
-/// its key and `$PUB_SIGNER` names the program that has the KMS sign.
+/// Whether this workspace can sign: a KMS holds its key and `$PUB_SIGNER`
+/// names the program that has the KMS sign, or, with no KMS key, it holds a
+/// secret key.
 pub(crate) fn can_sign(here: &std::path::Path) -> bool {
-    has_key(here)
-        || (signer_program().is_some()
-            && Workspace::open(here).is_ok_and(|ws| key_ref(&ws).is_some()))
+    match Workspace::open(here).ok().and_then(|ws| key_ref(&ws)) {
+        Some(_) => signer_program().is_some(),
+        None => has_key(here),
+    }
 }
 
 /// A detached `sig` object (Section 4.4) over `target_bytes`, made with
@@ -973,8 +975,10 @@ pub(crate) fn signature(
     target: &Cid,
     target_bytes: &[u8],
 ) -> Result<(Cid, Vec<u8>), String> {
-    if !has_key(here)
-        && let Ok(ws) = Workspace::open(here)
+    // A KMS key signs whenever `key-ref` names one, even beside a leftover
+    // local secret: that secret is not the key `author` names, so signing
+    // with it would stamp an unverifiable signature with the KMS key's name.
+    if let Ok(ws) = Workspace::open(here)
         && let Some(held) = key_ref(&ws)
     {
         return held_signature(
