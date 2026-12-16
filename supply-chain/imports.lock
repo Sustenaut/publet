@@ -50,6 +50,13 @@ user-id = 3618
 user-login = "dtolnay"
 user-name = "David Tolnay"
 
+[[publisher.pubsign]]
+version = "0.1.1"
+when = "2026-12-16"
+user-id = 443263
+user-login = "schryer"
+user-name = "Schryer"
+
 [[publisher.pubunit]]
 version = "0.1.0"
 when = "2026-10-13"
