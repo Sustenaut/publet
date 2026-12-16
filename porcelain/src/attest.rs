@@ -135,6 +135,7 @@ fn make(here: &Path, created: &str) -> Result<(), String> {
     }
     let (sig, sig_bytes) = crate::sign::signature(
         here,
+        Some(&key),
         &author.to_string(),
         created,
         attest::PURPOSE,

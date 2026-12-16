@@ -200,3 +200,16 @@ Feature: Make a signed record public, one record at a time
     Then it succeeds
     And it prints "look up  "
     And it prints "not on the list"
+
+  Scenario: A listed publisher whose key a KMS holds signs through PUB_SIGNER
+    Given the project lists the publisher "release", whose key a KMS holds, and PUB_SIGNER has it sign
+    When I make "A" public with "--yes"
+    Then it succeeds
+    And the published annotation carries a signature by "release" that verifies here
+
+  Scenario: A KMS key that is not a listed publisher is refused, before anything is signed
+    Given the workspace's key is a KMS key the project does not list, and PUB_SIGNER has it sign
+    When I make "A" public with "--yes"
+    Then the exit code is 77
+    And stderr mentions "only a listed publisher may sign"
+    And no list was written

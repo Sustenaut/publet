@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "PUB_SIGNER: a workspace whose key a KMS holds now signs what pub build --sign, pub publish, a domain snapshot and pub make-public sign. pub runs the program at the absolute path PUB_SIGNER names, hands it the request pub sign --prepare would print on stdin, reads the signature in hexadecimal from stdout, and stores the sig object only once it verifies against the key and the object. Without PUB_SIGNER, those commands say how to set it"
+}

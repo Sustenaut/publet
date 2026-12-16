@@ -950,6 +950,16 @@ pub(crate) fn has_key(here: &std::path::Path) -> bool {
     key_path(here).exists()
 }
 
+/// Whether this workspace can sign: a KMS holds its key and `$PUB_SIGNER`
+/// names the program that has the KMS sign, or, with no KMS key, it holds a
+/// secret key.
+pub(crate) fn can_sign(here: &std::path::Path) -> bool {
+    match Workspace::open(here).ok().and_then(|ws| key_ref(&ws)) {
+        Some(_) => signer_program().is_some(),
+        None => has_key(here),
+    }
+}
+
 /// A detached `sig` object (Section 4.4) over `target_bytes`, made with
 /// this workspace's secret key, not yet stored.
 ///
@@ -958,14 +968,143 @@ pub(crate) fn has_key(here: &std::path::Path) -> bool {
 /// Returns a message if there is no key here or signing fails.
 pub(crate) fn signature(
     here: &std::path::Path,
+    key: Option<&Object>,
     author: &str,
     created: &str,
     purpose: &str,
     target: &Cid,
     target_bytes: &[u8],
 ) -> Result<(Cid, Vec<u8>), String> {
+    // A KMS key signs whenever `key-ref` names one, even beside a leftover
+    // local secret: that secret is not the key `author` names, so signing
+    // with it would stamp an unverifiable signature with the KMS key's name.
+    if let Ok(ws) = Workspace::open(here)
+        && let Some(held) = key_ref(&ws)
+    {
+        return held_signature(
+            &ws,
+            &held,
+            key,
+            author,
+            created,
+            purpose,
+            target,
+            target_bytes,
+        );
+    }
     let (alg, seed) = read_key_file(&key_path(here))?;
     sig_with(&seed, alg, author, created, purpose, target, target_bytes)
+}
+
+/// The variable naming the program that has a KMS sign for this workspace.
+pub(crate) const SIGNER_VAR: &str = "PUB_SIGNER";
+
+/// A `sig` object made by the KMS key `held`, through the program
+/// `$PUB_SIGNER` names: it reads the request `pub sign --prepare` would
+/// print on stdin and writes the signature, hexadecimal, on stdout. Nothing
+/// it returns is taken on trust: the signature is kept only once it
+/// verifies against `author`'s key and `target_bytes`, as `--attach` checks.
+#[allow(clippy::too_many_arguments)]
+fn held_signature(
+    ws: &Workspace,
+    held: &str,
+    key: Option<&Object>,
+    author: &str,
+    created: &str,
+    purpose: &str,
+    target: &Cid,
+    target_bytes: &[u8],
+) -> Result<(Cid, Vec<u8>), String> {
+    let program = signer_program().ok_or(format!(
+            "this workspace's key is held in a KMS ({held}): set {SIGNER_VAR} to the absolute \
+             path of a program that signs a request's mu, or sign with `pub sign --prepare` and `pub sign --attach`"
+        ))?;
+    // The caller's graph holds the key while it has the store open; a
+    // caller without one lets the store be opened here.
+    let opened;
+    let key = if let Some(key) = key {
+        key
+    } else {
+        let store = ws.store()?;
+        let (key_cid, found) =
+            author_key(ws, &store)?.ok_or("`author` names no key object this store holds")?;
+        if key_cid.to_string() != author {
+            return Err(format!("{author} is not the key `author` names"));
+        }
+        opened = found;
+        &opened
+    };
+    if Cid::of(key.bytes(), HashAlg::DEFAULT).to_string() != author
+        && Cid::of(key.bytes(), HashAlg::Sha2_256).to_string() != author
+    {
+        return Err(format!(
+            "the key object given is not {author}, the key `author` names"
+        ));
+    }
+    let Some((SigAlg::MlDsa87, public)) = publet_graph::key_of(key) else {
+        return Err(format!(
+            "{author} is not an ML-DSA-87 key, which a KMS signs with"
+        ));
+    };
+    let value = held_value(&program, held, public, purpose, target, target_bytes)?;
+    sig_object(SigAlg::MlDsa87, value, author, created, purpose, target)
+}
+
+/// The program `$PUB_SIGNER` names, if it names one.
+/// Only an absolute path counts, so that no directory on `PATH` decides
+/// which program is handed the signing requests.
+pub(crate) fn signer_program() -> Option<String> {
+    std::env::var(SIGNER_VAR)
+        .ok()
+        .filter(|p| std::path::Path::new(p).is_absolute())
+}
+
+/// An ML-DSA-87 signature by the KMS key `held`, whose public key is
+/// `public`, over `target_bytes` for `purpose`, made by `program`: kept
+/// only once it verifies, as `pub sign --attach` checks.
+pub(crate) fn held_value(
+    program: &str,
+    held: &str,
+    public: &[u8],
+    purpose: &str,
+    target: &Cid,
+    target_bytes: &[u8],
+) -> Result<Vec<u8>, String> {
+    let request = publet_core::prepare(held, public, target, purpose, target_bytes)
+        .map_err(|e| e.to_string())?;
+    let hex = run_signer(program, &request.to_json())?;
+    let signature = from_hex(hex.trim()).ok_or(format!(
+        "{SIGNER_VAR} ({program}) did not print a hexadecimal signature"
+    ))?;
+    publet_core::attach(&request, target, target_bytes, &signature)
+        .map_err(|e| format!("{SIGNER_VAR} ({program}): {e}; nothing was stored"))
+}
+
+/// What `program` prints with `request` on its stdin, if it exits 0.
+fn run_signer(program: &str, request: &str) -> Result<String, String> {
+    use std::io::Write as _;
+    let mut child = std::process::Command::new(program)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::inherit())
+        .spawn()
+        .map_err(|e| format!("cannot run {SIGNER_VAR} ({program}): {e}"))?;
+    child
+        .stdin
+        .take()
+        .ok_or("no stdin")?
+        .write_all(request.as_bytes())
+        .map_err(|e| format!("cannot write to {SIGNER_VAR} ({program}): {e}"))?;
+    let out = child
+        .wait_with_output()
+        .map_err(|e| format!("{SIGNER_VAR} ({program}): {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "{SIGNER_VAR} ({program}) failed ({}); nothing was stored",
+            out.status
+        ));
+    }
+    String::from_utf8(out.stdout).map_err(|_| format!("{SIGNER_VAR} ({program}) printed no text"))
 }
 
 /// Say on stderr that a signature is about to be made with a legacy key,
@@ -1014,7 +1153,15 @@ fn sign_target(
         .ok_or("no author configured; run `pub sign --generate-key` first")?;
     let (alg, _) = read_key_file(&key_path(here))?;
     warn_if_legacy(alg);
-    let (cid, bytes) = signature(here, &author, created, purpose, &target_cid, &target_bytes)?;
+    let (cid, bytes) = signature(
+        here,
+        None,
+        &author,
+        created,
+        purpose,
+        &target_cid,
+        &target_bytes,
+    )?;
     store.put(&cid, &bytes).map_err(|e| e.to_string())?;
 
     println!("{cid}");

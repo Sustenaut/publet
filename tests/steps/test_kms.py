@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PrivateKey, MLDSA87PublicKey
@@ -104,6 +105,66 @@ def legacy_workspace(runner) -> dict:
     return ws
 
 
+# A stand-in for the program a release Job names in $PUB_SIGNER: it reads
+# pubsign's request on stdin and prints the KMS's signature of its mu.
+SIGNER = """import json, sys
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PrivateKey
+request = json.load(sys.stdin)
+key = MLDSA87PrivateKey.from_seed_bytes(bytes.fromhex(open(sys.argv[1]).read()))
+mu = bytes.fromhex(request["mu"])
+if sys.argv[2] == "other":
+    mu = bytes(reversed(mu))
+elif sys.argv[2] == "fail":
+    sys.exit(1)
+print(key.sign_mu(mu).hex())
+"""
+
+TOOL = {
+    "slug": "tool.demo",
+    "tag": "TOOL-DEMOTL-10-2026",
+    "title": "Demo tool",
+    "claims": {"identity": {"class": "archival", "scope": "the demo-tool 1.0.0 release",
+                            "content": "demo-tool 1.0.0 is distributed at https://example.org/demo-tool."}},
+    "sections": [{"heading": "Identity", "items": [{"ref": "#identity"}]}],
+}
+
+
+@given("a workspace whose author is a KMS key, and a source tree", target_fixture="ws")
+def kms_workspace_tree(runner) -> dict:
+    ws = workspace(runner)
+    kms_key(runner, ws)
+    _ok(runner.run("pub", "key", "new", f"--kms={KEY_REF}", "--public-key=kms.pub",
+                   "--principal=organization"))
+    path = runner.cwd / "publets" / TOOL["slug"] / "publet.json"
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(TOOL, indent=2))
+    ws["before"] = _listed(runner)
+    return ws
+
+
+@given("a workspace whose author is a KMS key, a leftover local secret, and a source tree", target_fixture="ws")
+def kms_workspace_leftover(runner) -> dict:
+    ws = kms_workspace_tree(runner)
+    # A local ML-DSA-87 secret that is not the KMS key, as a stale checkout
+    # might keep: `author` still names the KMS key.
+    other = MLDSA87PrivateKey.generate().private_bytes_raw().hex()
+    (runner.cwd / ".publet" / "signing.key").write_text(f"mldsa87:{other}\n")
+    return ws
+
+
+@given(parsers.parse("PUB_SIGNER names a program that {does}"))
+def signer(runner, ws, monkeypatch, does: str):
+    mode = {"has the KMS sign each request's mu": "mu", "has the KMS sign other bytes": "other",
+            "exits 1": "fail"}[does]
+    (runner.cwd / "kms.seed").write_text(ws["kms"].private_bytes_raw().hex())
+    program = runner.cwd / "kms-signer"
+    program.write_text(f"#!/bin/sh\nexec {sys.executable} {runner.cwd / 'kms-signer.py'} "
+                       f"{runner.cwd / 'kms.seed'} {mode}\n")
+    program.chmod(0o755)
+    (runner.cwd / "kms-signer.py").write_text(SIGNER)
+    monkeypatch.setenv("PUB_SIGNER", str(program))
+
+
 # --- When ------------------------------------------------------------------
 
 @when(parsers.parse('I run pub key "{args}"'))
@@ -197,6 +258,42 @@ def request_fields(runner, ws):
     assert public == ws["kms"].public_key().public_bytes_raw()
     claim = _held_bytes(runner, ws["claim"])
     assert request["mu"] == _mu(public, _signed_message("authored", claim)).hex()
+
+
+def _listed(runner) -> set[str]:
+    return set(_ok(runner.run("pub-store", "--store=.publet/objects.redb", "list")).split())
+
+
+def _kms_signed(runner, ws) -> dict[str, dict]:
+    """Each `sig` object by the KMS key, by its target, checked here."""
+    author = _config(runner)["author"]
+    public = ws["kms"].public_key()
+    out = {}
+    for cid in _listed(runner):
+        obj = _read(runner, cid)["object"]
+        body = obj["body"]
+        if obj["type"] != "sig" or obj["author"] != author:
+            continue
+        public.verify(bytes.fromhex(body["value"]["$bytes"]),
+                      _signed_message(body["purpose"], _held_bytes(runner, body["target"])))
+        out[body["target"]] = body
+    return out
+
+
+@then(parsers.parse('every object the build made carries an "{purpose}" signature by the KMS key, '
+                    'checked here'))
+def build_signed_by_kms(runner, ws, purpose: str):
+    signed = _kms_signed(runner, ws)
+    made = {cid for cid in _listed(runner) - ws["before"]
+            if _read(runner, cid)["object"]["type"] != "sig"}
+    assert made and made <= set(signed), (made - set(signed))
+    assert {body["purpose"] for body in signed.values()} == {purpose}
+    assert {body["alg"] for body in signed.values()} == {"mldsa87"}
+
+
+@then("no object carries a signature by the KMS key")
+def none_signed_by_kms(runner, ws):
+    assert _kms_signed(runner, ws) == {}
 
 
 def _held_bytes(runner, cid: str) -> bytes:

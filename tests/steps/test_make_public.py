@@ -9,12 +9,15 @@ publisher's secret in `.publet/signing.key`.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
+
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PrivateKey
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from support.objects import cbor_map, cid_of, head, obj, relation, text, uint
-from support.signing import Key
+from support.signing import Key, bstr
 
 scenarios("../features/porcelain/make_public.feature")
 
@@ -203,6 +206,69 @@ def swapped(project):
     doc = json.loads(project.list_path.read_text())
     doc["published"].reverse()
     project.list_path.write_text(json.dumps(doc))
+
+
+KEY_REF = ("projects/p/locations/europe-north1/keyRings/release-keys/"
+           "cryptoKeys/release-test-schryer/cryptoKeyVersions/1")
+
+# The program a release Job names in $PUB_SIGNER, standing in for the
+# engine and Cloud KMS: it signs the mu of the request on its stdin.
+SIGNER = """import json, sys
+from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PrivateKey
+key = MLDSA87PrivateKey.from_seed_bytes(bytes.fromhex(open(sys.argv[1]).read()))
+print(key.sign_mu(bytes.fromhex(json.load(sys.stdin)["mu"])).hex())
+"""
+
+
+def _kms_workspace(project, monkeypatch, name: str, listed: bool) -> None:
+    private = MLDSA87PrivateKey.generate()
+    public = private.public_key().public_bytes_raw()
+    key = obj("key", cid_of(public), CREATED, [
+        ("alg", text("mldsa87")), ("pubkey", bstr(public)), ("principal", text("organization"))])
+    cid = project.put(key)
+    project.kms = (name, cid, private.public_key())
+    if listed:
+        config = project.config()
+        config["publishing"]["publishers"] = [cid]
+        project.write_config(config)
+    publet = project.root / ".publet"
+    (publet / "signing.key").unlink()
+    (publet / "config").write_text(f"author={cid}\nkey-ref={KEY_REF}\n")
+    (project.root / "kms.seed").write_text(private.private_bytes_raw().hex())
+    (project.root / "kms-signer.py").write_text(SIGNER)
+    program = project.root / "kms-signer"
+    program.write_text(f"#!/bin/sh\nexec {sys.executable} {project.root / 'kms-signer.py'} "
+                       f"{project.root / 'kms.seed'}\n")
+    program.chmod(0o755)
+    monkeypatch.setenv("PUB_SIGNER", str(program))
+
+
+@given(parsers.parse('the project lists the publisher "{name}", whose key a KMS holds, '
+                     'and PUB_SIGNER has it sign'))
+def kms_publisher(project, monkeypatch, name):
+    _kms_workspace(project, monkeypatch, name, listed=True)
+
+
+@given("the workspace's key is a KMS key the project does not list, and PUB_SIGNER has it sign")
+def kms_unlisted(project, monkeypatch):
+    _kms_workspace(project, monkeypatch, "stranger", listed=False)
+
+
+@then(parsers.parse('the published annotation carries a signature by "{who}" that verifies here'))
+def kms_signed(project, who):
+    name, cid, public = project.kms
+    assert name == who
+    (entry,) = project.entries()
+    carried = project.root / "published" / "objects"
+    flag = (carried / (entry["published"].replace(":", "_") + ".cbor")).read_bytes()
+    sigs = [f.read_bytes() for f in carried.glob("*.cbor")
+            if text("sig") in f.read_bytes() and text(entry["published"]) in f.read_bytes()
+            and text(cid) in f.read_bytes()]
+    assert len(sigs) == 1, len(sigs)
+    value = sigs[0].split(text("value"))[1]
+    # The value is a CBOR byte string of an ML-DSA-87 signature's length.
+    assert value[:3] == b"\x59\x12\x13", value[:3]
+    public.verify(value[3:3 + 4627], b"pub/v1/sig\x00authored\x00" + flag)
 
 
 @when(parsers.parse('I make "{name}" public with "{flag}"'))

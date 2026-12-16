@@ -501,6 +501,15 @@ the rotation at once, and the release engine attaches the new key's own
 half with `pub sign --prepare` and `pub sign --attach`, the KMS signing the
 request's mu. Succeeding a key a KMS already holds is not supported yet.
 
+A workspace whose key a KMS holds signs everything else, such as `pub build
+--sign`, `pub publish`, `pub domain` and `pub make-public`, through
+`PUB_SIGNER`, which must be the absolute path of a program. For each signature,
+pub writes the request `pub sign --prepare` would print to the program's stdin
+and reads the signature, in hexadecimal, from its stdout. It keeps the
+signature only once it verifies against the key and the object. A release
+Job's program asks the convergence engine, which signs with the approver's
+key. Without `PUB_SIGNER`, those commands fail and say how to set it.
+
 Ed25519 signatures are legacy (spec Section 15). `pub corpus attest`, run
 in a corpus whose key is ML-DSA-87, lists every legacy object it commits
 with the sha2-384 digest of its bytes, in chunks one signature seals. A

@@ -545,6 +545,7 @@ fn scan_objects(objects: &Path) -> Result<(BTreeSet<String>, u64), String> {
 /// is made first: a missing key leaves nothing behind.
 fn write_generation(
     cfg: &Config,
+    key: Option<&Object>,
     author: &str,
     created: &str,
     cid: &Cid,
@@ -552,6 +553,7 @@ fn write_generation(
 ) -> Result<(), String> {
     let (sig, sig_bytes) = crate::sign::signature(
         &cfg.root,
+        key,
         author,
         created,
         crate::build::PURPOSE,
@@ -566,7 +568,8 @@ fn write_generation(
 
 /// Advance the corpus's generation if its membership changed. Returns the
 /// objects written, for the caller to report.
-fn advance(cfg: &Config, author: &str, meta: &mut Meta) -> Result<Option<(u64, Cid)>, String> {
+fn advance(session: &Session, meta: &mut Meta) -> Result<Option<(u64, Cid)>, String> {
+    let (cfg, key, author) = (&session.cfg, session.author_key(), session.author.as_str());
     let objects = cfg.objects();
     let (members, size) = scan_objects(&objects)?;
     if size > cfg.bound {
@@ -635,7 +638,7 @@ fn advance(cfg: &Config, author: &str, meta: &mut Meta) -> Result<Option<(u64, C
                     &publet_algorithms::membership::Membership::new(after.clone()),
                 )
                 .map_err(|e| e.to_string())?;
-                write_generation(cfg, author, &created, cid, bytes)?;
+                write_generation(cfg, key, author, &created, cid, bytes)?;
                 newest = Some((next.index, cid.clone()));
                 joined = after;
                 last = next;
@@ -649,7 +652,7 @@ fn advance(cfg: &Config, author: &str, meta: &mut Meta) -> Result<Option<(u64, C
             )?;
             std::fs::create_dir_all(&objects).map_err(|e| e.to_string())?;
             for (cid, bytes) in &records {
-                write_generation(cfg, author, &created, cid, bytes)?;
+                write_generation(cfg, key, author, &created, cid, bytes)?;
             }
             std::fs::write(objects.join(file_name(&domain)), &dbytes).map_err(|e| e.to_string())?;
             meta.domain = Some(domain.to_string());
@@ -686,6 +689,14 @@ struct Session {
 }
 
 impl Session {
+    /// The key object `author` names, as the session's graph holds it.
+    fn author_key(&self) -> Option<&Object> {
+        self.author
+            .parse::<Cid>()
+            .ok()
+            .and_then(|a| self.graph.object(&a))
+    }
+
     fn open() -> Result<Self, String> {
         let here = std::env::current_dir().map_err(|e| e.to_string())?;
         let ws = Workspace::open(&here)?;
@@ -1028,7 +1039,7 @@ pub(crate) fn publish(args: &[String]) -> Result<(), String> {
     meta.key = Some(session.author.clone());
     meta.parents = session.pins();
     meta.imports = session.importer.imports.borrow().clone();
-    let generation = advance(&session.cfg, &session.author, &mut meta)?;
+    let generation = advance(&session, &mut meta)?;
     let lock = Lock {
         entries: published,
         corpus: Some(meta.to_value()),
@@ -1135,6 +1146,7 @@ fn sign_each(session: &mut Session, targets: &[Cid]) -> Result<Vec<(Cid, Vec<u8>
         let bytes = object.bytes().to_vec();
         let (cid, sig) = crate::sign::signature(
             &session.here,
+            session.author_key(),
             &session.author,
             &crate::sign::created(),
             crate::build::PURPOSE,
