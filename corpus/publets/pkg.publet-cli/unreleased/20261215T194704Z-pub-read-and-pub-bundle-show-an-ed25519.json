@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "pub read and pub bundle show an Ed25519 signature as legacy (\"legacy (not yet attested)\") instead of verified when the workspace trusts no attester, and as unattested when it trusts one that has not attested it."
-}

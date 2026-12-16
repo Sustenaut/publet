@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "pub sign --purpose/--target and pub make-public warn on stderr when the workspace signs with a legacy Ed25519 key, naming pub key succeed; signing still goes ahead."
-}

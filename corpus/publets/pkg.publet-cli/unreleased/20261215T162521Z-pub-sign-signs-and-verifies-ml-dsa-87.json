@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "pub-sign signs and verifies ML-DSA-87 (--alg=mldsa87), prepares pubsign's sign request for a key held elsewhere (--prepare, for the object's sha2-384 CID) and attaches a signature only once it verifies (--attach); pub-cid names objects with sha2-384 (--alg=sha2-384). The specification makes mldsa87 and sha2-384 required for new signatures and objects, keeps ed25519 and sha2-256 as legacy that still verifies, and counts a legacy signature only when a current one attests it, never by date"
-}

@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-cli 0.5.1 is released as v0.5.1 from commit 9a4c074804577aa8e3b43bbf9472a92be476761f.",
+      "content": "publet-cli 0.6.0 is released as v0.6.0 from commit 998ca4a2d3a276312a985e61cdee57cfde8a6a9f.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub",
-            "0.5.1",
+            "0.6.0",
             "pub --version",
-            "pub 0.5.1",
-            "v0.5.1",
-            "9a4c074804577aa8e3b43bbf9472a92be476761f"
+            "pub 0.6.0",
+            "v0.6.0",
+            "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
           ]
         ]
       },
-      "scope": "the published release v0.5.1 of publet-cli",
+      "scope": "the published release v0.6.0 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
+          "revision": "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-cli 0.5.1 was released on 2026-12-10 from commit 9a4c074804577aa8e3b43bbf9472a92be476761f with these changes.",
+      "content": "publet-cli 0.6.0 was released on 2026-12-16 from commit 998ca4a2d3a276312a985e61cdee57cfde8a6a9f with these changes.",
       "data": {
         "columns": [
           {
@@ -57,33 +57,53 @@
         ],
         "rows": [
           [
-            "added",
-            "A corpus fills its store from its committed objects/: every corpus command first adds each object the store lacks, checked against the identifier its file is named by (a mismatch is refused, naming the file), so a fresh clone holding only the signing key and author builds and publishes what the long-lived checkout does; `pub corpus import` runs the step on its own; a parent that is not checked out is named with the path corpus.json gives it"
+            "internal",
+            "Update other crates the supply-chain audits cover"
           ],
           [
             "added",
-            "pub make-public: publish one signed record once every record it links to is published, with a signed published annotation (spec Section 7.1), and --verify, the offline check of a project's list of published records"
+            "pub-sign signs and verifies ML-DSA-87 (--alg=mldsa87), prepares pubsign's sign request for a key held elsewhere (--prepare, for the object's sha2-384 CID) and attaches a signature only once it verifies (--attach); pub-cid names objects with sha2-384 (--alg=sha2-384). The specification makes mldsa87 and sha2-384 required for new signatures and objects, keeps ed25519 and sha2-256 as legacy that still verifies, and counts a legacy signature only when a current one attests it, never by date"
           ],
           [
-            "security",
-            "serde_json 1.0.157 (RUSTSEC-2026-0649, -0650 and -0659) and curve25519-dalek 5.1.0 (RUSTSEC-2026-0620, wrong results in its AVX-512 backend), with serde 1.0.230 and pin-project-lite 0.2.19 for the yanked serde 1.0.229 and pin-project-lite 0.2.17; the interim simd-only build setting and the advisory ignores are gone"
+            "added",
+            "pub key new --kms=REF --public-key=FILE registers a key a KMS holds, never making one; pub sign --prepare prints pubsign's sign request for it, and pub sign --attach stores the signature once it verifies. pub key succeed moves a workspace to a new ML-DSA-87 key, local or held in a KMS, as a rotation the current key signs"
+          ],
+          [
+            "changed",
+            "pub makes new keys ML-DSA-87 and names new objects by sha2-384, so the same input now composes to new identifiers: every fact composed with an earlier pub keeps its own, and a corpus rebuilt over it keeps every unchanged object. A key made earlier stays Ed25519 and still signs and verifies. .publet/signing.key now names its algorithm (mldsa87:<hex>); hexadecimal alone is still an Ed25519 secret. Generation records hold 640 members, sized for sha2-384 identifiers. ML-DSA-87 signing is hedged, so two checkouts publishing the same objects now sign them differently. pub-sign signs with ML-DSA-87 unless --legacy asks for Ed25519"
+          ],
+          [
+            "changed",
+            "pub sign --purpose/--target and pub make-public warn on stderr when the workspace signs with a legacy Ed25519 key, naming pub key succeed; signing still goes ahead."
+          ],
+          [
+            "added",
+            "pub corpus attest signs an attestation/1 of a corpus's legacy objects with its ML-DSA-87 key (or, for a KMS key, --attach after pub sign --prepare), committing and attesting the key succession pub key succeed left in the store; readers that set attest-trust count a legacy signature only when an attestation a trusted key signed covers it, whatever corpus it names."
+          ],
+          [
+            "changed",
+            "pub read and pub bundle show an Ed25519 signature as legacy (\"legacy (not yet attested)\") instead of verified when the workspace trusts no attester, and as unattested when it trusts one that has not attested it."
+          ],
+          [
+            "internal",
+            "publet-core's and publet-algorithms' docs now describe ML-DSA-87 signing and Rust 1.88"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.5.1 of publet-cli",
+      "scope": "the published release v0.6.0 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
+          "revision": "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-cli 0.5.1 passed these security checks before release on 2026-12-10.",
+      "content": "publet-cli 0.6.0 passed these security checks before release on 2026-12-16.",
       "data": {
         "columns": [
           {
@@ -115,28 +135,28 @@
             "supply-chain audits",
             "cargo vet --locked",
             "cargo-vet 0.10.2",
-            "Vetting Succeeded (77 fully audited, 6 partially audited, 146 exempted)"
+            "Vetting Succeeded (81 fully audited, 6 partially audited, 145 exempted)"
           ],
           [
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.57.1",
+            "pubrules 0.59.0",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.57.1",
-            "audit/publet-cli-0.5.1.md: publet-cli 0.5.1 audited on 2026-12-10 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.59.0",
+            "audit/publet-cli-0.6.0.md: publet-cli 0.6.0 audited on 2026-12-16 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "b6bd079d7ce4e1ea314929f0f34728f9a4bef488 (2026-12-10)"
+            "e6a4960f44887d97ef7978baf51dbfcb12c89ef2 (2026-12-15)"
           ],
           [
             "fact",
@@ -150,16 +170,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.5.1 of publet-cli",
+      "scope": "the published release v0.6.0 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "9a4c074804577aa8e3b43bbf9472a92be476761f"
+          "revision": "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
         }
       ]
     }
   },
-  "created": "2026-12-10T00:00:00Z",
+  "created": "2026-12-16T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

@@ -2,7 +2,7 @@
 name = "publet-core"
 description = "Objects, canonical CBOR, content identifiers, and signatures."
 # Released on a version track of its own, not the workspace's.
-version = "0.2.1"
+version = "0.3.0"
 edition.workspace = true
 # The oldest Rust this crate builds on, tested in CI (`make msrv`): pubsign's,
 # which this crate signs and verifies ML-DSA-87 with. Not the workspace's,
