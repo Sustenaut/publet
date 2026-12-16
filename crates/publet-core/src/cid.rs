@@ -362,6 +362,14 @@ fn base32_lower_decode(text: &str) -> Result<Vec<u8>, CidError> {
             out.push(((acc >> bits) & 0xff) as u8);
         }
     }
+    // Five or more bits left over is a whole character the digest does not
+    // need: with SHA-384's 48 bytes, a 78th character of zeros would still
+    // decode to the same 48. The shortest text is the only one.
+    if bits >= 5 {
+        return Err(CidError::InvalidDigest(
+            "a character after the digest; an identifier has one text form",
+        ));
+    }
     // The bits left after the last whole byte are padding, and RFC 4648
     // encoders write them as zero. Accepting others would give one digest
     // many spellings, and an identifier more than one text form.
@@ -446,5 +454,25 @@ mod tests {
             short.parse::<Cid>(),
             Err(CidError::WrongDigestLength { .. })
         ));
+    }
+
+    // covers: Cid
+    #[test]
+    fn a_spare_character_after_the_digest_is_refused() {
+        // Found by the cid_parse fuzz target: SHA-384's 48 bytes leave one
+        // padding bit in 77 characters, so a 78th of zeros still decodes to
+        // 48 bytes. It would give the identifier a second text form.
+        let text = Cid::of(b"abc", HashAlg::Sha2_384).to_string();
+        assert!(matches!(
+            format!("{text}a").parse::<Cid>(),
+            Err(CidError::InvalidDigest(_))
+        ));
+        let fuzzed = format!("pub:sha2-384:vvvv{}a", "4".repeat(73));
+        assert!(matches!(
+            fuzzed.parse::<Cid>(),
+            Err(CidError::InvalidDigest(_))
+        ));
+        assert!(fuzzed.trim_end_matches('a').parse::<Cid>().is_ok());
+        assert_eq!(base32_lower_decode("mzxw6ytboi"), Ok(b"foobar".to_vec()));
     }
 }
