@@ -194,6 +194,17 @@ def layout_inheriting(ctx, name):
         {name: _member(path, inherits=True)}, _release((name, path))))
 
 
+@when(parsers.parse('the layout check sees the library "{name}" inheriting the workspace version in table form'))
+def layout_inheriting_table(ctx, tmp_path, name):
+    """The manifest text, not a flag: both spellings Cargo accepts are read."""
+    manifest = tmp_path / "Cargo.toml"
+    manifest.write_text(f'[package]\nname = "{name}"\nversion = {{ workspace = true }}\n')
+    ctx.attempt(lambda: check_deps.layout_failures(
+        {name: _member(f"crates/{name}/Cargo.toml",
+                       inherits=check_deps.inherits_version(manifest.read_text()))},
+        _release((name, f"crates/{name}/Cargo.toml"))))
+
+
 @when(parsers.parse('the layout check sees the library "{name}" missing from release.json'))
 def layout_unlisted(ctx, name):
     ctx.attempt(lambda: check_deps.layout_failures(

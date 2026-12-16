@@ -189,3 +189,7 @@ Feature: The maintainer scripts in tools/
   Scenario: A program may build on a library
     When the layout check sees the program "pub-cat" depending on the library "publet-store"
     Then the layout check reports nothing
+
+  Scenario: A crate inheriting the version in table form is reported
+    When the layout check sees the library "publet-store" inheriting the workspace version in table form
+    Then the layout check reports "publet-store inherits the workspace version"

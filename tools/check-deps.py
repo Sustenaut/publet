@@ -89,6 +89,14 @@ def activated_transitive(crate):
     return names
 
 
+def inherits_version(text):
+    """Whether a manifest takes its version from the workspace, in either
+    spelling Cargo accepts."""
+    return re.search(
+        r"^version\s*(\.workspace\s*=\s*true|=\s*\{\s*workspace\s*=\s*true\s*\})",
+        text, re.M) is not None
+
+
 def layout_failures(members, release):
     """Why a crate is not on a version track of its own, or breaks its layer.
 
@@ -154,7 +162,7 @@ def main():
         text = manifest.read_text(encoding="utf-8")
         members[pkg["name"]] = {
             "manifest": str(manifest.relative_to(root)),
-            "inherits_version": re.search(r"^version\.workspace\s*=\s*true", text, re.M) is not None,
+            "inherits_version": inherits_version(text),
             "deps": {name_of[d] for d in normal_deps(nodes[pid])},
         }
     release = json.loads((root / "release.json").read_text(encoding="utf-8"))
