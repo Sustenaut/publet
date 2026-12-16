@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The docs and README give Rust 1.88, the rust-version since 0.3.0's changes, and the README's usage names 0.3"
+}

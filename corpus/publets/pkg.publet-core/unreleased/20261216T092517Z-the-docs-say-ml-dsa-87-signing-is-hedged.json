@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The docs say ML-DSA-87 signing is hedged, so signing twice gives two signatures, and verify names ML-DSA-87's key and signature lengths; the README gives Rust 1.88 and the current version"
+}

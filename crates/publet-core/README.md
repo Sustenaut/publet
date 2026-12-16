@@ -16,7 +16,7 @@ item is tested, and how each dependency is vouched for.
 
 ```toml
 [dependencies]
-publet-core = "0.1"
+publet-core = "0.3"
 ```
 
 ### Example
@@ -41,7 +41,7 @@ assert_eq!(object.object().kind(), "claim.prose");
 
 ### Minimum Rust version
 
-Rust 1.85, tested in CI. The minimum may rise in a release that bumps the
+Rust 1.88, tested in CI. The minimum may rise in a release that bumps the
 minor version, and never in a patch release.
 
 ### Security

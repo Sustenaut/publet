@@ -137,8 +137,8 @@ None. Everything in the crate is always available.
 
 # Minimum Rust version
 
-This crate requires Rust 1.85 (its `rust-version`), the first release with
-the 2024 edition. CI builds it there (`make msrv`). The minimum may rise in a release that
+This crate requires Rust 1.88 (its `rust-version`), publet-core's. CI builds
+it there (`make msrv`). The minimum may rise in a release that
 bumps the minor version, and never in a patch release.
 
 # Versioning

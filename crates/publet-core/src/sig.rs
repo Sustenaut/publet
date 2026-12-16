@@ -215,9 +215,11 @@ pub fn signing_message(purpose: &str, target_bytes: &[u8]) -> Result<Vec<u8>, Si
 /// - [`SigError::PurposeMismatch`] if `found_purpose` is not
 ///   `expected_purpose`. No cryptography is done.
 /// - [`SigError::PurposeContainsNul`] if the purpose contains `0x00`.
-/// - [`SigError::MalformedKey`] if `public_key` is not 32 bytes, or is not
-///   the encoding of a curve point.
-/// - [`SigError::MalformedSignature`] if `signature` is not 64 bytes.
+/// - [`SigError::MalformedKey`] if `public_key` is not a key of `alg`: for
+///   ML-DSA-87, not 2,592 bytes; for Ed25519, not 32 bytes or not the
+///   encoding of a curve point.
+/// - [`SigError::MalformedSignature`] if `signature` is not the length of a
+///   signature of `alg`: 4,627 bytes for ML-DSA-87, 64 for Ed25519.
 /// - [`SigError::BadSignature`] if the signature does not verify over
 ///   [`signing_message`]`(found_purpose, target_bytes)`.
 ///
@@ -226,7 +228,7 @@ pub fn signing_message(purpose: &str, target_bytes: &[u8]) -> Result<Vec<u8>, Si
 /// ```
 /// use publet_core::{SigAlg, SigError, sign, verify, verifying_key};
 ///
-/// // A real seed comes from a random source; this crate needs no RNG.
+/// // A real seed comes from a random source, never a constant.
 /// let seed = [7u8; 32];
 /// let public = verifying_key(SigAlg::Ed25519, &seed)?;
 /// let signature = sign(SigAlg::Ed25519, &seed, "authored", b"object")?;
@@ -277,9 +279,10 @@ pub fn verify(
 
 /// Produce a detached signature over `target_bytes` for `purpose`.
 ///
-/// Deterministic (RFC 8032): the same key, purpose, and target always
-/// produce the same signature, so this needs no randomness at call time --
-/// unlike generating the key itself, which does.
+/// ML-DSA-87 signing is hedged (FIPS 204): it mixes fresh randomness into
+/// each signature, so signing the same key, purpose and target twice gives
+/// two different signatures, both valid. Compare signatures by verifying
+/// them, never by their bytes. Ed25519 signing is deterministic (RFC 8032).
 ///
 /// # Errors
 ///
@@ -291,7 +294,7 @@ pub fn verify(
 /// ```
 /// use publet_core::{SigAlg, sign};
 ///
-/// // A real seed comes from a random source; this crate needs no RNG.
+/// // A real seed comes from a random source, never a constant.
 /// let seed = [7u8; 32];
 /// let signature = sign(SigAlg::Ed25519, &seed, "authored", b"object")?;
 /// assert_eq!(signature.len(), 64);
