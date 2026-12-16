@@ -1,7 +1,7 @@
 [package]
 name = "publet-cli"
 description = "The `pub` command: local-first reading, composing, and proposing."
-version.workspace = true
+version = "0.6.1"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

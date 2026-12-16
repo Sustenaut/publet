@@ -1,7 +1,7 @@
 [package]
 name = "pub-verify"
 description = "Verify objects: canonical form, header, and identifier."
-version.workspace = true
+version = "0.6.2"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

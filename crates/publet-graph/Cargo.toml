@@ -1,7 +1,7 @@
 [package]
 name = "publet-graph"
 description = "Edges, lineage, dependency closures, and equivalence classes."
-version.workspace = true
+version = "0.6.2"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

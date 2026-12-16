@@ -7,12 +7,10 @@
       "package": "pkg.publet-cli",
       "tag": "PKG-PUBCLI-10-2026",
       "manifest": {
-        "kind": "cargo-workspace",
-        "path": "Cargo.toml"
+        "kind": "cargo-package",
+        "path": "porcelain/Cargo.toml"
       },
       "code": [
-        "crates/",
-        "bin/",
         "porcelain/",
         "Cargo.toml",
         "Cargo.lock"
@@ -21,7 +19,8 @@
         "name": "pub",
         "check": "pub --version"
       },
-      "install": "cargo install --locked --git https://github.com/Sustenaut/publet --tag {tag} publet-cli"
+      "install": "cargo install --locked --git https://github.com/Sustenaut/publet --tag {tag} publet-cli",
+      "tag-prefix": "v"
     },
     {
       "name": "publet-core",
@@ -48,6 +47,518 @@
         "crates/publet-algorithms/"
       ],
       "semver-checks": true
+    },
+    {
+      "name": "publet-graph",
+      "package": "pkg.publet-graph",
+      "tag": "PKG-PUBGRA-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "crates/publet-graph/Cargo.toml"
+      },
+      "code": [
+        "crates/publet-graph/"
+      ]
+    },
+    {
+      "name": "publet-lint",
+      "package": "pkg.publet-lint",
+      "tag": "PKG-PUBLIN-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "crates/publet-lint/Cargo.toml"
+      },
+      "code": [
+        "crates/publet-lint/"
+      ]
+    },
+    {
+      "name": "publet-eval",
+      "package": "pkg.publet-eval",
+      "tag": "PKG-PUBEVA-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "crates/publet-eval/Cargo.toml"
+      },
+      "code": [
+        "crates/publet-eval/"
+      ]
+    },
+    {
+      "name": "publet-domain",
+      "package": "pkg.publet-domain",
+      "tag": "PKG-PUBDOM-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "crates/publet-domain/Cargo.toml"
+      },
+      "code": [
+        "crates/publet-domain/"
+      ]
+    },
+    {
+      "name": "publet-store",
+      "package": "pkg.publet-store",
+      "tag": "PKG-PUBSTO-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "crates/publet-store/Cargo.toml"
+      },
+      "code": [
+        "crates/publet-store/"
+      ]
+    },
+    {
+      "name": "publet-net",
+      "package": "pkg.publet-net",
+      "tag": "PKG-PUBNET-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "crates/publet-net/Cargo.toml"
+      },
+      "code": [
+        "crates/publet-net/"
+      ]
+    },
+    {
+      "name": "publet-settle",
+      "package": "pkg.publet-settle",
+      "tag": "PKG-PUBSET-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "crates/publet-settle/Cargo.toml"
+      },
+      "code": [
+        "crates/publet-settle/"
+      ]
+    },
+    {
+      "name": "publet-quantity",
+      "package": "pkg.publet-quantity",
+      "tag": "PKG-PUBQUA-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "crates/publet-quantity/Cargo.toml"
+      },
+      "code": [
+        "crates/publet-quantity/"
+      ]
+    },
+    {
+      "name": "pub-ann",
+      "package": "pkg.pub-ann",
+      "tag": "PKG-TOOANN-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-ann/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-ann/"
+      ],
+      "command": {
+        "name": "pub-ann",
+        "check": "pub-ann --version"
+      }
+    },
+    {
+      "name": "pub-canon",
+      "package": "pkg.pub-canon",
+      "tag": "PKG-TOOCAN-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-canon/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-canon/"
+      ],
+      "command": {
+        "name": "pub-canon",
+        "check": "pub-canon --version"
+      }
+    },
+    {
+      "name": "pub-cat",
+      "package": "pkg.pub-cat",
+      "tag": "PKG-TOOCAT-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-cat/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-cat/"
+      ],
+      "command": {
+        "name": "pub-cat",
+        "check": "pub-cat --version"
+      }
+    },
+    {
+      "name": "pub-cid",
+      "package": "pkg.pub-cid",
+      "tag": "PKG-TOOCID-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-cid/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-cid/"
+      ],
+      "command": {
+        "name": "pub-cid",
+        "check": "pub-cid --version"
+      }
+    },
+    {
+      "name": "pub-cite",
+      "package": "pkg.pub-cite",
+      "tag": "PKG-TOOCIT-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-cite/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-cite/"
+      ],
+      "command": {
+        "name": "pub-cite",
+        "check": "pub-cite --version"
+      }
+    },
+    {
+      "name": "pub-closure",
+      "package": "pkg.pub-closure",
+      "tag": "PKG-TOOCLO-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-closure/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-closure/"
+      ],
+      "command": {
+        "name": "pub-closure",
+        "check": "pub-closure --version"
+      }
+    },
+    {
+      "name": "pub-code-tree",
+      "package": "pkg.pub-code-tree",
+      "tag": "PKG-TOOCOD-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-code-tree/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-code-tree/"
+      ],
+      "command": {
+        "name": "pub-code-tree",
+        "check": "pub-code-tree --version"
+      }
+    },
+    {
+      "name": "pub-delta",
+      "package": "pkg.pub-delta",
+      "tag": "PKG-TOODEL-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-delta/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-delta/"
+      ],
+      "command": {
+        "name": "pub-delta",
+        "check": "pub-delta --version"
+      }
+    },
+    {
+      "name": "pub-divergence",
+      "package": "pkg.pub-divergence",
+      "tag": "PKG-TOODIV-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-divergence/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-divergence/"
+      ],
+      "command": {
+        "name": "pub-divergence",
+        "check": "pub-divergence --version"
+      }
+    },
+    {
+      "name": "pub-edges",
+      "package": "pkg.pub-edges",
+      "tag": "PKG-TOOEDG-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-edges/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-edges/"
+      ],
+      "command": {
+        "name": "pub-edges",
+        "check": "pub-edges --version"
+      }
+    },
+    {
+      "name": "pub-eval",
+      "package": "pkg.pub-eval",
+      "tag": "PKG-TOOEVA-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-eval/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-eval/"
+      ],
+      "command": {
+        "name": "pub-eval",
+        "check": "pub-eval --version"
+      }
+    },
+    {
+      "name": "pub-index",
+      "package": "pkg.pub-index",
+      "tag": "PKG-TOOIND-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-index/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-index/"
+      ],
+      "command": {
+        "name": "pub-index",
+        "check": "pub-index --version"
+      }
+    },
+    {
+      "name": "pub-lineage",
+      "package": "pkg.pub-lineage",
+      "tag": "PKG-TOOLIN-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-lineage/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-lineage/"
+      ],
+      "command": {
+        "name": "pub-lineage",
+        "check": "pub-lineage --version"
+      }
+    },
+    {
+      "name": "pub-lint",
+      "package": "pkg.pub-lint",
+      "tag": "PKG-TOOLNT-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-lint/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-lint/"
+      ],
+      "command": {
+        "name": "pub-lint",
+        "check": "pub-lint --version"
+      }
+    },
+    {
+      "name": "pub-ls",
+      "package": "pkg.pub-ls",
+      "tag": "PKG-TOOLST-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-ls/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-ls/"
+      ],
+      "command": {
+        "name": "pub-ls",
+        "check": "pub-ls --version"
+      }
+    },
+    {
+      "name": "pub-merkle",
+      "package": "pkg.pub-merkle",
+      "tag": "PKG-TOOMER-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-merkle/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-merkle/"
+      ],
+      "command": {
+        "name": "pub-merkle",
+        "check": "pub-merkle --version"
+      }
+    },
+    {
+      "name": "pub-migrate",
+      "package": "pkg.pub-migrate",
+      "tag": "PKG-TOOMIG-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-migrate/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-migrate/"
+      ],
+      "command": {
+        "name": "pub-migrate",
+        "check": "pub-migrate --version"
+      }
+    },
+    {
+      "name": "pub-person",
+      "package": "pkg.pub-person",
+      "tag": "PKG-TOOPER-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-person/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-person/"
+      ],
+      "command": {
+        "name": "pub-person",
+        "check": "pub-person --version"
+      }
+    },
+    {
+      "name": "pub-proof",
+      "package": "pkg.pub-proof",
+      "tag": "PKG-TOOPRO-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-proof/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-proof/"
+      ],
+      "command": {
+        "name": "pub-proof",
+        "check": "pub-proof --version"
+      }
+    },
+    {
+      "name": "pub-serve",
+      "package": "pkg.pub-serve",
+      "tag": "PKG-TOOSER-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-serve/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-serve/"
+      ],
+      "command": {
+        "name": "pub-serve",
+        "check": "pub-serve --version"
+      }
+    },
+    {
+      "name": "pub-settle",
+      "package": "pkg.pub-settle",
+      "tag": "PKG-TOOSET-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-settle/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-settle/"
+      ],
+      "command": {
+        "name": "pub-settle",
+        "check": "pub-settle --version"
+      }
+    },
+    {
+      "name": "pub-sign",
+      "package": "pkg.pub-sign",
+      "tag": "PKG-TOOSIG-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-sign/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-sign/"
+      ],
+      "command": {
+        "name": "pub-sign",
+        "check": "pub-sign --version"
+      }
+    },
+    {
+      "name": "pub-store",
+      "package": "pkg.pub-store",
+      "tag": "PKG-TOOSTO-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-store/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-store/"
+      ],
+      "command": {
+        "name": "pub-store",
+        "check": "pub-store --version"
+      }
+    },
+    {
+      "name": "pub-sync",
+      "package": "pkg.pub-sync",
+      "tag": "PKG-TOOSYN-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-sync/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-sync/"
+      ],
+      "command": {
+        "name": "pub-sync",
+        "check": "pub-sync --version"
+      }
+    },
+    {
+      "name": "pub-term",
+      "package": "pkg.pub-term",
+      "tag": "PKG-TOOTER-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-term/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-term/"
+      ],
+      "command": {
+        "name": "pub-term",
+        "check": "pub-term --version"
+      }
+    },
+    {
+      "name": "pub-verify",
+      "package": "pkg.pub-verify",
+      "tag": "PKG-TOOVER-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "bin/pub-verify/Cargo.toml"
+      },
+      "code": [
+        "bin/pub-verify/"
+      ],
+      "command": {
+        "name": "pub-verify",
+        "check": "pub-verify --version"
+      }
     }
   ],
   "security": {

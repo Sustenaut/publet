@@ -8,6 +8,8 @@ review. The rule is therefore checked mechanically rather than trusted.
 """
 
 import json
+import pathlib
+import re
 import subprocess
 import sys
 
@@ -87,6 +89,38 @@ def activated_transitive(crate):
     return names
 
 
+def layout_failures(members, release):
+    """Why a crate is not on a version track of its own, or breaks its layer.
+
+    `members` maps each workspace crate's name to its manifest path (from the
+    repository root), whether its manifest inherits the workspace's version,
+    and its workspace dependencies. `release` is release.json. Every crate
+    is its own package with its own version, so a release of one never
+    bumps another; a plumbing program (bin/) may build on the libraries and
+    never on another program or on the porcelain.
+    """
+    packages = {p["name"]: p for p in release.get("packages", [])}
+    failures = []
+    for name, info in sorted(members.items()):
+        package = packages.get(name)
+        if package is None:
+            failures.append(f"{name} is not a package in release.json")
+        elif package["manifest"]["path"] != info["manifest"]:
+            failures.append(f"{name}: release.json names {package['manifest']['path']}, "
+                            f"not {info['manifest']}")
+        if info["inherits_version"]:
+            failures.append(f"{name} inherits the workspace version; give it its own")
+        if info["manifest"].startswith("bin/"):
+            for dep in sorted(info["deps"]):
+                if dep in members and not members[dep]["manifest"].startswith("crates/"):
+                    failures.append(f"{name} may build on libraries only, not on {dep}")
+        if info["manifest"].startswith("crates/"):
+            for dep in sorted(info["deps"]):
+                if dep in members and not members[dep]["manifest"].startswith("crates/"):
+                    failures.append(f"{name} (a library) may not depend on {dep}")
+    return failures
+
+
 def main():
     meta = metadata()
     name_of = {p["id"]: p["name"] for p in meta["packages"]}
@@ -112,13 +146,27 @@ def main():
             failures.append(
                 f"{crate} reaches {dep} transitively; evaluation must stay pure")
 
+    root = pathlib.Path(meta["workspace_root"])
+    members = {}
+    for pid in meta["workspace_members"]:
+        pkg = next(p for p in meta["packages"] if p["id"] == pid)
+        manifest = pathlib.Path(pkg["manifest_path"])
+        text = manifest.read_text(encoding="utf-8")
+        members[pkg["name"]] = {
+            "manifest": str(manifest.relative_to(root)),
+            "inherits_version": re.search(r"^version\.workspace\s*=\s*true", text, re.M) is not None,
+            "deps": {name_of[d] for d in normal_deps(nodes[pid])},
+        }
+    release = json.loads((root / "release.json").read_text(encoding="utf-8"))
+    failures += layout_failures(members, release)
+
     if failures:
         print("error: dependency direction violated", file=sys.stderr)
         for f in failures:
             print(f"  - {f}", file=sys.stderr)
         return 1
 
-    print(f"guard-deps: clean ({len(ALLOWED)} crates constrained)")
+    print(f"guard-deps: clean ({len(ALLOWED)} crates constrained, {len(members)} on tracks of their own)")
     return 0
 
 

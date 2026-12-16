@@ -417,17 +417,31 @@ the package publet `pkg.publet-cli` [PKG-PUBCLI-10-2026] in `corpus/`. Its
 `release` claim lists what changed. The publet's lineage is the release
 history, and `CHANGELOG.md` is generated from it.
 
-Two crates are released on version tracks of their own, each with its own
-package publet, changelog beside its manifest, and tags:
+Every crate is released on a version track of its own, so a release of one
+crate never bumps another. `publet-cli` (the `pub` porcelain) keeps the
+`vX.Y.Z` tags; every other crate has its own package publet, changelog
+beside its manifest, and tags `NAME-vX.Y.Z`:
 
-| Crate | Package publet | Tags |
+| Crate | Package publet | Tag |
 |---|---|---|
 | `publet-core`: objects, canonical CBOR, identifiers, signatures | `pkg.publet-core` [PKG-PUBCOR-10-2026] | `publet-core-vX.Y.Z` |
 | `publet-algorithms`: the generic algorithms, nothing publet-specific | `pkg.publet-algorithms` [PKG-PUBALG-10-2026] | `publet-algorithms-vX.Y.Z` |
+| the eight other libraries in `crates/` | `pkg.NAME`, tags `PKG-PUB…-12-2026` | `NAME-vX.Y.Z` |
+| the 26 plumbing programs in `bin/` | `pkg.pub-NAME`, tags `PKG-TOO…-12-2026` | `pub-NAME-vX.Y.Z` |
 
-The workspace pins the versions it uses. A change to either crate is
-recorded for that crate and for `publet-cli`, which compiles it in:
-`pubrel add --package NAME CATEGORY "what changed"`.
+The workspace pins the versions it uses, once, in `[workspace.dependencies]`.
+A change to a crate is recorded for that crate by
+`pubrel add --package NAME CATEGORY "what changed"`; a change to the root
+`Cargo.toml` or `Cargo.lock` is recorded for `publet-cli`, which ships them.
+`tools/check-deps.py` (`make guard-deps`) enforces the layout: no crate
+inherits a workspace version, each is a package in `release.json`, a
+library depends only on lower libraries, and a program builds on libraries
+only, never on another program or on the porcelain.
+
+The crates other than `publet-cli`, `publet-core` and `publet-algorithms`
+start at 0.6.2, the first version after the last release made together
+(0.6.1), and are released for the first time when something other than an
+`internal` change is recorded for them.
 
 The version follows mechanically from what changed since the last release:
 
