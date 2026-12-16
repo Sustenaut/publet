@@ -3143,6 +3143,35 @@ algorithm attests it, never because of its date: a date is a claim
 (Section 4.3), and a timestamp (Section 10.5) is evidence of when, not of
 who.
 
+**Attestation.** A corpus attests its legacy objects with an
+`attestation/1`: `attestation.chunk` objects list each object named by a
+legacy hash, and each signature made with a legacy algorithm however it is
+named, as the pair of its `sha2-256` identifier and the `sha2-384` digest
+of the same bytes. Entries are sorted by that identifier and cut into
+chunks of 256, the last one shorter; each chunk states the format, the
+corpus, its number from 0, and the chunk count. An `attestation` object,
+the index, states the format, the corpus, the chunk count and each chunk's
+`sha2-384` identifier in order, and a `sig` for the purpose `attest` by a
+key of a current algorithm seals it. A reader MUST treat an attestation as
+covering nothing when a chunk it lists is not held or not the bytes its
+identifier names, when a chunk names another corpus than its index, or
+when its entries are out of order, repeated, or not in chunks of the stated
+size. The corpus an index names is what its signer sealed, not a filter: a
+reader MUST accept an attestation a key it trusts signed whatever corpus it
+names, since a corpus holds the objects it copies from a parent at their
+identifiers, and the parent's attestation covers them there too. A legacy
+signature then counts when an attestation covers it, its key, and its
+target, each with exactly the bytes held.
+
+**Who may attest is the reader's choice.** The keys a reader trusts to
+attest MUST come from the reader's own configuration, never from the
+corpus being read, whose author could otherwise vouch for itself. A
+reader that trusts no attester MAY still count legacy signatures until
+2027-03-31, and MUST then show them as legacy and not yet attested, never
+as plainly valid. After 2027-03-31 a corpus that holds legacy objects MUST
+name an attester to its readers, and a reader MUST NOT count a legacy
+signature no attester it trusts has attested.
+
 `ext` carries deployment-specific fields keyed by reverse-DNS name. `ext`
 contents are included in the CID and in signatures. An implementation
 encountering an unrecognized `ext` key MUST ignore its contents and MUST
@@ -3290,7 +3319,7 @@ Registries below operate under Specification Required.
 | | Registry | Initial entries |
 |---|---|---|
 | 18.1 | Hash algorithms | `sha2-384` (required, new objects), `sha2-256` (required, legacy), `sha3-256`, `blake3` |
-| 18.2 | Object types | `claim.prose`, `claim.relation`, `claim.annotation`, `doc`, `key`, `sig`, `revoke`, `policy`, `snapshot`, `eval`, `bounty`, `tombstone`, `anchor`, `domain`, `generation`, `proposal` |
+| 18.2 | Object types | `claim.prose`, `claim.relation`, `claim.annotation`, `doc`, `key`, `sig`, `revoke`, `policy`, `snapshot`, `eval`, `bounty`, `tombstone`, `anchor`, `domain`, `generation`, `proposal`, `attestation`, `attestation.chunk` |
 | 18.3 | Claim classes | `formal`, `empirical`, `attributive`, `definitional`, `normative`, `expressive`, `archival`, `procedural`, `performative` |
 | 18.4 | Relation kinds | `supersedes`, `translates`, `implements`, `depends`, `disputes`, `supports`, `equivalent`, `retracts`, `derived-from`, `delegates` |
 | 18.5 | Annotation kinds | `assessment`, `verdict`, `settled`, `classifies`, `tagged`, `critique`, `usage`, `resolution`, `trusts`, `attests`, `affiliated`, `personhood`, `assumes-accountability`, `timestamped`, `triage`, `well-formed`, `witnessed` |

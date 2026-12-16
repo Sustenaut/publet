@@ -321,12 +321,12 @@ pub(crate) fn created() -> String {
     }
 }
 
-fn key_path(here: &std::path::Path) -> std::path::PathBuf {
+pub(crate) fn key_path(here: &std::path::Path) -> std::path::PathBuf {
     here.join(DIR).join(KEY_FILE)
 }
 
 /// The KMS key version holding `author`'s secret, if a KMS holds it.
-fn key_ref(ws: &Workspace) -> Option<String> {
+pub(crate) fn key_ref(ws: &Workspace) -> Option<String> {
     ws.get(KEY_REF).filter(|r| !r.is_empty())
 }
 
@@ -438,7 +438,7 @@ fn register(
 
 /// The key object `author` names, if the store holds one: its identifier
 /// and object.
-fn author_key(
+pub(crate) fn author_key(
     ws: &Workspace,
     store: &publet_store::Store,
 ) -> Result<Option<(Cid, Object)>, String> {
@@ -842,6 +842,19 @@ fn prepare(ws: &Workspace, purpose: &str, target: &str) -> Result<(), String> {
 /// `pub sign --attach`: the `sig` object for a prepared request, stored
 /// only once the signature verifies against `author`'s key and the object.
 fn attach(ws: &Workspace, request: &str, signature: &str, created: &str) -> Result<(), String> {
+    let (cid, _) = attach_sig(ws, request, signature, created)?;
+    println!("{cid}");
+    Ok(())
+}
+
+/// The `sig` object for a prepared request, stored only once the signature
+/// verifies against `author`'s key and the object: its identifier and bytes.
+pub(crate) fn attach_sig(
+    ws: &Workspace,
+    request: &str,
+    signature: &str,
+    created: &str,
+) -> Result<(Cid, Vec<u8>), String> {
     let text =
         std::fs::read_to_string(request).map_err(|e| format!("cannot read {request}: {e}"))?;
     let request = publet_core::pubsign::SignRequest::from_json(&text)
@@ -878,8 +891,7 @@ fn attach(ws: &Workspace, request: &str, signature: &str, created: &str) -> Resu
         &target,
     )?;
     store.put(&cid, &bytes).map_err(|e| e.to_string())?;
-    println!("{cid}");
-    Ok(())
+    Ok((cid, bytes))
 }
 
 /// Write `seed` to `path`: `mldsa87:<hex>`, or hexadecimal alone for a
@@ -911,7 +923,7 @@ pub(crate) fn read_seed(path: &std::path::Path) -> Result<[u8; 32], String> {
 
 /// The algorithm and secret in `path`: `mldsa87:<hex>`, or hexadecimal
 /// alone for an Ed25519 secret.
-fn read_key_file(path: &std::path::Path) -> Result<(SigAlg, [u8; 32]), String> {
+pub(crate) fn read_key_file(path: &std::path::Path) -> Result<(SigAlg, [u8; 32]), String> {
     let text = std::fs::read_to_string(path).map_err(|_| {
         format!(
             "no signing key at {}; run `pub sign --generate-key --principal=...` first",

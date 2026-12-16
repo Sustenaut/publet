@@ -1,0 +1,341 @@
+//! `pub corpus attest`, and how readers use what it makes (Section 18.8).
+//!
+//! An attestation binds each of a corpus's legacy objects -- those named
+//! by `sha2-256`, its Ed25519 signatures among them -- to the `sha2-384`
+//! digest of the same bytes, in chunks an ML-DSA-87 signature over one
+//! index seals (`publet_graph::attest`). The corpus's own key signs it:
+//! at once when the key is local, or through `pub sign --prepare` and
+//! `pub corpus attest --attach` when a KMS holds it. Its objects, and the
+//! key object a reader checks its signature against, are written to
+//! `objects/` and the store; the attestation's own objects change neither
+//! the corpus's membership nor its generation.
+//!
+//! # Readers
+//!
+//! Which attestations count is the reader's decision, made in its own
+//! workspace configuration and never taken from a corpus, whose author
+//! could otherwise vouch for itself: `attest-trust` lists the key objects
+//! trusted to attest, separated by commas. With it set, a legacy signature
+//! counts only when an index one of those keys signed with ML-DSA-87
+//! covers it, its key and its target. Without it, a legacy signature still
+//! counts, and readers say it is not yet attested.
+
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use publet_core::{Cid, Object, SigAlg, cbor::Value};
+use publet_graph::attest::{self, Attestation, Attested};
+use publet_graph::{Graph, key_of, signature_verifies};
+use publet_store::Store;
+
+use crate::workspace::Workspace;
+
+/// The workspace setting naming the keys trusted to attest.
+pub(crate) const TRUST: &str = "attest-trust";
+
+/// `pub corpus attest [--created=T]`, or
+/// `pub corpus attest --attach --request=FILE --signature=HEX`.
+///
+/// # Errors
+///
+/// Returns a message if an argument is wrong, the directory is not a
+/// corpus, its key is not ML-DSA-87, or an object cannot be read, built or
+/// written.
+pub(crate) fn run(args: &[String]) -> Result<(), String> {
+    let mut created = None;
+    let mut attach = false;
+    let mut request = None;
+    let mut signature = None;
+    for arg in args {
+        if let Some(v) = arg.strip_prefix("--created=") {
+            created = Some(v.to_owned());
+        } else if arg == "--attach" {
+            attach = true;
+        } else if let Some(v) = arg.strip_prefix("--request=") {
+            request = Some(v.to_owned());
+        } else if let Some(v) = arg.strip_prefix("--signature=") {
+            signature = Some(v.to_owned());
+        } else {
+            return Err(format!("unknown argument: {arg}"));
+        }
+    }
+    let created = created.unwrap_or_else(crate::sign::created);
+    let here = std::env::current_dir().map_err(|e| e.to_string())?;
+    if attach {
+        let (Some(request), Some(signature)) = (request, signature) else {
+            return Err("--attach needs --request=FILE and --signature=HEX".to_owned());
+        };
+        return attach_index(&here, &request, &signature, &created);
+    }
+    if request.is_some() || signature.is_some() {
+        return Err("--request and --signature go with --attach".to_owned());
+    }
+    make(&here, &created)
+}
+
+/// Build the attestation of every legacy object in `objects/`, write it,
+/// and sign its index with the corpus's key, or say how a KMS signs it.
+fn make(here: &Path, created: &str) -> Result<(), String> {
+    let (corpus, objects) = crate::corpus::named_here(here)?;
+    let ws = Workspace::open(here)?;
+    let store = ws.store()?;
+    let (author, key) = crate::sign::author_key(&ws, &store)?
+        .ok_or("`author` names no key object this store holds; this corpus has no key yet")?;
+    let alg = key_of(&key).map(|(alg, _)| alg);
+    if alg != Some(SigAlg::MlDsa87) {
+        return Err(format!(
+            "an attestation is signed with ML-DSA-87, and `author` is {}: run `pub key succeed` \
+             first; nothing was written",
+            alg.map_or("not a key", SigAlg::id)
+        ));
+    }
+    // The succession `pub key succeed` left in the store -- the keys back
+    // from `author` and their rotation signatures, the old key's Ed25519 one
+    // among them -- reaches `objects/` only at the next publish. Commit it
+    // now, and attest it with the rest: a reader that trusts the new key
+    // must see it continue the old one.
+    for (cid, bytes) in succession(&store, &author)? {
+        write(&store, &objects, &cid, &bytes)?;
+    }
+    let held = committed(&objects)?;
+    let built = Attestation::build(
+        &corpus,
+        &author.to_string(),
+        created,
+        held.iter().map(|(cid, bytes)| (cid, bytes.as_slice())),
+    )
+    .map_err(|e| e.to_string())?;
+    let covered = built.entries;
+    if covered == 0 {
+        println!(
+            "nothing to attest: {} holds no object named by a legacy hash and no legacy signature",
+            objects.display()
+        );
+        return Ok(());
+    }
+    for (cid, bytes) in built.chunks.iter().chain(std::iter::once(&built.index)) {
+        write(&store, &objects, cid, bytes)?;
+    }
+    // A reader checks the index's signature against this key: commit it,
+    // as a publish would.
+    write(&store, &objects, &author, key.bytes())?;
+    let (index, index_bytes) = &built.index;
+    println!("attestation  {index}");
+    println!("chunks       {}", built.chunks.len());
+    println!("covers       {covered} legacy objects of {corpus}");
+    if let Some(held) = crate::sign::key_ref(&ws) {
+        println!("pending      the index's signature, by the KMS ({held})");
+        println!(
+            "  pub sign --prepare --purpose={} --target={index} > request.json",
+            attest::PURPOSE
+        );
+        println!("  (the KMS signs the request's mu)");
+        println!("  pub corpus attest --attach --request=request.json --signature=HEX");
+        return Ok(());
+    }
+    let (sig, sig_bytes) = crate::sign::signature(
+        here,
+        &author.to_string(),
+        created,
+        attest::PURPOSE,
+        index,
+        index_bytes,
+    )?;
+    write(&store, &objects, &sig, &sig_bytes)?;
+    println!("signed       {sig} (by {author})");
+    Ok(())
+}
+
+/// `--attach`: the KMS's signature over an attestation's index, stored and
+/// committed only once it verifies.
+fn attach_index(here: &Path, request: &str, signature: &str, created: &str) -> Result<(), String> {
+    let (_, objects) = crate::corpus::named_here(here)?;
+    let ws = Workspace::open(here)?;
+    let text =
+        std::fs::read_to_string(request).map_err(|e| format!("cannot read {request}: {e}"))?;
+    let parsed = publet_core::pubsign::SignRequest::from_json(&text)
+        .map_err(|e| format!("{request}: {e}"))?;
+    if parsed.purpose != attest::PURPOSE {
+        return Err(format!(
+            "the request is for {:?}, not {:?}; nothing was stored",
+            parsed.purpose,
+            attest::PURPOSE
+        ));
+    }
+    let index: Cid = parsed.message_id.parse().map_err(|_| {
+        format!(
+            "the request's message_id is not a CID: {}",
+            parsed.message_id
+        )
+    })?;
+    let committed = objects.join(crate::corpus::file_name(&index));
+    let is_index = std::fs::read(&committed)
+        .is_ok_and(|bytes| Object::parse(&bytes).is_ok_and(|o| o.peek().kind() == attest::INDEX));
+    if !is_index {
+        return Err(format!(
+            "{index} is not an attestation this corpus commits; nothing was stored"
+        ));
+    }
+    let (sig, bytes) = crate::sign::attach_sig(&ws, request, signature, created)?;
+    std::fs::write(objects.join(crate::corpus::file_name(&sig)), bytes)
+        .map_err(|e| e.to_string())?;
+    println!("signed       {sig}");
+    Ok(())
+}
+
+/// The keys `author` succeeds, back through every rotation, and the
+/// `rotation` signatures over each, as the store holds them.
+fn succession(store: &Store, author: &Cid) -> Result<Vec<(Cid, Vec<u8>)>, String> {
+    let get = |cid: &Cid| store.get(cid).map_err(|e| e.to_string());
+    let mut keys = vec![author.clone()];
+    let mut key = author.clone();
+    for _ in 0..=publet_graph::MAX_ROTATIONS {
+        let Some(bytes) = get(&key)? else { break };
+        let Ok(object) = Object::parse(&bytes) else {
+            break;
+        };
+        let Some(previous) = object
+            .peek()
+            .body()
+            .get("rotates")
+            .and_then(Value::as_text)
+            .and_then(|p| p.parse::<Cid>().ok())
+        else {
+            break;
+        };
+        keys.push(previous.clone());
+        key = previous;
+    }
+    let wanted: BTreeSet<String> = keys.iter().map(ToString::to_string).collect();
+    let mut found = Vec::new();
+    for text in store.cids().map_err(|e| e.to_string())? {
+        let Ok(cid) = text.parse::<Cid>() else {
+            continue;
+        };
+        let Some(bytes) = get(&cid)? else { continue };
+        let keep = wanted.contains(&text)
+            || Object::parse(&bytes).is_ok_and(|o| {
+                let o = o.peek();
+                o.kind() == "sig"
+                    && o.body().get("purpose").and_then(Value::as_text)
+                        == Some(publet_graph::ROTATION_PURPOSE)
+                    && o.body()
+                        .get("target")
+                        .and_then(Value::as_text)
+                        .is_some_and(|target| wanted.contains(target))
+            });
+        if keep && cid.verifies(&bytes) {
+            found.push((cid, bytes));
+        }
+    }
+    Ok(found)
+}
+
+/// Every object committed in `objects/`, each checked against its name.
+fn committed(objects: &Path) -> Result<Vec<(Cid, Vec<u8>)>, String> {
+    let mut held = Vec::new();
+    let Ok(entries) = std::fs::read_dir(objects) else {
+        return Ok(held);
+    };
+    for entry in entries {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().is_none_or(|x| x != "cbor") {
+            continue;
+        }
+        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let cid = publet_graph::load::cid_of_file(&path, &bytes);
+        if !cid.verifies(&bytes) {
+            return Err(format!(
+                "{} does not hash to the identifier it is named by; nothing was written",
+                path.display()
+            ));
+        }
+        held.push((cid, bytes));
+    }
+    Ok(held)
+}
+
+fn write(store: &Store, objects: &Path, cid: &Cid, bytes: &[u8]) -> Result<(), String> {
+    store.put(cid, bytes).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(objects).map_err(|e| e.to_string())?;
+    std::fs::write(objects.join(crate::corpus::file_name(cid)), bytes).map_err(|e| e.to_string())
+}
+
+/// The keys this workspace trusts to attest, if it names any.
+pub(crate) fn trusted(ws: &Workspace) -> Option<BTreeSet<String>> {
+    let text = ws.get(TRUST)?;
+    Some(
+        text.split(',')
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+            .map(str::to_owned)
+            .collect(),
+    )
+}
+
+/// Apply this workspace's attestation policy to `graph`: none when it
+/// trusts no attester, or else what the attestations its trusted keys
+/// signed cover. An attestation that cannot be read is said on stderr and
+/// covers nothing.
+pub(crate) fn apply(ws: &Workspace, store: &Store, graph: &mut Graph) -> Result<(), String> {
+    let Some(trust) = trusted(ws) else {
+        return Ok(());
+    };
+    let (attested, problems) = gather(store, &trust)?;
+    for problem in problems {
+        eprintln!("warning: {problem}");
+    }
+    graph.set_attested(Some(attested));
+    Ok(())
+}
+
+/// What every attestation in `store` that a key of `trust` signed covers,
+/// and what was wrong with those that could not be read.
+fn gather(store: &Store, trust: &BTreeSet<String>) -> Result<(Attested, Vec<String>), String> {
+    let get = |cid: &Cid| store.get(cid).ok().flatten();
+    let object = |cid: &Cid| {
+        get(cid).and_then(|bytes| {
+            Object::parse(&bytes)
+                .and_then(|o| o.verify(cid))
+                .ok()
+                .map(publet_core::Verified::into_inner)
+        })
+    };
+    let mut indexes = Vec::new();
+    let mut sigs = Vec::new();
+    for text in store.cids().map_err(|e| e.to_string())? {
+        let Ok(cid) = text.parse::<Cid>() else {
+            continue;
+        };
+        let Some(o) = object(&cid) else {
+            continue;
+        };
+        match o.kind() {
+            attest::INDEX => indexes.push((cid, o)),
+            "sig" if trust.contains(&o.author().to_string()) => sigs.push(o),
+            _ => {}
+        }
+    }
+    let mut attested = Attested::default();
+    let mut problems = Vec::new();
+    for (cid, index) in indexes {
+        let target = cid.to_string();
+        let signed = sigs.iter().any(|sig| {
+            sig.body().get("target").and_then(Value::as_text) == Some(target.as_str())
+                && object(sig.author()).is_some_and(|key| {
+                    key_of(&key).is_some_and(|(alg, _)| !alg.is_legacy())
+                        && signature_verifies(&key, sig, attest::PURPOSE, index.bytes())
+                })
+        });
+        if !signed {
+            continue;
+        }
+        // Whatever corpus it names: trust lives in the key that signed it,
+        // and a child corpus holds its parent's objects at their identifiers.
+        match Attested::read(&index, |c| get(c)) {
+            Ok(read) => attested.merge(read),
+            Err(e) => problems.push(format!("the attestation {cid} covers nothing: {e}")),
+        }
+    }
+    Ok((attested, problems))
+}

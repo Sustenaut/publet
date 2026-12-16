@@ -38,7 +38,7 @@ untested.
 | 14.3.3 | 1 | scenarios/stale_basis.feature |
 | 14.4 | 2 | scenarios/two_node_sync.feature |
 | 14.6 | 2 | conformance/declared_set.feature |
-| 15 | 4 | conformance/versioning.feature |
+| 15 | 10 | conformance/versioning.feature, porcelain/attest.feature |
 | 16 | 1 | conformance/viewpoint.feature |
 | 17 | 5 | conformance/disclosure.feature |
 | 4.1 | 1 | conformance/canonical_form.feature |

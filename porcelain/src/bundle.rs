@@ -61,7 +61,10 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     } else {
         let here = std::env::current_dir().map_err(|e| e.to_string())?;
         let ws = Workspace::open(&here)?;
-        crate::build::graph_of(&ws.store()?)?
+        let store = ws.store()?;
+        let mut graph = crate::build::graph_of(&store)?;
+        crate::attest::apply(&ws, &store, &mut graph)?;
+        graph
     };
     prepare(&options.out)?;
     let bundles = Bundles::new(&graph, &options);

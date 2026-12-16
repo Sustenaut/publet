@@ -93,7 +93,7 @@ Feature: A key a KMS holds signs through a request, and a key is succeeded
     Then it succeeds
     And stderr mentions "legacy ed25519 key"
     And stderr mentions "pub key succeed"
-    And reading the claim as JSON gives the signature "verified"
+    And reading the claim as JSON gives the signature "legacy"
 
   Scenario: Signing with an ML-DSA-87 key gives no warning
     Given a workspace with a local key, and a claim it composed

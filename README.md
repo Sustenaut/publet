@@ -204,6 +204,7 @@ pub bundle --out=DIR [--dir=DIR] [--base=URL] # reading data for a theme: a JSON
 pub corpus init [--parent=ALIAS=PATH]     # make this directory a corpus
 pub corpus status | upgrade [ALIAS]       # is a parent newer than the pin; re-pin
 pub corpus import                         # fill the store from the committed objects/
+pub corpus attest [--attach --request=FILE --signature=HEX]  # attest the legacy objects, signed by the corpus's ML-DSA-87 key
 pub corpus map [--format=mermaid|dot|json] # the publet network across corpora
 pub corpus renderings [--prune]           # pinned renderings; drop inactive kept outputs
 pub env build|status|path SLUG            # provision the toolchain a pipeline runs in
@@ -499,6 +500,17 @@ working. To move a release corpus to a key Cloud KMS holds, run
 the rotation at once, and the release engine attaches the new key's own
 half with `pub sign --prepare` and `pub sign --attach`, the KMS signing the
 request's mu. Succeeding a key a KMS already holds is not supported yet.
+
+Ed25519 signatures are legacy (spec Section 15). `pub corpus attest`, run
+in a corpus whose key is ML-DSA-87, lists every legacy object it commits
+with the sha2-384 digest of its bytes, in chunks one signature seals. A
+reader names the keys it trusts to attest in its own workspace,
+`attest-trust=KEY[,KEY...]` in `.publet/config`, never taken from the
+corpus. With that set, `pub read` and `pub bundle` count a legacy signature
+only when a trusted attestation covers it (`unattested` otherwise); with it
+unset they still count it and show it as `legacy (not yet attested)`. After
+2027-03-31 a corpus holding legacy objects must name an attester to its
+readers.
 
 The keys and signatures pub makes are dated when they are made, in UTC to
 the second: `created` is the signer's claim of when it signed (Section
