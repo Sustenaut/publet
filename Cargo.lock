@@ -1289,8 +1289,9 @@ dependencies = [
 
 [[package]]
 name = "pubsign"
-version = "0.1.0"
-source = "git+https://github.com/Sustenaut/pubsign?rev=ed8adcce669f150e6f2fb0cec86bfe3c4d9caa83#ed8adcce669f150e6f2fb0cec86bfe3c4d9caa83"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2af67144645820fe706e51786a981cb5b88064800989c288b7874a9926326e33"
 dependencies = [
  "aws-lc-rs",
  "ed25519-dalek",
