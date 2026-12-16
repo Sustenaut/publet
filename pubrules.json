@@ -16,7 +16,7 @@
       {
         "crate": "publet-cli",
         "git": "https://github.com/Sustenaut/publet",
-        "tag": "publet-core-v0.2.1"
+        "tag": "publet-algorithms-v0.3.0"
       }
     ]
   },
