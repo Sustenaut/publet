@@ -25,10 +25,67 @@ url = "https://raw.githubusercontent.com/schryer/pubunit/main/supply-chain/audit
 [imports.zcash]
 url = "https://raw.githubusercontent.com/zcash/rust-ecosystem/main/supply-chain/audits.toml"
 
+[policy.pub-ann]
+audit-as-crates-io = false
+
+[policy.pub-canon]
+audit-as-crates-io = false
+
+[policy.pub-cat]
+audit-as-crates-io = false
+
+[policy.pub-cid]
+audit-as-crates-io = false
+
+[policy.pub-cite]
+audit-as-crates-io = false
+
+[policy.pub-closure]
+audit-as-crates-io = false
+
+[policy.pub-code-tree]
+audit-as-crates-io = false
+
+[policy.pub-delta]
+audit-as-crates-io = false
+
+[policy.pub-divergence]
+audit-as-crates-io = false
+
+[policy.pub-merkle]
+audit-as-crates-io = false
+
 [policy.publet-algorithms]
 audit-as-crates-io = false
 
+[policy.publet-cli]
+audit-as-crates-io = false
+
 [policy.publet-core]
+audit-as-crates-io = false
+
+[policy.publet-domain]
+audit-as-crates-io = false
+
+[policy.publet-eval]
+audit-as-crates-io = false
+
+[policy.publet-graph]
+audit-as-crates-io = false
+
+[policy.publet-lint]
+audit-as-crates-io = false
+
+[policy.publet-net]
+audit-as-crates-io = false
+
+[policy.publet-quantity]
+audit-as-crates-io = false
+
+[policy.publet-settle]
+audit-as-crates-io = false
+
+[policy.publet-store]
 audit-as-crates-io = false
 
 [[exemptions.axum]]
