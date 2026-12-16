@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "PUB_SIGNER reads the object it is asked to sign: pub writes to the program's stdin the request pub sign --prepare would print, with one more field, target, the object's canonical bytes in base64, so the signer can check what it signs"
-}
