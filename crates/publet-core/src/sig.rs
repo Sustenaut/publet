@@ -22,14 +22,56 @@ use thiserror::Error;
 const DOMAIN: &[u8] = b"pub/v1/sig";
 
 /// A signature algorithm.
+///
+/// `mldsa87` signs everything new ([`SigAlg::DEFAULT`]): ML-DSA-87 (FIPS
+/// 204), pure, with the empty context string, through
+/// [pubsign](https://github.com/Sustenaut/pubsign). `ed25519` is legacy:
+/// its signatures still verify, and [`accepted`] counts one only when a
+/// current signature attests it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum SigAlg {
-    /// Ed25519, required by Section 4.4.
+    /// Ed25519: legacy, verify-only for new work.
     Ed25519,
+    /// ML-DSA-87 (FIPS 204), the algorithm of new signatures.
+    MlDsa87,
 }
 
 impl SigAlg {
+    /// The algorithm new signatures and keys use: ML-DSA-87.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::SigAlg;
+    ///
+    /// assert_eq!(SigAlg::DEFAULT.id(), "mldsa87");
+    /// ```
+    pub const DEFAULT: SigAlg = SigAlg::MlDsa87;
+
+    /// Whether this algorithm is legacy: what it signed still verifies,
+    /// and it counts only when a current signature attests it.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::SigAlg;
+    ///
+    /// assert!(SigAlg::Ed25519.is_legacy());
+    /// assert!(!SigAlg::MlDsa87.is_legacy());
+    /// ```
+    #[must_use]
+    pub fn is_legacy(self) -> bool {
+        matches!(self, Self::Ed25519)
+    }
+
+    fn pubsign(self) -> pubsign::Algorithm {
+        match self {
+            Self::Ed25519 => pubsign::Algorithm::Ed25519,
+            Self::MlDsa87 => pubsign::Algorithm::MlDsa87,
+        }
+    }
+
     /// The in-band identifier.
     ///
     /// # Example
@@ -43,6 +85,7 @@ impl SigAlg {
     pub fn id(self) -> &'static str {
         match self {
             Self::Ed25519 => "ed25519",
+            Self::MlDsa87 => "mldsa87",
         }
     }
 
@@ -60,6 +103,7 @@ impl SigAlg {
     pub fn from_id(id: &str) -> Option<Self> {
         match id {
             "ed25519" => Some(Self::Ed25519),
+            "mldsa87" => Some(Self::MlDsa87),
             _ => None,
         }
     }
@@ -101,6 +145,29 @@ pub enum SigError {
     /// A purpose contained the separator byte.
     #[error("purpose must not contain a NUL byte")]
     PurposeContainsNul,
+
+    /// A sign request that is not this target's, or not well formed.
+    #[error("sign request: {0}")]
+    Request(String),
+
+    /// The signature verifies, but the policy does not count it.
+    #[error("not accepted: {0}")]
+    NotAccepted(String),
+}
+
+impl From<pubsign::Error> for SigError {
+    fn from(error: pubsign::Error) -> Self {
+        match error {
+            pubsign::Error::BadSignature | pubsign::Error::MuMismatch => Self::BadSignature,
+            pubsign::Error::Length {
+                what: "signature", ..
+            } => Self::MalformedSignature,
+            pubsign::Error::Length { what: "seed", .. } => Self::MalformedSecretKey,
+            pubsign::Error::Length { .. } => Self::MalformedKey,
+            pubsign::Error::NotAccepted(why) => Self::NotAccepted(why),
+            other => Self::Request(other.to_string()),
+        }
+    }
 }
 
 /// Construct the message a signature covers.
@@ -204,6 +271,7 @@ pub fn verify(
             key.verify(&message, &sig)
                 .map_err(|_| SigError::BadSignature)
         }
+        SigAlg::MlDsa87 => Ok(pubsign::Algorithm::MlDsa87.verify(public_key, &message, signature)?),
     }
 }
 
@@ -247,6 +315,10 @@ pub fn sign(
             let signing_key = SigningKey::from_bytes(&key_bytes);
             Ok(signing_key.sign(&message).to_bytes().to_vec())
         }
+        SigAlg::MlDsa87 => {
+            let signer = pubsign::LocalSigner::from_seed("publet", secret_key)?;
+            Ok(pubsign::sign(&signer, "publet", purpose, &message)?.signature)
+        }
     }
 }
 
@@ -283,7 +355,164 @@ pub fn verifying_key(alg: SigAlg, secret_key: &[u8]) -> Result<Vec<u8>, SigError
             let signing_key = SigningKey::from_bytes(&key_bytes);
             Ok(signing_key.verifying_key().as_bytes().to_vec())
         }
+        SigAlg::MlDsa87 => {
+            use pubsign::Signer as _;
+            Ok(pubsign::LocalSigner::from_seed("publet", secret_key)?
+                .public_key()
+                .to_vec())
+        }
     }
+}
+
+/// A key held elsewhere, known here by its name and public key: enough to
+/// prepare a request for it, never to sign.
+struct Elsewhere<'a> {
+    key_ref: &'a str,
+    public_key: &'a [u8],
+}
+
+impl pubsign::Signer for Elsewhere<'_> {
+    fn key_ref(&self) -> &str {
+        self.key_ref
+    }
+    fn algorithm(&self) -> pubsign::Algorithm {
+        pubsign::Algorithm::MlDsa87
+    }
+    fn public_key(&self) -> &[u8] {
+        self.public_key
+    }
+    fn sign(&self, _: &pubsign::SignRequest, _: &[u8]) -> Result<Vec<u8>, pubsign::Error> {
+        Err(pubsign::Error::Backend(
+            "this key signs elsewhere".to_owned(),
+        ))
+    }
+}
+
+/// The request that has a key held elsewhere (a KMS) sign `target` for
+/// `purpose`: pubsign's [`SignRequest`](pubsign::SignRequest), whose JSON
+/// (`to_json`) carries the target's identifier as `message_id`, the
+/// purpose, the key's name, its ML-DSA-87 public key and mu, the 64 bytes
+/// the key signs instead of the message. mu is computed over the same
+/// domain-separated message [`verify`] checks, so a signature over mu is a
+/// signature over [`signing_message`].
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, SigAlg};
+///
+/// let target = b"canonical bytes";
+/// let cid = Cid::of(target, HashAlg::DEFAULT);
+/// let public_key = publet_core::verifying_key(SigAlg::MlDsa87, &[3; 32])?;
+/// let request = publet_core::prepare("kms-key", &public_key, &cid, "endorse", target)?;
+/// assert_eq!(request.message_id, cid.to_string());
+/// assert_eq!(request.mu.len(), 64);
+/// assert!(request.to_json().contains(r#""algorithm":"mldsa87""#));
+/// # Ok::<(), publet_core::SigError>(())
+/// ```
+///
+/// # Errors
+///
+/// Fails only if `purpose` contains a NUL byte
+/// ([`SigError::PurposeContainsNul`]), `public_key` is not an ML-DSA-87
+/// public key ([`SigError::MalformedKey`]), or `key_ref` or `purpose` is
+/// empty ([`SigError::Request`]).
+pub fn prepare(
+    key_ref: &str,
+    public_key: &[u8],
+    target: &crate::Cid,
+    purpose: &str,
+    target_bytes: &[u8],
+) -> Result<pubsign::SignRequest, SigError> {
+    let message = signing_message(purpose, target_bytes)?;
+    let key = Elsewhere {
+        key_ref,
+        public_key,
+    };
+    Ok(pubsign::prepare(
+        &key,
+        &target.to_string(),
+        purpose,
+        &message,
+    )?)
+}
+
+/// `signature`, from the key `request` names, once it verifies against
+/// the request's public key and `target_bytes` signed for the request's
+/// purpose. Nothing a signer returns is taken on trust.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, SigAlg, SigError};
+///
+/// let seed = [3; 32];
+/// let target = b"canonical bytes";
+/// let cid = Cid::of(target, HashAlg::DEFAULT);
+/// let public_key = publet_core::verifying_key(SigAlg::MlDsa87, &seed)?;
+/// let request = publet_core::prepare("kms-key", &public_key, &cid, "endorse", target)?;
+///
+/// // A signature over the same message, as a KMS would make from mu.
+/// let signature = publet_core::sign(SigAlg::MlDsa87, &seed, "endorse", target)?;
+/// assert_eq!(publet_core::attach(&request, &cid, target, &signature)?, signature);
+///
+/// // The same signature over other bytes is refused.
+/// assert_eq!(
+///     publet_core::attach(&request, &cid, b"other bytes", &signature),
+///     Err(SigError::BadSignature)
+/// );
+/// // So is the request presented for another target.
+/// let other = Cid::of(b"other bytes", HashAlg::DEFAULT);
+/// assert!(matches!(
+///     publet_core::attach(&request, &other, b"other bytes", &signature),
+///     Err(SigError::Request(_))
+/// ));
+/// # Ok::<(), publet_core::SigError>(())
+/// ```
+///
+/// # Errors
+///
+/// Fails only if `target` is not the target the request was prepared for
+/// ([`SigError::Request`]), the request is not well formed
+/// ([`SigError::Request`] or [`SigError::MalformedKey`]), the signature is
+/// not an ML-DSA-87 signature's length ([`SigError::MalformedSignature`]),
+/// or it does not verify ([`SigError::BadSignature`]).
+pub fn attach(
+    request: &pubsign::SignRequest,
+    target: &crate::Cid,
+    target_bytes: &[u8],
+    signature: &[u8],
+) -> Result<Vec<u8>, SigError> {
+    if request.message_id != target.to_string() {
+        return Err(SigError::Request(format!(
+            "the request is for {}, not {target}",
+            request.message_id
+        )));
+    }
+    let message = signing_message(&request.purpose, target_bytes)?;
+    Ok(pubsign::attach(request, &message, signature)?.signature)
+}
+
+/// Whether `policy` counts a verified signature by `alg`: a current
+/// algorithm always, a legacy one only when `attested` (a current
+/// signature attests it), never by its date.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{SigAlg, SigError, accepted};
+///
+/// let policy = pubsign::Policy::default();
+/// assert_eq!(accepted(&policy, SigAlg::MlDsa87, false), Ok(()));
+/// assert_eq!(accepted(&policy, SigAlg::Ed25519, true), Ok(()));
+/// assert!(matches!(accepted(&policy, SigAlg::Ed25519, false), Err(SigError::NotAccepted(_))));
+/// ```
+///
+/// # Errors
+///
+/// Fails only if the policy does not count it ([`SigError::NotAccepted`]).
+pub fn accepted(policy: &pubsign::Policy, alg: SigAlg, attested: bool) -> Result<(), SigError> {
+    Ok(policy.check(alg.pubsign(), attested)?)
 }
 
 #[cfg(test)]
@@ -435,5 +664,158 @@ mod tests {
             sign(SigAlg::Ed25519, b"short", "p", b""),
             Err(SigError::MalformedSecretKey)
         );
+    }
+
+    // covers: sign, verify, verifying_key
+    #[test]
+    fn mldsa87_signs_and_verifies_for_its_purpose_only() {
+        let seed = [5u8; 32];
+        let public_key = verifying_key(SigAlg::MlDsa87, &seed).unwrap();
+        assert_eq!(public_key.len(), 2592);
+        let signature = sign(SigAlg::MlDsa87, &seed, "endorse", b"target").unwrap();
+        assert_eq!(signature.len(), 4627);
+        assert_eq!(
+            verify(
+                SigAlg::MlDsa87,
+                &public_key,
+                &signature,
+                "endorse",
+                "endorse",
+                b"target"
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            verify(
+                SigAlg::MlDsa87,
+                &public_key,
+                &signature,
+                "retract",
+                "retract",
+                b"target"
+            ),
+            Err(SigError::BadSignature)
+        );
+        assert_eq!(
+            verify(
+                SigAlg::MlDsa87,
+                &public_key,
+                &signature,
+                "endorse",
+                "endorse",
+                b"other"
+            ),
+            Err(SigError::BadSignature)
+        );
+        assert_eq!(
+            verify(
+                SigAlg::MlDsa87,
+                public_key.get(..100).unwrap(),
+                &signature,
+                "endorse",
+                "endorse",
+                b"target"
+            ),
+            Err(SigError::MalformedKey)
+        );
+        assert_eq!(
+            verify(
+                SigAlg::MlDsa87,
+                &public_key,
+                signature.get(..100).unwrap(),
+                "endorse",
+                "endorse",
+                b"target"
+            ),
+            Err(SigError::MalformedSignature)
+        );
+        assert_eq!(
+            sign(SigAlg::MlDsa87, &[5u8; 31], "endorse", b"target"),
+            Err(SigError::MalformedSecretKey)
+        );
+    }
+
+    // covers: prepare, attach
+    #[test]
+    fn a_prepared_request_is_pubsigns_json_and_attaches_only_its_target() {
+        let seed = [6u8; 32];
+        let target = b"canonical bytes";
+        let cid = crate::Cid::of(target, crate::HashAlg::DEFAULT);
+        let public_key = verifying_key(SigAlg::MlDsa87, &seed).unwrap();
+        let request = prepare(
+            "projects/p/locations/l/keyRings/release-keys/cryptoKeys/k/cryptoKeyVersions/1",
+            &public_key,
+            &cid,
+            "release",
+            target,
+        )
+        .unwrap();
+        // The JSON the engine reads: pubsign's request, field for field.
+        let json: serde_json::Value = serde_json::from_str(&request.to_json()).unwrap();
+        let fields: Vec<&str> = json
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(fields.len(), 7);
+        for field in [
+            "version",
+            "message_id",
+            "purpose",
+            "key_ref",
+            "algorithm",
+            "public_key",
+            "mu",
+        ] {
+            assert!(fields.contains(&field), "{field} missing from {fields:?}");
+        }
+        assert_eq!(*json.get("message_id").unwrap(), cid.to_string());
+        assert_eq!(*json.get("algorithm").unwrap(), "mldsa87");
+        // mu is over the domain-separated message, not the bare target.
+        let message = signing_message("release", target).unwrap();
+        let mu = pubsign::mldsa87::external_mu(&public_key, &message).unwrap();
+        assert_eq!(request.mu, mu.to_vec());
+        // Its round trip through JSON is the same request.
+        let back = pubsign::SignRequest::from_json(&request.to_json()).unwrap();
+        let signature = sign(SigAlg::MlDsa87, &seed, "release", target).unwrap();
+        assert_eq!(
+            attach(&back, &cid, target, &signature),
+            Ok(signature.clone())
+        );
+        // Another key's signature, or a broken one, is refused.
+        let other = sign(SigAlg::MlDsa87, &[7u8; 32], "release", target).unwrap();
+        assert_eq!(
+            attach(&back, &cid, target, &other),
+            Err(SigError::BadSignature)
+        );
+        assert_eq!(
+            attach(&back, &cid, target, signature.get(..10).unwrap()),
+            Err(SigError::MalformedSignature)
+        );
+        // A key that is not ML-DSA-87's gives no request.
+        assert_eq!(
+            prepare("k", &[0u8; 32], &cid, "release", target).unwrap_err(),
+            SigError::MalformedKey
+        );
+        assert!(matches!(
+            prepare("", &public_key, &cid, "release", target),
+            Err(SigError::Request(_))
+        ));
+    }
+
+    // covers: accepted, SigAlg::is_legacy
+    #[test]
+    fn legacy_ed25519_counts_only_when_attested() {
+        let policy = pubsign::Policy::default();
+        assert!(SigAlg::Ed25519.is_legacy());
+        assert_eq!(accepted(&policy, SigAlg::MlDsa87, false), Ok(()));
+        assert_eq!(accepted(&policy, SigAlg::Ed25519, true), Ok(()));
+        assert!(matches!(
+            accepted(&policy, SigAlg::Ed25519, false),
+            Err(SigError::NotAccepted(_))
+        ));
+        assert_eq!(SigAlg::from_id("mldsa87"), Some(SigAlg::MlDsa87));
+        assert_eq!(SigAlg::DEFAULT, SigAlg::MlDsa87);
     }
 }

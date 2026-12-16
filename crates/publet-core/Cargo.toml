@@ -4,14 +4,14 @@ description = "Objects, canonical CBOR, content identifiers, and signatures."
 # Released on a version track of its own, not the workspace's.
 version = "0.2.1"
 edition.workspace = true
-# The oldest Rust this crate builds on, tested in CI (`make msrv`): the first
-# release with the 2024 edition. Not the workspace's, which is the toolchain
-# publet itself is developed with.
-rust-version = "1.85"
+# The oldest Rust this crate builds on, tested in CI (`make msrv`): pubsign's,
+# which this crate signs and verifies ML-DSA-87 with. Not the workspace's,
+# which is the toolchain publet itself is developed with.
+rust-version = "1.88"
 license.workspace = true
 repository.workspace = true
 documentation = "https://docs.rs/publet-core"
-keywords = ["content-addressing", "cbor", "ed25519", "signatures", "publet"]
+keywords = ["content-addressing", "cbor", "ml-dsa", "signatures", "publet"]
 categories = ["cryptography", "encoding"]
 # Anchored with /: like gitignore patterns, a bare name matches at any depth.
 include = ["/src/**/*.rs", "/tests/**/*.rs", "/testdata/*.json", "/README.md", "/CHANGELOG.md", "/LICENSE", "/SECURITY.md", "/SUPPLY-CHAIN.md", "/TESTING.md"]
@@ -26,6 +26,7 @@ all-features = true
 thiserror.workspace = true
 sha2 = "0.11"
 ed25519-dalek = { version = "3", default-features = false }
+pubsign.workspace = true
 unicode-normalization = "0.1"
 
 [dev-dependencies]

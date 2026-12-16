@@ -23,3 +23,9 @@ Feature: Content identifiers name bytes exactly
     When I run "pub-cid" with that object on stdin
     Then the exit code is 1
     And stdout is empty
+
+  Scenario: A sha2-384 identifier matches one computed independently
+    Given a well-formed object
+    When I run "pub-cid" with "--alg=sha2-384" and that object on stdin
+    Then the exit code is 0
+    And stdout is the sha2-384 CID this suite computed for the input

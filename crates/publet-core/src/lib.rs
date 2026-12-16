@@ -47,8 +47,12 @@ The types:
   computed by [`Cid::of`], parsed from text, printed by `Display`.
 * [`cbor::Value`] is a value in the profile, with [`cbor::encode`] and
   [`cbor::decode`].
-* [`sign`], [`verify`] and [`verifying_key`] make and check detached Ed25519
-  signatures, each bound to a *purpose*.
+* [`sign`], [`verify`] and [`verifying_key`] make and check detached
+  signatures, each bound to a *purpose*: ML-DSA-87 for new work
+  ([`SigAlg::DEFAULT`]), and legacy Ed25519, which still verifies.
+* [`prepare`] and [`attach`] are for a key held elsewhere, such as a KMS,
+  which signs ML-DSA-87's mu and never sees the object. [`accepted`] says
+  whether a policy counts a signature: a legacy one only when attested.
 
 The rest of this page is:
 
@@ -80,11 +84,11 @@ let object = b"an object's canonical bytes";
 
 // A real seed comes from a random source; this crate needs no RNG.
 let seed = [7u8; 32];
-let public = verifying_key(SigAlg::Ed25519, &seed)?;
+let public = verifying_key(SigAlg::DEFAULT, &seed)?;
 
-let signature = sign(SigAlg::Ed25519, &seed, "authored", object)?;
-verify(SigAlg::Ed25519, &public, &signature, "authored", "authored", object)?;
-assert!(verify(SigAlg::Ed25519, &public, &signature, "authored", "retracted", object).is_err());
+let signature = sign(SigAlg::DEFAULT, &seed, "authored", object)?;
+verify(SigAlg::DEFAULT, &public, &signature, "authored", "authored", object)?;
+assert!(verify(SigAlg::DEFAULT, &public, &signature, "authored", "retracted", object).is_err());
 # Ok::<(), publet_core::SigError>(())
 ```
 
@@ -153,8 +157,10 @@ trailing bytes.
 | [`cid`](https://crates.io/crates/cid) 0.11.3 | IPFS content identifiers | A multiformats CID carries a version, a codec and a multibase prefix (`bafy…`). Section 4.2 defines a different text form, `pub:<algorithm>:<base32>`, so its parser and printer don't apply. |
 
 What this crate builds on rather than reimplements: [`sha2`](https://crates.io/crates/sha2)
-for SHA-256, [`ed25519-dalek`](https://crates.io/crates/ed25519-dalek) for
-signatures, and [`unicode-normalization`](https://crates.io/crates/unicode-normalization)
+for SHA-384 and SHA-256, [pubsign](https://github.com/Sustenaut/pubsign)
+for ML-DSA-87 (through aws-lc-rs), external mu and the prepare/attach
+contract, [`ed25519-dalek`](https://crates.io/crates/ed25519-dalek) for
+legacy Ed25519, and [`unicode-normalization`](https://crates.io/crates/unicode-normalization)
 for the NFC check.
 
 # Crate features
@@ -163,8 +169,8 @@ None. Everything in the crate is always available.
 
 # Minimum Rust version
 
-This crate requires Rust 1.85 (its `rust-version`), the first release with
-the 2024 edition; CI builds it there. The minimum may rise in a release that
+This crate requires Rust 1.88 (its `rust-version`), pubsign's; CI builds it
+there. The minimum may rise in a release that
 bumps the minor version, and never in a patch release.
 
 # Versioning
@@ -190,7 +196,13 @@ mod sig;
 pub use cid::{Cid, CidError, HashAlg};
 pub use error::CanonError;
 pub use object::{Builder, Object, ObjectError, PROTOCOL_VERSION, Unverified, Verified};
-pub use sig::{SigAlg, SigError, sign, signing_message, verify, verifying_key};
+/// pubsign, which this crate signs and verifies ML-DSA-87 with: its
+/// [`SignRequest`](pubsign::SignRequest) is what [`prepare`] returns, and its
+/// [`Policy`](pubsign::Policy) is what [`accepted`] reads.
+pub use pubsign;
+pub use sig::{
+    SigAlg, SigError, accepted, attach, prepare, sign, signing_message, verify, verifying_key,
+};
 
 /// Longer documents: testing, the supply chain, security, and the changelog.
 ///

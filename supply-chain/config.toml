@@ -31,14 +31,6 @@ audit-as-crates-io = false
 [policy.publet-core]
 audit-as-crates-io = false
 
-[[exemptions.aws-lc-rs]]
-version = "1.18.1"
-criteria = "safe-to-deploy"
-
-[[exemptions.aws-lc-sys]]
-version = "0.45.0"
-criteria = "safe-to-deploy"
-
 [[exemptions.axum]]
 version = "0.8.9"
 criteria = "safe-to-deploy"
@@ -259,6 +251,11 @@ criteria = "safe-to-deploy"
 version = "0.3.105"
 criteria = "safe-to-deploy"
 
+[[exemptions.keccak]]
+version = "0.2.2"
+criteria = "safe-to-deploy"
+notes = "SHAKE256's permutation for pubsign's external mu, through sha3 0.11; ships in publet-core. Copied from Sustenaut/pubsign, which exempts the same version: imported audits reach 0.1.6, nothing covers 0.1.6 to 0.2.2 (17 files, +1033/-790); unsafe only in the aarch64 SHA3-instruction backend, behind runtime CPU detection. No advisory. A wrong mu cannot be accepted: attach verifies every signature against the message. As of 2026-12-15. Review by 2027-03-15."
+
 [[exemptions.libc]]
 version = "0.2.189"
 criteria = "safe-to-deploy"
@@ -437,6 +434,11 @@ criteria = "safe-to-deploy"
 version = "0.11.0"
 criteria = "safe-to-deploy"
 notes = "Ships in publet-core (content identifiers) and publet-algorithms (Merkle log). Imported audits cover 0.10.2 (ISRG) and deltas to 0.10.9; nothing covers 0.10.9 to 0.11.0 (51 files, +1885/-975). 53 unsafe uses in src (SIMD and asm backends). No advisory against 0.11.0. As of 2026-10-28. Review by 2027-01-28."
+
+[[exemptions.sha3]]
+version = "0.11.0"
+criteria = "safe-to-deploy"
+notes = "SHAKE256 for pubsign's external mu (FIPS 204 section 6.2), as aws-lc-rs exposes no SHAKE; ships in publet-core. Copied from Sustenaut/pubsign, which exempts the same version: imported audits reach 0.10.8, nothing covers 0.10.8 to 0.11.0 (40 files, +547/-1121). forbid(unsafe_code). No advisory. As of 2026-12-15. Review by 2027-03-15."
 
 [[exemptions.signature]]
 version = "3.0.0"

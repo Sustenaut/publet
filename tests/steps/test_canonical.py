@@ -67,6 +67,12 @@ def run_command(runner, command: str, payload: bytes):
     return runner.run(command, stdin=payload)
 
 
+@when(parsers.parse('I run "{command}" with "{arg}" and that object on stdin'),
+      target_fixture="result")
+def run_command_with(runner, command: str, arg: str, payload: bytes):
+    return runner.run(command, arg, stdin=payload)
+
+
 @when(parsers.parse('I run "{command}" with that object on stdin twice'),
       target_fixture="two_results")
 def run_twice(runner, command: str, payload: bytes):
@@ -98,6 +104,11 @@ def stdout_matches_input(result, payload: bytes):
 @then("stdout is the CID this suite computed for the input")
 def stdout_is_expected_cid(result, payload: bytes):
     assert result.stdout.strip() == cid_of(payload)
+
+
+@then(parsers.parse("stdout is the {alg} CID this suite computed for the input"))
+def stdout_is_expected_cid_under(result, payload: bytes, alg: str):
+    assert result.stdout.strip() == cid_of(payload, alg)
 
 
 @then("both runs produce identical output")

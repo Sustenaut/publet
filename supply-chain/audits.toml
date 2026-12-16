@@ -38,6 +38,20 @@ start = "2019-05-22"
 end = "2027-10-13"
 notes = "Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing, as pubunit and pubrel do."
 
+[[trusted.aws-lc-rs]]
+criteria = "safe-to-deploy"
+user-id = 156764 # Justin W Smith (justsmth)
+start = "2023-04-11"
+end = "2027-10-09"
+notes = "David decided on 2026-12-14 to trust AWS's publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust."
+
+[[trusted.aws-lc-sys]]
+criteria = "safe-to-deploy"
+user-id = 156764 # Justin W Smith (justsmth)
+start = "2022-11-09"
+end = "2027-10-09"
+notes = "David decided on 2026-12-14 to trust AWS's publisher of aws-lc-rs and aws-lc-sys, rather than reviewing AWS-LC's C and assembly here; as in Sustenaut/pubsign, with the same end date as the dtolnay trust."
+
 [[trusted.num-bigint]]
 criteria = "safe-to-deploy"
 user-id = 539 # Josh Stone (cuviper)
@@ -58,6 +72,13 @@ user-id = 3618 # David Tolnay (dtolnay)
 start = "2019-04-23"
 end = "2027-10-05"
 notes = "Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing."
+
+[[trusted.pubsign]]
+criteria = "safe-to-deploy"
+user-id = 443263 # Schryer (schryer)
+start = "2026-12-16"
+end = "2027-12-16"
+notes = "First-party: pubsign is published by the same maintainer as publet, from Sustenaut/pubsign, whose own supply chain is vetted (it trusts the same aws-lc publisher); it forbids unsafe code. 0.1.1's .cargo_vcs_info.json names commit 5a75542, the v0.1.1 tag."
 
 [[trusted.pubunit]]
 criteria = "safe-to-deploy"

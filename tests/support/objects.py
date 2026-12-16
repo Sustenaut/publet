@@ -15,10 +15,11 @@ import unicodedata
 
 def cid_of(data: bytes, alg: str = "sha2-256") -> str:
     """Compute a CID independently of the implementation."""
-    if alg != "sha2-256":
+    hashes = {"sha2-256": hashlib.sha256, "sha2-384": hashlib.sha384}
+    if alg not in hashes:
         raise ValueError(f"unsupported algorithm: {alg}")
-    digest = hashlib.sha256(data).digest()
-    return "pub:sha2-256:" + base64.b32encode(digest).decode().lower().rstrip("=")
+    digest = hashes[alg](data).digest()
+    return f"pub:{alg}:" + base64.b32encode(digest).decode().lower().rstrip("=")
 
 
 def head(major: int, arg: int) -> bytes:
