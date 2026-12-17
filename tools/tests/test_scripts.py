@@ -35,8 +35,9 @@ audit = load("tools/spec-audit.py")
 must_coverage = load("tools/must-coverage.py")
 wiki_seed = load("tools/wiki-seed.py")
 vectors = load("tools/vectors/generate.py")
+check_deps = load("tools/check-deps.py")
 
-SCRIPTS = {"tools/spec-audit.py": audit, "tools/must-coverage.py": must_coverage, "tools/wiki-seed.py": wiki_seed}
+SCRIPTS = {"tools/check-deps.py": check_deps, "tools/spec-audit.py": audit, "tools/must-coverage.py": must_coverage, "tools/wiki-seed.py": wiki_seed}
 
 
 # --- running a script --------------------------------------------------------
@@ -174,3 +175,69 @@ def h3_cells(ctx):
 def committed(ctx, written, path):
     assert ctx.refused is None, ctx.refused.message
     assert written[path] == json.loads((ROOT / path).read_text())
+
+
+# --- tools/check-deps.py: every crate on a version track of its own ----------
+
+def _member(manifest, inherits=False, deps=()):
+    return {"manifest": manifest, "inherits_version": inherits, "deps": set(deps)}
+
+
+def _release(*names_and_paths):
+    return {"packages": [{"name": n, "manifest": {"path": p}} for n, p in names_and_paths]}
+
+
+@when(parsers.parse('the layout check sees the library "{name}" inheriting the workspace version'))
+def layout_inheriting(ctx, name):
+    path = f"crates/{name}/Cargo.toml"
+    ctx.attempt(lambda: check_deps.layout_failures(
+        {name: _member(path, inherits=True)}, _release((name, path))))
+
+
+@when(parsers.parse('the layout check sees the library "{name}" inheriting the workspace version in table form'))
+def layout_inheriting_table(ctx, tmp_path, name):
+    """The manifest text, not a flag: both spellings Cargo accepts are read."""
+    manifest = tmp_path / "Cargo.toml"
+    manifest.write_text(f'[package]\nname = "{name}"\nversion = {{ workspace = true }}\n')
+    ctx.attempt(lambda: check_deps.layout_failures(
+        {name: _member(f"crates/{name}/Cargo.toml",
+                       inherits=check_deps.inherits_version(manifest.read_text()))},
+        _release((name, f"crates/{name}/Cargo.toml"))))
+
+
+@when(parsers.parse('the layout check sees the library "{name}" missing from release.json'))
+def layout_unlisted(ctx, name):
+    ctx.attempt(lambda: check_deps.layout_failures(
+        {name: _member(f"crates/{name}/Cargo.toml")}, _release()))
+
+
+@when(parsers.parse('the layout check sees the program "{program}" depending on "{other}"'))
+def layout_program_depends(ctx, program, other):
+    members = {
+        program: _member(f"bin/{program}/Cargo.toml", deps=[other]),
+        other: _member(f"bin/{other}/Cargo.toml"),
+    }
+    release = _release(*((n, m["manifest"]) for n, m in members.items()))
+    ctx.attempt(lambda: check_deps.layout_failures(members, release))
+
+
+@when(parsers.parse('the layout check sees the program "{program}" depending on the library "{library}"'))
+def layout_program_library(ctx, program, library):
+    members = {
+        program: _member(f"bin/{program}/Cargo.toml", deps=[library]),
+        library: _member(f"crates/{library}/Cargo.toml"),
+    }
+    release = _release(*((n, m["manifest"]) for n, m in members.items()))
+    ctx.attempt(lambda: check_deps.layout_failures(members, release))
+
+
+@then(parsers.parse('the layout check reports "{text}"'))
+def layout_reports(ctx, text):
+    assert ctx.refused is None, ctx.refused.message
+    assert any(text in line for line in ctx.result), ctx.result
+
+
+@then("the layout check reports nothing")
+def layout_clean(ctx):
+    assert ctx.refused is None, ctx.refused.message
+    assert ctx.result == [], ctx.result

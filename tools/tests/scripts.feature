@@ -168,3 +168,28 @@ Feature: The maintainer scripts in tools/
       | --titles | --index index.bz2 --titles /etc/seed-test --out out.jsonl      |
       | --index  | --index /etc/seed-test --titles titles.txt --out out.jsonl     |
       | --out    | --index index.bz2 --titles titles.txt --out /etc/seed-test     |
+
+  Scenario: Every crate of the workspace is on a version track of its own
+    When the script "tools/check-deps.py" runs
+    Then the result is "0"
+    And it prints "on tracks of their own"
+
+  Scenario: A crate that inherits the workspace version is reported
+    When the layout check sees the library "publet-store" inheriting the workspace version
+    Then the layout check reports "publet-store inherits the workspace version"
+
+  Scenario: A crate missing from release.json is reported
+    When the layout check sees the library "publet-store" missing from release.json
+    Then the layout check reports "publet-store is not a package in release.json"
+
+  Scenario: A program may not build on another program
+    When the layout check sees the program "pub-cat" depending on "pub-ls"
+    Then the layout check reports "pub-cat may build on libraries only, not on pub-ls"
+
+  Scenario: A program may build on a library
+    When the layout check sees the program "pub-cat" depending on the library "publet-store"
+    Then the layout check reports nothing
+
+  Scenario: A crate inheriting the version in table form is reported
+    When the layout check sees the library "publet-store" inheriting the workspace version in table form
+    Then the layout check reports "publet-store inherits the workspace version"

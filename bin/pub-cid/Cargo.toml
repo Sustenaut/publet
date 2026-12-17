@@ -1,7 +1,7 @@
 [package]
 name = "pub-cid"
 description = "Emit the content identifier of an object read on stdin."
-version.workspace = true
+version = "0.6.2"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
