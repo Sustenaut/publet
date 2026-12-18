@@ -225,9 +225,12 @@ fn signature_line(status: Option<publet_graph::SignatureStatus>) -> &'static str
         Some(S::Invalid) => "no: a signature by its author does not verify",
         Some(S::Legacy) => {
             "legacy (not yet attested): an Ed25519 signature by its author, \
-                            which counts until the Section 18.8 cutoff"
+                            which counts until 2027-03-31 (Section 15)"
         }
-        Some(S::Unattested) => "no: a legacy signature no attestation this workspace trusts covers",
+        Some(S::Unattested) => {
+            "no: a legacy signature no attestation this workspace trusts covers \
+             (after 2027-03-31, one counts only when attested)"
+        }
         Some(_) => "not applicable: signatures and keys are not signed for publishing",
         None => "not checked: a file read alone holds no key or signature to check against",
     }

@@ -29,8 +29,8 @@ pub use divergence::{Divergence, TermConflict, TermPartition, compare, partition
 pub use document::{Anchor, Bind, Document, Item, Role};
 pub use error::GraphError;
 pub use graph::{
-    AUTHORED, Dropped, Graph, Lineage, LineageView, MAX_ROTATIONS, ROTATION_PURPOSE,
-    SignatureStatus, key_of, signature_verifies,
+    AUTHORED, Dropped, Graph, LEGACY_CUTOFF, Lineage, LineageView, MAX_ROTATIONS, ROTATION_PURPOSE,
+    SignatureStatus, after_legacy_cutoff, key_of, signature_verifies,
 };
 pub use lint::{Finding, check, check_in};
 pub use quantity::{

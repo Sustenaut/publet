@@ -274,12 +274,16 @@ pub(crate) fn trusted(ws: &Workspace) -> Option<BTreeSet<String>> {
     )
 }
 
-/// Apply this workspace's attestation policy to `graph`: none when it
-/// trusts no attester, or else what the attestations its trusted keys
-/// signed cover. An attestation that cannot be read is said on stderr and
+/// Apply this workspace's attestation policy to `graph`: when it trusts no
+/// attester, legacy signatures count until the Section 15 cutoff
+/// (2027-03-31) and not after; when it trusts one, what the attestations
+/// its trusted keys signed cover, whatever the date. An attestation that cannot be read is said on stderr and
 /// covers nothing.
 pub(crate) fn apply(ws: &Workspace, store: &Store, graph: &mut Graph) -> Result<(), String> {
     let Some(trust) = trusted(ws) else {
+        // No attester: a legacy signature counts until the Section 15
+        // cutoff, by today's date (`PUB_CREATED` pins it, as for authoring).
+        graph.set_legacy_cutoff_passed(publet_graph::after_legacy_cutoff(&crate::sign::created()));
         return Ok(());
     };
     let (attested, problems) = gather(store, &trust)?;

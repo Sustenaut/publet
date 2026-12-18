@@ -841,7 +841,7 @@ fn publish(project: &Project, options: &Options) -> Result<u8, Failure> {
         .map_err(|e| Failure::BadData(e.to_string()))?;
     let published = Cid::of(&bytes, HashAlg::DEFAULT);
     let sig_value = match &seed {
-        Secret::Seed(seed) => publet_core::sign(alg, seed, AUTHORED, &bytes)
+        Secret::Seed(seed) => crate::sign::sign_value(alg, seed, AUTHORED, &bytes)
             .map_err(|e| Failure::BadData(e.to_string()))?,
         Secret::Held {
             key_ref,

@@ -15,7 +15,7 @@
 //! it is being evaluated in, and [`verify`] takes the expected purpose as
 //! an argument so that omitting the check is not possible.
 
-use ed25519_dalek::{Signature, Signer as _, SigningKey, Verifier as _, VerifyingKey};
+use ed25519_dalek::{Signature, Signer as _, SigningKey, VerifyingKey};
 use thiserror::Error;
 
 /// The domain separation prefix.
@@ -170,6 +170,9 @@ impl From<pubsign::Error> for SigError {
     }
 }
 
+/// What [`sign`] says of an empty purpose, in pubsign's words.
+const EMPTY_PURPOSE: &str = "bad request: purpose is empty";
+
 /// Construct the message a signature covers.
 ///
 /// # Errors
@@ -226,12 +229,12 @@ pub fn signing_message(purpose: &str, target_bytes: &[u8]) -> Result<Vec<u8>, Si
 /// # Example
 ///
 /// ```
-/// use publet_core::{SigAlg, SigError, sign, verify, verifying_key};
+/// use publet_core::{SigAlg, SigError, sign_legacy_ed25519, verify, verifying_key};
 ///
 /// // A real seed comes from a random source, never a constant.
 /// let seed = [7u8; 32];
 /// let public = verifying_key(SigAlg::Ed25519, &seed)?;
-/// let signature = sign(SigAlg::Ed25519, &seed, "authored", b"object")?;
+/// let signature = sign_legacy_ed25519(&seed, "authored", b"object")?;
 ///
 /// verify(SigAlg::Ed25519, &public, &signature, "authored", "authored", b"object")?;
 ///
@@ -270,37 +273,48 @@ pub fn verify(
                 .try_into()
                 .map_err(|_| SigError::MalformedSignature)?;
             let sig = Signature::from_bytes(&sig_bytes);
-            key.verify(&message, &sig)
+            // Strict (RFC 8032 with small-order keys and non-canonical
+            // encodings refused), as pubsign verifies Ed25519, so the two
+            // never disagree on a legacy signature.
+            key.verify_strict(&message, &sig)
                 .map_err(|_| SigError::BadSignature)
         }
         SigAlg::MlDsa87 => Ok(pubsign::Algorithm::MlDsa87.verify(public_key, &message, signature)?),
     }
 }
 
-/// Produce a detached signature over `target_bytes` for `purpose`.
+/// Produce a detached signature over `target_bytes` for `purpose`, with a
+/// current algorithm.
 ///
 /// ML-DSA-87 signing is hedged (FIPS 204): it mixes fresh randomness into
 /// each signature, so signing the same key, purpose and target twice gives
 /// two different signatures, both valid. Compare signatures by verifying
-/// them, never by their bytes. Ed25519 signing is deterministic (RFC 8032).
+/// them, never by their bytes. Ed25519 is verify-only for new work, and is
+/// refused here; [`sign_legacy_ed25519`] makes one where one must still be
+/// made.
 ///
 /// # Errors
 ///
-/// Returns [`SigError`] if `secret_key` is not a 32-byte Ed25519 seed, or
-/// if `purpose` contains the separator byte.
+/// - [`SigError::Request`] for `SigAlg::Ed25519` (pubsign's "signs nothing
+///   new"), for an
+///   empty `purpose`, or if pubsign refuses the seed.
+/// - [`SigError::MalformedSecretKey`] if `secret_key` is not a 32-byte
+///   seed.
+/// - [`SigError::PurposeContainsNul`] if `purpose` contains `0x00`.
 ///
 /// # Example
 ///
 /// ```
-/// use publet_core::{SigAlg, sign};
+/// use publet_core::{SigAlg, SigError, sign};
 ///
 /// // A real seed comes from a random source, never a constant.
 /// let seed = [7u8; 32];
-/// let signature = sign(SigAlg::Ed25519, &seed, "authored", b"object")?;
-/// assert_eq!(signature.len(), 64);
-///
-/// // Deterministic: the same key, purpose and bytes give the same signature.
-/// assert_eq!(sign(SigAlg::Ed25519, &seed, "authored", b"object")?, signature);
+/// let signature = sign(SigAlg::DEFAULT, &seed, "authored", b"object")?;
+/// assert_eq!(signature.len(), 4627);
+/// // Hedged: signing again gives a different signature, also valid.
+/// assert_ne!(sign(SigAlg::DEFAULT, &seed, "authored", b"object")?, signature);
+/// // Legacy Ed25519 is verify-only.
+/// assert!(matches!(sign(SigAlg::Ed25519, &seed, "authored", b"object"), Err(SigError::Request(_))));
 /// # Ok::<(), publet_core::SigError>(())
 /// ```
 pub fn sign(
@@ -309,20 +323,71 @@ pub fn sign(
     purpose: &str,
     target_bytes: &[u8],
 ) -> Result<Vec<u8>, SigError> {
-    let message = signing_message(purpose, target_bytes)?;
     match alg {
-        SigAlg::Ed25519 => {
-            let key_bytes: [u8; 32] = secret_key
-                .try_into()
-                .map_err(|_| SigError::MalformedSecretKey)?;
-            let signing_key = SigningKey::from_bytes(&key_bytes);
-            Ok(signing_key.sign(&message).to_bytes().to_vec())
-        }
+        // Legacy: verify-only for new work, as pubsign says of it.
+        SigAlg::Ed25519 => Err(pubsign::Algorithm::Ed25519
+            .require_signing()
+            .err()
+            .map_or_else(
+                || SigError::Request("ed25519 signs nothing new".to_owned()),
+                SigError::from,
+            )),
         SigAlg::MlDsa87 => {
+            let message = signing_message(purpose, target_bytes)?;
             let signer = pubsign::LocalSigner::from_seed("publet", secret_key)?;
             Ok(pubsign::sign(&signer, "publet", purpose, &message)?.signature)
         }
     }
+}
+
+/// Produce a legacy Ed25519 signature over `target_bytes` for `purpose`,
+/// which [`sign`] refuses.
+///
+/// Ed25519 is verify-only for new work. This exists, named for what it
+/// does, for the few places that still must make one: an Ed25519 key's own
+/// signature over the key that succeeds it (Section 10.5), signing by a
+/// corpus that still holds an Ed25519 key until it moves, and the RFC 8032
+/// test vectors. Ed25519 signing is deterministic (RFC 8032).
+///
+/// # Errors
+///
+/// - [`SigError::MalformedSecretKey`] if `secret_key` is not a 32-byte
+///   seed.
+/// - [`SigError::PurposeContainsNul`] if `purpose` contains `0x00`.
+/// - [`SigError::Request`] if `purpose` is empty, as [`sign`] refuses it
+///   for ML-DSA-87.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{SigAlg, sign, sign_legacy_ed25519};
+///
+/// // A real seed comes from a random source, never a constant.
+/// let seed = [7u8; 32];
+/// let signature = sign_legacy_ed25519(&seed, "rotation", b"new key")?;
+/// assert_eq!(signature.len(), 64);
+/// // Deterministic: the same key, purpose and bytes give the same signature.
+/// assert_eq!(sign_legacy_ed25519(&seed, "rotation", b"new key")?, signature);
+/// // `sign` refuses to make one.
+/// assert!(sign(SigAlg::Ed25519, &seed, "rotation", b"new key").is_err());
+/// # Ok::<(), publet_core::SigError>(())
+/// ```
+pub fn sign_legacy_ed25519(
+    secret_key: &[u8],
+    purpose: &str,
+    target_bytes: &[u8],
+) -> Result<Vec<u8>, SigError> {
+    let message = signing_message(purpose, target_bytes)?;
+    let key_bytes: [u8; 32] = secret_key
+        .try_into()
+        .map_err(|_| SigError::MalformedSecretKey)?;
+    // An empty purpose is refused, as pubsign refuses it for ML-DSA-87: a
+    // signature always says what it is for.
+    if purpose.is_empty() {
+        return Err(SigError::Request(EMPTY_PURPOSE.to_owned()));
+    }
+    let signing_key = SigningKey::from_bytes(&key_bytes);
+    Ok(signing_key.sign(&message).to_bytes().to_vec())
 }
 
 /// Derive the public key matching a secret key.
@@ -640,13 +705,7 @@ mod tests {
     fn a_signature_this_module_produces_verifies_against_itself() {
         let sk = key();
         let target = b"canonical bytes";
-        let produced = sign(
-            SigAlg::Ed25519,
-            sk.to_bytes().as_slice(),
-            "authored",
-            target,
-        )
-        .unwrap();
+        let produced = sign_legacy_ed25519(sk.to_bytes().as_slice(), "authored", target).unwrap();
         assert!(
             verify(
                 SigAlg::Ed25519,
@@ -660,12 +719,64 @@ mod tests {
         );
     }
 
+    // covers: sign, sign_legacy_ed25519
+    // Neither algorithm signs for no purpose, and both say so alike.
+    #[test]
+    fn sign_refuses_an_empty_purpose_with_either_algorithm() {
+        let mldsa = sign(SigAlg::MlDsa87, &[5u8; 32], "", b"target").unwrap_err();
+        let ed = sign_legacy_ed25519(&[5u8; 32], "", b"target").unwrap_err();
+        assert_eq!(ed, SigError::Request(EMPTY_PURPOSE.to_owned()));
+        assert_eq!(mldsa, ed);
+    }
+
+    // covers: verify
+    // A signature valid under RFC 8032's cofactored check but made with a
+    // small-order public key is refused, as pubsign refuses it.
+    #[test]
+    fn verify_refuses_a_small_order_ed25519_key() {
+        // The identity point: every signature (R = identity, S = 0) passes
+        // the lax check for any message.
+        let mut public = [0u8; 32];
+        public[0] = 1;
+        let mut signature = [0u8; 64];
+        signature[0] = 1;
+        assert_eq!(
+            verify(SigAlg::Ed25519, &public, &signature, "p", "p", b"anything"),
+            Err(SigError::BadSignature)
+        );
+    }
+
     // covers: sign
     #[test]
     fn sign_rejects_a_malformed_secret_key() {
         assert_eq!(
-            sign(SigAlg::Ed25519, b"short", "p", b""),
+            sign_legacy_ed25519(b"short", "p", b""),
             Err(SigError::MalformedSecretKey)
+        );
+    }
+
+    // covers: sign, sign_legacy_ed25519
+    // Ed25519 is verify-only for new work: `sign` refuses it whatever the
+    // key, and only the explicitly named legacy signer makes one.
+    #[test]
+    fn sign_refuses_ed25519_and_only_the_legacy_signer_makes_one() {
+        let refused = sign(SigAlg::Ed25519, &[5u8; 32], "endorse", b"target").unwrap_err();
+        assert!(
+            matches!(&refused, SigError::Request(why) if why.contains("signs nothing new")),
+            "{refused}"
+        );
+        let made = sign_legacy_ed25519(&[5u8; 32], "endorse", b"target").unwrap();
+        let public = verifying_key(SigAlg::Ed25519, &[5u8; 32]).unwrap();
+        assert!(
+            verify(
+                SigAlg::Ed25519,
+                &public,
+                &made,
+                "endorse",
+                "endorse",
+                b"target"
+            )
+            .is_ok()
         );
     }
 

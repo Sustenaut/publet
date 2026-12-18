@@ -1032,8 +1032,7 @@ fn sig(
     target: &Cid,
     target_bytes: &[u8],
 ) -> (Cid, Vec<u8>) {
-    let value =
-        publet_core::sign(publet_core::SigAlg::Ed25519, secret, purpose, target_bytes).unwrap();
+    let value = publet_core::sign_legacy_ed25519(secret, purpose, target_bytes).unwrap();
     build(
         "sig",
         &key.to_string(),
@@ -1188,4 +1187,46 @@ fn a_load_leaves_out_what_authoring_refuses() {
         add(&mut strict, &v, &vb).is_err(),
         "insert still refuses it"
     );
+}
+
+/// Section 15: a reader that trusts no attester counts a legacy signature
+/// until 2027-03-31 and not after. A reader that trusts one goes by what
+/// its attestations cover, whatever the date: the date alone never makes
+/// a legacy signature count.
+// covers: Graph::set_legacy_cutoff_passed, Graph::set_attested, Graph::signature_status, after_legacy_cutoff
+#[test]
+fn the_legacy_cutoff_applies_only_to_a_reader_with_no_attester() {
+    use publet_graph::{LEGACY_CUTOFF, SignatureStatus, after_legacy_cutoff};
+    assert_eq!(LEGACY_CUTOFF, "2027-03-31");
+    assert!(!after_legacy_cutoff("2027-03-31"));
+    assert!(!after_legacy_cutoff("2026-12-18T15:00:00Z"));
+    assert!(after_legacy_cutoff("2027-04-01"));
+    assert!(after_legacy_cutoff("2027-04-01T00:00:00Z"));
+    assert!(after_legacy_cutoff("not a date"));
+
+    let (key_cid, key_bytes, secret) = key(1, None);
+    let (claim_cid, claim_bytes) = claim(
+        &key_cid.to_string(),
+        "2026-10-12T00:00:00Z",
+        "definitional",
+        "a legacy claim",
+        &[],
+    );
+    let (sig_cid, sig_bytes) = sig(&key_cid, &secret, "authored", &claim_cid, &claim_bytes);
+    let mut g = Graph::new();
+    add(&mut g, &key_cid, &key_bytes).unwrap();
+    add(&mut g, &claim_cid, &claim_bytes).unwrap();
+    add(&mut g, &sig_cid, &sig_bytes).unwrap();
+
+    // No attester: the date decides.
+    assert_eq!(g.signature_status(&claim_cid), SignatureStatus::Legacy);
+    g.set_legacy_cutoff_passed(true);
+    assert_eq!(g.signature_status(&claim_cid), SignatureStatus::Unattested);
+
+    // An attester: coverage decides, before the cutoff and after it.
+    g.set_attested(Some(publet_graph::attest::Attested::default()));
+    for passed in [false, true] {
+        g.set_legacy_cutoff_passed(passed);
+        assert_eq!(g.signature_status(&claim_cid), SignatureStatus::Unattested);
+    }
 }

@@ -201,7 +201,8 @@ pub use object::{Builder, Object, ObjectError, PROTOCOL_VERSION, Unverified, Ver
 /// [`Policy`](pubsign::Policy) is what [`accepted`] reads.
 pub use pubsign;
 pub use sig::{
-    SigAlg, SigError, accepted, attach, prepare, sign, signing_message, verify, verifying_key,
+    SigAlg, SigError, accepted, attach, prepare, sign, sign_legacy_ed25519, signing_message,
+    verify, verifying_key,
 };
 
 /// Longer documents: testing, the supply chain, security, and the changelog.
