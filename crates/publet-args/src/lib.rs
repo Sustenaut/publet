@@ -141,11 +141,12 @@
 //!
 //! # Related crates
 //!
-//! Each was read at the version shown, against the rules' surface.
+//! Each was read (its documentation, not a test run) at the version shown,
+//! against the surface the rules fix.
 //!
 //! | Crate | Checked | What it is | Why not here |
 //! |---|---|---|---|
-//! | [`clap`](https://crates.io/crates/clap) | 4.6.10 | Full-featured parser, derive or builder | Abbreviations, help layout, exit code 2 for help errors and its own `--version` output all need overriding to meet the rules, and it brings several crates into every program. |
+//! | [`clap`](https://crates.io/crates/clap) | 4.6.10 | Full-featured parser, derive or builder | Its help, error text and `--version` follow its own layout, there is no `--describe`, and examples-first help and the exit table would still be written here. It also brings `clap_builder`, `clap_lex` and the `anstream` family into every program. |
 //! | [`lexopt`](https://crates.io/crates/lexopt) | 0.3.2 | Minimal pedantic tokenizer | Close in spirit, but only splits words: help, `--describe`, suggestions and exit codes would still be written here. |
 //! | [`pico-args`](https://crates.io/crates/pico-args) | 0.5.0 | Tiny ad-hoc parser | No list of options to print help or `--describe` from, and unknown options are found only if the program asks. |
 //! | [`argh`](https://crates.io/crates/argh) | 0.1.19 | Derive parser after Fuchsia's conventions | Its conventions (help on `--help` only, its own error text) differ from the rules, and it needs proc-macro crates. |
