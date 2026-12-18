@@ -64,7 +64,10 @@ fn main() -> ExitCode {
     };
 
     let Some(policy_object) = graph.object(&policy_cid) else {
-        return PROGRAM.fail(Code::NoInput, format!("the policy {policy_cid} is not in this store"));
+        return PROGRAM.fail(
+            Code::NoInput,
+            format!("the policy {policy_cid} is not in this store"),
+        );
     };
     let policy = match Policy::from_object(policy_object) {
         Ok(p) => p,

@@ -6,12 +6,10 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Args, Code, Opt, Program};
 use publet_core::Cid;
 use publet_graph::Graph;
 use publet_graph::load;
-
-const EXIT_USAGE: u8 = 2;
-const EXIT_LOAD: u8 = 4;
 
 /// Which lookup was requested and the CID it targets.
 #[derive(Default)]
@@ -36,56 +34,74 @@ impl Targets {
     }
 }
 
-fn usage() -> ExitCode {
-    eprintln!(
-        "usage: pub-ann [--dir=DIR] --assumptions-by=CID\n\
-         \x20      pub-ann [--dir=DIR] --triage-of=CID\n\
-         \x20      pub-ann [--dir=DIR] --usage-of=CID\n\
-         \x20      pub-ann [--dir=DIR] --subjects-of=CID\n\
-         \x20      pub-ann [--dir=DIR] --classified-under=CID\n\
-         \x20      pub-ann [--dir=DIR] --tagged-of=CID"
-    );
-    ExitCode::from(EXIT_USAGE)
-}
+const PROGRAM: Program = Program {
+    name: "pub-ann",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Assumed accountability, triage, usage, subjects and tags: lookups over annotations.",
+    usage: &[
+        "pub-ann [--dir DIR] --assumptions-by CID",
+        "pub-ann [--dir DIR] --triage-of CID",
+        "pub-ann [--dir DIR] --usage-of CID",
+        "pub-ann [--dir DIR] --subjects-of CID",
+        "pub-ann [--dir DIR] --classified-under CID",
+        "pub-ann [--dir DIR] --tagged-of CID",
+    ],
+    examples: &["pub-ann --dir corpus --triage-of pub:sha2-256:..."],
+    options: &[
+        Opt::value("dir", "DIR", "the corpus directory (default .)"),
+        Opt::value(
+            "assumptions-by",
+            "CID",
+            "the assumptions of accountability this key made",
+        ),
+        Opt::value("triage-of", "CID", "the triage findings on this object"),
+        Opt::value("usage-of", "CID", "where this object is used"),
+        Opt::value(
+            "subjects-of",
+            "CID",
+            "the subjects this object is placed under",
+        ),
+        Opt::value(
+            "classified-under",
+            "CID",
+            "the objects placed under this subject",
+        ),
+        Opt::value("tagged-of", "CID", "the tags on this object"),
+    ],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
 
-/// A flag's prefix and how to reach the `Targets` slot it fills.
+/// A flag's name and how to reach the `Targets` slot it fills.
 type FlagSlot = (&'static str, fn(&mut Targets) -> &mut Option<Cid>);
 
-/// Parse argv into `Targets`, or `Err` with the exit code to return.
-fn parse_args(args: impl Iterator<Item = String>) -> Result<Targets, ExitCode> {
+/// Read the parsed options into `Targets`, or `Err` with the exit code to return.
+fn targets(args: &Args) -> Result<Targets, ExitCode> {
     let mut targets = Targets {
-        dir: PathBuf::from("."),
+        dir: PathBuf::from(args.value("dir").unwrap_or(".")),
         ..Targets::default()
     };
 
     let flags: [FlagSlot; 6] = [
-        ("--assumptions-by=", |t| &mut t.assumptions_by),
-        ("--subjects-of=", |t| &mut t.subjects_of),
-        ("--classified-under=", |t| &mut t.classified_under),
-        ("--usage-of=", |t| &mut t.usage_of),
-        ("--triage-of=", |t| &mut t.triage_of),
-        ("--tagged-of=", |t| &mut t.tagged_of),
+        ("assumptions-by", |t| &mut t.assumptions_by),
+        ("subjects-of", |t| &mut t.subjects_of),
+        ("classified-under", |t| &mut t.classified_under),
+        ("usage-of", |t| &mut t.usage_of),
+        ("triage-of", |t| &mut t.triage_of),
+        ("tagged-of", |t| &mut t.tagged_of),
     ];
 
-    for arg in args {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            targets.dir = PathBuf::from(v);
-            continue;
-        }
-        let Some((_, slot)) = flags.iter().find(|(prefix, _)| arg.starts_with(prefix)) else {
-            eprintln!("unknown argument: {arg}");
-            return Err(usage());
-        };
-        let v = arg.split_once('=').map_or("", |(_, v)| v);
+    for (name, slot) in flags {
+        let Some(v) = args.value(name) else { continue };
         let Ok(cid) = v.parse::<Cid>() else {
-            eprintln!("not a CID: {v}");
-            return Err(ExitCode::from(EXIT_USAGE));
+            return Err(PROGRAM.fail(Code::Usage, format!("not a CID: {v}")));
         };
         *slot(&mut targets) = Some(cid);
     }
 
     if !targets.any_set() {
-        return Err(usage());
+        return Err(PROGRAM.fail(Code::Usage, "name a lookup; see --help"));
     }
     Ok(targets)
 }
@@ -152,19 +168,29 @@ fn print_results(graph: &Graph, targets: &Targets) {
 }
 
 fn main() -> ExitCode {
-    let targets = match parse_args(std::env::args().skip(1)) {
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let targets = match targets(&args) {
         Ok(t) => t,
         Err(code) => return code,
     };
 
     let graph = match load::from_dir(&targets.dir) {
         Ok(g) => g,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_LOAD);
-        }
+        Err(e) => return PROGRAM.fail(load_code(&e), e),
     };
 
     print_results(&graph, &targets);
     ExitCode::SUCCESS
+}
+
+/// 66 when the corpus could not be read, 65 when what was read is wrong.
+fn load_code(e: &load::LoadError) -> Code {
+    if matches!(e, load::LoadError::Io(_)) {
+        Code::NoInput
+    } else {
+        Code::Data
+    }
 }
