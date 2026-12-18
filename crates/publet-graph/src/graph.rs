@@ -134,8 +134,11 @@ pub struct Graph {
 pub const LEGACY_CUTOFF: &str = "2027-03-31";
 
 /// Whether `today` (`YYYY-MM-DD`, or an RFC 3339 instant, whose date is
-/// read) is after [`LEGACY_CUTOFF`]. A date that cannot be read counts as
-/// after: better a legacy signature not counted than one counted for ever.
+/// read) is after [`LEGACY_CUTOFF`]. Only the first ten characters are
+/// read. They count as after unless they are digits shaped `YYYY-MM-DD`
+/// with a month from 01 to 12 and a day from 01 to 31: better a legacy
+/// signature not counted than one counted for ever. The day is not checked
+/// against its month's length.
 ///
 /// # Examples
 ///
@@ -148,6 +151,8 @@ pub const LEGACY_CUTOFF: &str = "2027-03-31";
 /// assert!(!after_legacy_cutoff("2026-12-18T15:00:00Z"));
 /// // A date that cannot be read counts as after.
 /// assert!(after_legacy_cutoff("not a date"));
+/// assert!(after_legacy_cutoff("2026-13-45"));
+/// assert!(after_legacy_cutoff("0000-00-00"));
 /// ```
 #[must_use]
 pub fn after_legacy_cutoff(today: &str) -> bool {
@@ -160,7 +165,12 @@ pub fn after_legacy_cutoff(today: &str) -> bool {
                 b.is_ascii_digit()
             }
         });
-    !well_formed || date > LEGACY_CUTOFF
+    let in_range = |range: std::ops::Range<usize>, max: u8| {
+        date.get(range)
+            .and_then(|digits| digits.parse::<u8>().ok())
+            .is_some_and(|n| (1..=max).contains(&n))
+    };
+    !(well_formed && in_range(5..7, 12) && in_range(8..10, 31)) || date > LEGACY_CUTOFF
 }
 
 /// How a signature that verifies stands under the reader's policy.
