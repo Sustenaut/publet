@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "A new crate with the command line every publet program shares, by the pub* command-line rules: options as --x VAL or --x=VAL, -h/--help on stdout, -V/--version, --describe (pubcli.describe/1), the common -q, -v, -d, --no-input and --no-color, PUB_VERBOSITY, did-you-mean on usage errors, the exit-code table (0, 1, 2, 65, 66, 69, 70, 75, 77, 78) and a panic hook that exits 70; no dependencies"
-}
