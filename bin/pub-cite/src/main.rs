@@ -146,6 +146,15 @@ fn check_item(graph: &Graph, doc: &Document, item: &Item) -> bool {
     true
 }
 
+/// 66 when the corpus could not be read, 65 when what was read is wrong.
+fn load_code(e: &load::LoadError) -> Code {
+    if matches!(e, load::LoadError::Io(_)) {
+        Code::NoInput
+    } else {
+        Code::Data
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -279,14 +288,5 @@ mod tests {
         let genesis = claim(&mut graph, "genesis claim");
         let unrelated = claim(&mut graph, "an unconnected claim");
         assert!(!check(&mut graph, &genesis, "lineage", Some(&unrelated)));
-    }
-}
-
-/// 66 when the corpus could not be read, 65 when what was read is wrong.
-fn load_code(e: &load::LoadError) -> Code {
-    if matches!(e, load::LoadError::Io(_)) {
-        Code::NoInput
-    } else {
-        Code::Data
     }
 }
