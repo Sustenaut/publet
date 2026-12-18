@@ -7,58 +7,125 @@ use std::io::Read as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Cmd, Code, Operands, Opt, Program};
 use publet_core::{Cid, HashAlg, Object, cbor::Value};
 use publet_store::Store;
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_IO: u8 = 4;
+const DOMAIN: Option<Operands> = Some(Operands {
+    metavar: "DOMAIN",
+    help: "the domain's CID",
+    many: false,
+});
 
-fn usage() -> ExitCode {
-    eprintln!("usage: pub-store [--store=FILE] <add|declare|gc|scan|list>");
-    eprintln!("  add              read one object on stdin and store it");
-    eprintln!(
-        "  declare DOMAIN   declare a held domain; members as CID lines on stdin,
-                   checked against the manifest's snapshot root"
-    );
-    eprintln!("  gc               discard objects outside every declared set");
-    eprintln!("  scan             re-hash every object and report mismatches");
-    eprintln!("  list             emit every stored identifier");
-    eprintln!("  generation       read a generation record on stdin and index it");
-    eprintln!("  undeclare DOMAIN withdraw a declared set, publishing the reduction");
-    eprintln!("  archive          timestamp every object held, as an archive must");
-    eprintln!("  audit            list objects an archive holds without a timestamp");
-    ExitCode::from(EXIT_USAGE)
-}
+const PROGRAM: Program = Program {
+    name: "pub-store",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Manage a store: add objects, declare sets, collect garbage, scan.",
+    usage: &["pub-store [--store FILE] COMMAND [ARG]"],
+    examples: &[
+        "pub-store add < object.cbor",
+        "pub-ls --dir corpus | pub-store declare pub:sha2-256:...",
+        "pub-store scan",
+    ],
+    options: &[Opt::value(
+        "store",
+        "FILE",
+        "the store (default objects.redb)",
+    )],
+    operands: None,
+    commands: &[
+        Cmd {
+            name: "add",
+            help: "Read one object on stdin and store it.",
+            options: &[],
+            operands: None,
+            writes: None,
+        },
+        Cmd {
+            name: "declare",
+            help: "Declare a held domain; members as CID lines on stdin, checked against the manifest's snapshot root.",
+            options: &[],
+            operands: DOMAIN,
+            writes: None,
+        },
+        Cmd {
+            name: "gc",
+            help: "Discard objects outside every declared set.",
+            options: &[],
+            operands: None,
+            writes: None,
+        },
+        Cmd {
+            name: "scan",
+            help: "Re-hash every object and report mismatches.",
+            options: &[],
+            operands: None,
+            writes: None,
+        },
+        Cmd {
+            name: "list",
+            help: "Emit every stored identifier.",
+            options: &[],
+            operands: None,
+            writes: None,
+        },
+        Cmd {
+            name: "generation",
+            help: "Read a generation record on stdin and index it.",
+            options: &[],
+            operands: None,
+            writes: None,
+        },
+        Cmd {
+            name: "undeclare",
+            help: "Withdraw a declared set, publishing the reduction.",
+            options: &[],
+            operands: DOMAIN,
+            writes: None,
+        },
+        Cmd {
+            name: "archive",
+            help: "Timestamp every object held, as an archive must.",
+            options: &[],
+            operands: Some(Operands {
+                metavar: "SERVICE",
+                help: "the timestamping service; a timestamp an archive issues to itself establishes nothing",
+                many: false,
+            }),
+            writes: None,
+        },
+        Cmd {
+            name: "audit",
+            help: "List objects an archive holds without a timestamp.",
+            options: &[],
+            operands: None,
+            writes: None,
+        },
+    ],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut path = PathBuf::from("objects.redb");
-    let mut rest: Vec<String> = Vec::new();
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--store=") {
-            path = PathBuf::from(v);
-        } else if arg.starts_with("--") {
-            return usage();
-        } else {
-            rest.push(arg);
-        }
-    }
-
-    let Some(command) = rest.first().cloned() else {
-        return usage();
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
     };
-
+    let path = PathBuf::from(args.value("store").unwrap_or("objects.redb"));
+    let Some(command) = args.command else {
+        return PROGRAM.fail(Code::Usage, "name a command");
+    };
+    let operand = args.operands.first().map(String::as_str);
     let store = match Store::open(&path) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_IO);
+            return Code::NoInput.into();
         }
     };
 
-    match command.as_str() {
+    match command {
         "add" => add(&store),
-        "declare" => declare(&store, rest.get(1).map(String::as_str)),
+        "declare" => declare(&store, operand),
         "gc" => match store.collect_garbage() {
             Ok(removed) => {
                 for cid in &removed {
@@ -69,7 +136,7 @@ fn main() -> ExitCode {
             }
             Err(e) => {
                 eprintln!("{e}");
-                ExitCode::from(EXIT_IO)
+                Code::NoInput.into()
             }
         },
         "scan" => match store.scan() {
@@ -87,17 +154,17 @@ fn main() -> ExitCode {
                         "{} object(s) no longer match their identifier",
                         findings.len()
                     );
-                    ExitCode::from(EXIT_VIOLATION)
+                    Code::No.into()
                 }
             }
             Err(e) => {
                 eprintln!("{e}");
-                ExitCode::from(EXIT_IO)
+                Code::NoInput.into()
             }
         },
         "generation" => generation(&store),
-        "undeclare" => undeclare(&store, rest.get(1).map(String::as_str)),
-        "archive" => archive(&store, rest.get(1).map(String::as_str)),
+        "undeclare" => undeclare(&store, operand),
+        "archive" => archive(&store, operand),
         "audit" => match untimestamped(&store) {
             Ok(missing) => {
                 for cid in &missing {
@@ -111,12 +178,12 @@ fn main() -> ExitCode {
                          timestamp everything it accepts (Section 13.4)",
                         missing.len()
                     );
-                    ExitCode::from(EXIT_VIOLATION)
+                    Code::No.into()
                 }
             }
             Err(e) => {
                 eprintln!("{e}");
-                ExitCode::from(EXIT_IO)
+                Code::NoInput.into()
             }
         },
         "list" => match store.cids() {
@@ -128,10 +195,10 @@ fn main() -> ExitCode {
             }
             Err(e) => {
                 eprintln!("{e}");
-                ExitCode::from(EXIT_IO)
+                Code::NoInput.into()
             }
         },
-        _ => usage(),
+        _ => PROGRAM.fail(Code::Bug, format!("no handler for {command}")),
     }
 }
 
@@ -143,11 +210,11 @@ fn main() -> ExitCode {
 fn undeclare(store: &Store, domain: Option<&str>) -> ExitCode {
     let Some(domain) = domain else {
         eprintln!("usage: pub-store undeclare DOMAIN");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     let Ok(cid) = domain.parse::<Cid>() else {
         eprintln!("not a CID: {domain}");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     match store.undeclare(&cid) {
         Ok(true) => match store.declared() {
@@ -163,16 +230,16 @@ fn undeclare(store: &Store, domain: Option<&str>) -> ExitCode {
             }
             Err(e) => {
                 eprintln!("{e}");
-                ExitCode::from(EXIT_IO)
+                Code::NoInput.into()
             }
         },
         Ok(false) => {
             eprintln!("not declared: {cid}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_IO)
+            Code::NoInput.into()
         }
     }
 }
@@ -245,13 +312,13 @@ fn archive(store: &Store, service: Option<&str>) -> ExitCode {
         eprintln!("usage: pub-store archive SERVICE");
         eprintln!("  SERVICE identifies the timestamping service; a timestamp");
         eprintln!("  an archive issues to itself establishes nothing");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     let missing = match untimestamped(store) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_IO);
+            return Code::NoInput.into();
         }
     };
     let mut stamped = 0usize;
@@ -261,7 +328,7 @@ fn archive(store: &Store, service: Option<&str>) -> ExitCode {
         };
         if let Err(e) = store.timestamp(&cid, service) {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_IO);
+            return Code::NoInput.into();
         }
         stamped += 1;
     }
@@ -273,7 +340,7 @@ fn add(store: &Store) -> ExitCode {
     let mut bytes = Vec::new();
     if let Err(e) = std::io::stdin().read_to_end(&mut bytes) {
         eprintln!("cannot read stdin: {e}");
-        return ExitCode::from(EXIT_IO);
+        return Code::NoInput.into();
     }
     let cid = Cid::of(&bytes, HashAlg::Sha2_256);
     match store.put(&cid, &bytes) {
@@ -283,7 +350,7 @@ fn add(store: &Store) -> ExitCode {
         }
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }
@@ -294,26 +361,26 @@ fn generation(store: &Store) -> ExitCode {
     let mut bytes = Vec::new();
     if let Err(e) = std::io::stdin().read_to_end(&mut bytes) {
         eprintln!("cannot read stdin: {e}");
-        return ExitCode::from(EXIT_IO);
+        return Code::NoInput.into();
     }
     let cid = Cid::of(&bytes, HashAlg::Sha2_256);
     let parsed = match Object::parse(&bytes).and_then(|o| o.verify(&cid)) {
         Ok(o) => o,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         }
     };
     let record = match publet_domain::Generation::from_object(parsed.object()) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         }
     };
     if let Err(e) = store.put(&cid, &bytes) {
         eprintln!("{e}");
-        return ExitCode::from(EXIT_VIOLATION);
+        return Code::No.into();
     }
     match store.put_generation(&record.domain, record.index, &bytes) {
         Ok(()) => {
@@ -323,23 +390,23 @@ fn generation(store: &Store) -> ExitCode {
         }
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_IO)
+            Code::NoInput.into()
         }
     }
 }
 
 fn declare(store: &Store, domain: Option<&str>) -> ExitCode {
     let Some(domain) = domain else {
-        return usage();
+        return PROGRAM.fail(Code::Usage, "name the DOMAIN");
     };
     let Ok(cid) = domain.parse::<Cid>() else {
         eprintln!("not a CID: {domain}");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     let mut input = String::new();
     if let Err(e) = std::io::stdin().read_to_string(&mut input) {
         eprintln!("cannot read stdin: {e}");
-        return ExitCode::from(EXIT_IO);
+        return Code::NoInput.into();
     }
     let members: Vec<String> = input
         .lines()
@@ -355,7 +422,7 @@ fn declare(store: &Store, domain: Option<&str>) -> ExitCode {
             eprintln!("{e}");
             // A refused declaration is a protocol violation, not an I/O
             // failure: the manifest is absent or the members do not match it.
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }
