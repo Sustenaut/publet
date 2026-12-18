@@ -9,6 +9,7 @@ use std::process::ExitCode;
 use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg};
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-cid",
     version: env!("CARGO_PKG_VERSION"),

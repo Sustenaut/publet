@@ -77,6 +77,7 @@ fn demo(id: &str) -> Option<Demo> {
     }
 }
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-person",
     version: env!("CARGO_PKG_VERSION"),

@@ -15,6 +15,7 @@ use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg, Object};
 use publet_domain::Generation;
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-delta",
     version: env!("CARGO_PKG_VERSION"),

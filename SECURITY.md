@@ -64,9 +64,12 @@ missing or unsigned.
 
 **Fuzzing:** these parts of the code that read untrusted input are fuzzed
 on every change (`fuzz/`): the canonical CBOR decoder, object parsing,
-identifier parsing, Merkle log proof checking, and signature checking. The
-wire format `pub sync` and `pub-sync` read from a peer
-(`publet_net::wire::unpack`) has no fuzz target yet. Each run first replays
+identifier parsing, a definition's `defines` (families and editions), Merkle
+log proof checking, and Ed25519 signature checking. ML-DSA-87 signature
+checking is fuzzed in pubsign, which publet calls for it. Two readers of
+untrusted input have no fuzz target yet: the wire format `pub sync` and
+`pub-sync` read from a peer (`publet_net::wire::unpack`), and the attestation
+reader (`publet_graph::Attested::read`). Each run first replays
 every input that once found a bug (`fuzz/regressions/`). Fuzzing found
 four bugs before the first crates.io release, all fixed with regression
 tests:

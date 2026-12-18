@@ -34,6 +34,7 @@ impl Targets {
     }
 }
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-ann",
     version: env!("CARGO_PKG_VERSION"),

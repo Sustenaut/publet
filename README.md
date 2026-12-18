@@ -197,7 +197,7 @@ pub revise CID [--data=FILE] [--source=REF]   # next version + supersedes, or no
 pub build [DIR] [--sign]    # compile named publet sources (in a corpus: unsigned drafts only)
 pub render SLUG [--check]   # run the render pipeline a publet names, once it checks out
 pub publish SLUG... | --all # sign, export, and record drafts; pin their accepted renderings
-pub make-public CID [--yes|--dry-run] [--key-file=FILE]   # publish one record whose links are published
+pub make-public CID [--yes|-n/--dry-run] [--key-file=FILE]   # publish one record whose links are published
 pub make-public --verify [--json]          # check the project's list of published records, offline
 pub myst SLUG --out=DIR --template=PATH   # a MyST project for a document
 pub bundle --out=DIR [--dir=DIR] [--base=URL] # reading data for a theme: a JSON bundle per object and per defined name
@@ -223,6 +223,10 @@ pub witness DOMAIN          # the generation and log root you hold, to publish
 pub --version               # the release this build is, or that it is unreleased
 pub require [REQUIREMENT]   # whether this pub meets a requirement (0.2.2+, ^0.2), or the one declared here
 ```
+
+Every command also takes the common options of the pub* command-line rules:
+`-h`/`--help`, `-V`/`--version`, `-q`/`--quiet`, `-v`/`--verbose`,
+`-d`/`--debug`, `--no-input` (never prompt), `--no-color` and `--describe`.
 
 **Which pub a project needs.** A project states the releases of `pub` it
 works with once: as the first line of a `pub-version.txt` (`0.2.2+`;

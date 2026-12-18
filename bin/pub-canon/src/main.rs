@@ -10,6 +10,7 @@ use std::process::ExitCode;
 
 use publet_args::{Code, Opt, Program};
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-canon",
     version: env!("CARGO_PKG_VERSION"),

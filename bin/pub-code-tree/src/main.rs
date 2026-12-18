@@ -273,6 +273,7 @@ fn draft_for_impl_item(idx: &LineIndex, text: &str, item: &syn::ImplItem) -> Opt
     Some(Draft::leaf(name, kind, start, end, calls, macros))
 }
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-code-tree",
     version: env!("CARGO_PKG_VERSION"),

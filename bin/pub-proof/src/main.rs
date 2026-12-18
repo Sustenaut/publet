@@ -9,6 +9,7 @@ use std::process::ExitCode;
 use publet_algorithms::membership::{Membership, Proof, verify};
 use publet_args::{Code, Opt, Program};
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-proof",
     version: env!("CARGO_PKG_VERSION"),
