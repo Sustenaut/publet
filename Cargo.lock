@@ -975,6 +975,7 @@ dependencies = [
 name = "pub-cid"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
 ]
 
@@ -1174,6 +1175,10 @@ dependencies = [
  "serde_json",
  "sha2",
 ]
+
+[[package]]
+name = "publet-args"
+version = "0.6.2"
 
 [[package]]
 name = "publet-cli"

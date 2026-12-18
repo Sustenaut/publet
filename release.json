@@ -145,6 +145,18 @@
       ]
     },
     {
+      "name": "publet-args",
+      "package": "pkg.publet-args",
+      "tag": "PKG-PUBARG-12-2026",
+      "manifest": {
+        "kind": "cargo-package",
+        "path": "crates/publet-args/Cargo.toml"
+      },
+      "code": [
+        "crates/publet-args/"
+      ]
+    },
+    {
       "name": "pub-ann",
       "package": "pkg.pub-ann",
       "tag": "PKG-TOOANN-12-2026",

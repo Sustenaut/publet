@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 publet-core.workspace = true
+publet-args.workspace = true
 
 [lints]
 workspace = true

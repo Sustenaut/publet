@@ -1,0 +1,18 @@
+[package]
+name = "publet-args"
+description = "The command line every publet program shares: options, help, --version, --describe and exit codes, by the pub* command-line rules."
+# Released on a version track of its own, not the workspace's.
+version = "0.6.2"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["cli", "publet"]
+categories = ["command-line-interface"]
+include = ["/src/**/*.rs", "/README.md", "/LICENSE"]
+
+# None, on purpose: every publet program links this crate.
+[dependencies]
+
+[lints]
+workspace = true
