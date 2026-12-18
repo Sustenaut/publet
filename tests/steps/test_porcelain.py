@@ -304,7 +304,7 @@ def compose_compound(pub):
 def usage_listed(result):
     body = text_of(result)
     assert result.returncode == 2, body
-    assert "usage: pub <command> [options], or pub --version" in body, body
+    assert "pub COMMAND [options]" in body and "pub --version" in body, body
     for command in ("corpus init|status|upgrade|map|renderings", "propose CID...", "witness DOMAIN"):
         assert command in body, body
 

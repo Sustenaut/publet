@@ -22,6 +22,9 @@ publet-net = { path = "crates/publet-net", version = "0.6.1" }
 publet-settle = { path = "crates/publet-settle", version = "0.6.1" }
 thiserror = "2"
 publet-quantity = { path = "crates/publet-quantity", version = "0.6.1" }
+# The command line every publet program shares (pubcli's rules, by hand,
+# with no dependencies). Versioned on its own track.
+publet-args = { path = "crates/publet-args", version = "0.6.2" }
 # Units, kinds and exact conversion (Section 5.9), at a pinned release.
 pubunit = "=0.1.0"
 serde_json = "1"

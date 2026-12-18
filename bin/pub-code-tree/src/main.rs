@@ -38,8 +38,10 @@
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 use proc_macro2::LineColumn;
+use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg};
 use syn::spanned::Spanned as _;
 use syn::visit::Visit as _;
@@ -271,33 +273,41 @@ fn draft_for_impl_item(idx: &LineIndex, text: &str, item: &syn::ImplItem) -> Opt
     Some(Draft::leaf(name, kind, start, end, calls, macros))
 }
 
-fn main() -> std::process::ExitCode {
-    let mut path: Option<PathBuf> = None;
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--file=") {
-            path = Some(PathBuf::from(v));
-        } else {
-            eprintln!("unknown argument: {arg}");
-            return std::process::ExitCode::from(2);
-        }
-    }
-    let Some(path) = path else {
-        eprintln!("usage: pub-code-tree --file=PATH");
-        return std::process::ExitCode::from(2);
+const PROGRAM: Program = Program {
+    name: "pub-code-tree",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Parse a Rust source file into a content-addressed tree, one CID per definition.",
+    usage: &["pub-code-tree --file PATH"],
+    examples: &["pub-code-tree --file src/lib.rs"],
+    options: &[Opt::value(
+        "file",
+        "PATH",
+        "the Rust source file (required)",
+    )],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
+
+fn main() -> ExitCode {
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let Some(path) = args.value("file").map(PathBuf::from) else {
+        return PROGRAM.fail(Code::Usage, "--file is required");
     };
 
     let text = match std::fs::read_to_string(&path) {
         Ok(t) => t,
         Err(e) => {
-            eprintln!("{}: {e}", path.display());
-            return std::process::ExitCode::from(4);
+            return PROGRAM.fail(Code::NoInput, format!("{}: {e}", path.display()));
         }
     };
     let file = match syn::parse_file(&text) {
         Ok(f) => f,
         Err(e) => {
-            eprintln!("{}: {e}", path.display());
-            return std::process::ExitCode::from(1);
+            return PROGRAM.fail(Code::Data, format!("{}: {e}", path.display()));
         }
     };
 
@@ -310,11 +320,10 @@ fn main() -> std::process::ExitCode {
 
     for draft in &drafts {
         if let Err(e) = emit(draft, &text, "") {
-            eprintln!("{e}");
-            return std::process::ExitCode::from(1);
+            return PROGRAM.fail(Code::Bug, e);
         }
     }
-    std::process::ExitCode::SUCCESS
+    ExitCode::SUCCESS
 }
 
 /// A SHA-256 digest is always exactly 32 bytes, so [`Cid::from_digest`]

@@ -14,40 +14,49 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Operands, Opt, Program};
 use publet_core::{Object, cbor, cbor::Value};
 use publet_eval::{
     Evidence, Fixed6, Policy, Reproducibility, Reproductions, TrustEdge, evaluate, propagate,
 };
 use publet_graph::Class;
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_IO: u8 = 4;
+const PROGRAM: Program = Program {
+    name: "pub-eval",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Evaluate standing under a declared viewpoint: a vector file in, a standing record out.",
+    usage: &["pub-eval --vector FILE", "pub-eval FILE"],
+    examples: &["pub-eval --vector vector.cbor", "pub-eval vector.cbor"],
+    options: &[Opt::value("vector", "FILE", "the vector to evaluate")],
+    operands: Some(Operands {
+        metavar: "FILE",
+        help: "the vector, instead of --vector",
+        many: false,
+    }),
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut vector: Option<PathBuf> = None;
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--vector=") {
-            vector = Some(PathBuf::from(v));
-        } else if arg.starts_with("--") && arg != "--vector" {
-            eprintln!("unknown argument: {arg}");
-            eprintln!("usage: pub-eval --vector=FILE");
-            return ExitCode::from(EXIT_USAGE);
-        } else {
-            vector = Some(PathBuf::from(arg));
-        }
-    }
-
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let vector = args
+        .operands
+        .first()
+        .map(PathBuf::from)
+        .or_else(|| args.value("vector").map(PathBuf::from));
     let Some(path) = vector else {
         eprintln!("a vector file is required: pub-eval --vector=FILE");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
 
     let bytes = match std::fs::read(&path) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("cannot read {}: {e}", path.display());
-            return ExitCode::from(EXIT_IO);
+            return Code::NoInput.into();
         }
     };
 
@@ -58,7 +67,7 @@ fn main() -> ExitCode {
         }
         Err(message) => {
             eprintln!("{message}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }

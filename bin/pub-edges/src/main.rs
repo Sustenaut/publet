@@ -8,67 +8,72 @@ use std::io::{BufRead as _, IsTerminal as _};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Operands, Opt, Program};
+use publet_core::Cid;
 use publet_graph::{RelationKind, load};
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
+const PROGRAM: Program = Program {
+    name: "pub-edges",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Emit identifiers related to a target by a named relation kind.",
+    usage: &["pub-edges --kind KIND [--in | --out] [--dir DIR] [CID...]"],
+    examples: &[
+        "pub-edges --kind depends --dir corpus pub:sha2-256:...",
+        "pub-edges --kind disputes --in --dir corpus pub:sha2-256:...",
+    ],
+    options: &[
+        Opt::value("kind", "KIND", "the relation kind (required)"),
+        Opt::flag("in", "follow edges into the target"),
+        Opt::flag("out", "follow edges out of the target (the default)"),
+        Opt::value("dir", "DIR", "the corpus directory (default .)"),
+    ],
+    operands: Some(Operands {
+        metavar: "CID",
+        help: "a target; read from stdin when none is given",
+        many: true,
+    }),
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut dir = PathBuf::from(".");
-    let mut kind: Option<RelationKind> = None;
-    let mut incoming = false;
-    let mut targets: Vec<String> = Vec::new();
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            dir = PathBuf::from(v);
-        } else if let Some(v) = arg.strip_prefix("--kind=") {
-            if let Some(k) = RelationKind::from_id(v) {
-                kind = Some(k);
-            } else {
-                eprintln!("unknown relation kind: {v}");
-                return ExitCode::from(EXIT_USAGE);
-            }
-        } else if arg == "--in" {
-            incoming = true;
-        } else if arg == "--out" {
-            incoming = false;
-        } else if arg.starts_with("--") {
-            eprintln!("unknown argument: {arg}");
-            eprintln!("usage: pub-edges --kind=KIND [--in|--out] [--dir=DIR] [CID...]");
-            return ExitCode::from(EXIT_USAGE);
-        } else {
-            targets.push(arg);
-        }
-    }
-
-    let Some(kind) = kind else {
-        eprintln!("--kind is required");
-        return ExitCode::from(EXIT_USAGE);
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
     };
+    let dir = PathBuf::from(args.value("dir").unwrap_or("."));
+    let Some(kind_id) = args.value("kind") else {
+        return PROGRAM.fail(Code::Usage, "--kind is required");
+    };
+    let Some(kind) = RelationKind::from_id(kind_id) else {
+        return PROGRAM.fail(Code::Usage, format!("unknown relation kind: {kind_id}"));
+    };
+    // The last of --in and --out wins, as before.
+    let incoming = args
+        .given()
+        .iter()
+        .rev()
+        .find_map(|(k, _)| match *k {
+            "in" => Some(true),
+            "out" => Some(false),
+            _ => None,
+        })
+        .unwrap_or(false);
 
-    if targets.is_empty() && !std::io::stdin().is_terminal() {
-        for line in std::io::stdin().lock().lines().map_while(Result::ok) {
-            let trimmed = line.trim();
-            if !trimmed.is_empty() {
-                targets.push(trimmed.to_owned());
-            }
-        }
+    let mut cids: Vec<Cid> = Vec::new();
+    for target in targets(&args.operands) {
+        let Ok(cid) = target.parse() else {
+            return PROGRAM.fail(Code::Usage, format!("not a CID: {target}"));
+        };
+        cids.push(cid);
     }
 
     let graph = match load::from_dir(&dir) {
         Ok(g) => g,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
-        }
+        Err(e) => return PROGRAM.fail(load_code(&e), e),
     };
 
-    for target in targets {
-        let Ok(cid) = target.parse() else {
-            eprintln!("not a CID: {target}");
-            return ExitCode::from(EXIT_USAGE);
-        };
+    for cid in cids {
         let related = if incoming {
             graph.incoming(kind, &cid)
         } else {
@@ -79,4 +84,28 @@ fn main() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// The operands, or CID lines on stdin when there are none.
+fn targets(operands: &[String]) -> Vec<String> {
+    let mut targets = operands.to_vec();
+    if targets.is_empty() && !std::io::stdin().is_terminal() {
+        for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+            let trimmed = line.trim();
+            if !trimmed.is_empty() {
+                targets.push(trimmed.to_owned());
+            }
+        }
+    }
+    targets
+}
+
+/// 66 when the corpus could not be read; 1 when what was read breaks the
+/// protocol, a violation, as the conformance suite has it.
+fn load_code(e: &load::LoadError) -> Code {
+    if matches!(e, load::LoadError::Io(_)) {
+        Code::NoInput
+    } else {
+        Code::No
+    }
 }

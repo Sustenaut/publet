@@ -41,63 +41,254 @@ mod workspace;
 
 use std::process::ExitCode;
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
+use publet_args::{Cmd, Code, Front, Program};
 
-fn usage() -> ExitCode {
-    eprintln!("usage: pub <command> [options], or pub --version");
-    eprintln!();
-    eprintln!("  init                 create a workspace here");
-    eprintln!("  sync                 fetch a domain from a peer by delta");
-    eprintln!("  read CID             show an assertion and the scope it was made under");
-    eprintln!("  why CID              show its standing and every component of it");
-    eprintln!("  get PATH             the current value of a fact, by its path key");
-    eprintln!("  compose              build a claim and add it to the workspace");
-    eprintln!("  document             build a document ordering references to claims");
-    eprintln!("  doc MANIFEST         build a document from a JSON manifest");
-    eprintln!("  revise CID           publish the next version and its supersedes edge");
-    eprintln!("  build [DIR]          compile named publet sources (in a corpus: drafts only)");
-    eprintln!("  publish SLUG...|--all  sign, export, and record drafts; pin their renderings");
-    eprintln!("  make-public CID      publish one signed record whose links are all published");
-    eprintln!("  render SLUG|CID      check, then run, the render pipeline a publet names");
-    eprintln!(
-        "  corpus init|status|upgrade|map|renderings|import   a corpus, its parents, its network"
-    );
-    eprintln!("  delegate --to=KEY    authorize another key to continue this key's lineages");
-    eprintln!("  env build|status|path SLUG   provision the pinned toolchain a pipeline runs in");
-    eprintln!("  myst SLUG|CID        write a MyST project for a document");
-    eprintln!("  bundle --out=DIR     write the reading data a theme turns into pages");
-    eprintln!("  relate               author a relation between two objects");
-    eprintln!("  annotate             say something about an object without touching it");
-    eprintln!("  sign                 generate a signing key, rotate it, or sign a stored object");
-    eprintln!("  key                  register a key a KMS holds, or succeed the current key");
-    eprintln!("  policy               author a policy object and set it as the workspace's");
-    eprintln!("  propose CID...       report what has moved under objects since their basis");
-    eprintln!("  witness DOMAIN       print a domain's generation and log root, to publish");
-    eprintln!("  require [REQ]        whether this pub meets a version requirement (0.2.2+)");
-    eprintln!(
-        "  domain               author a domain's manifest, snapshot, and genesis generation"
-    );
-    ExitCode::from(EXIT_USAGE)
-}
+const PROGRAM: Program = Program {
+    name: "pub",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "pub: the human-facing command for publets. Local-first: only pub sync contacts a peer.",
+    usage: &[
+        "pub COMMAND [options]",
+        "pub COMMAND --help",
+        "pub --version",
+    ],
+    examples: &["pub init", "pub read pub:sha2-256:...", "pub corpus status"],
+    options: &[],
+    operands: None,
+    commands: COMMANDS,
+    writes: None,
+};
+
+/// Each command reads its own options; `pub COMMAND --help` prints its line here.
+const COMMANDS: &[Cmd] = &[
+    Cmd {
+        name: "init",
+        help: "Create a workspace here.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "sync",
+        help: "Fetch a domain from a peer by delta.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "read",
+        help: "Show an assertion and the scope it was made under: pub read CID.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "why",
+        help: "Show a claim's standing and every component of it: pub why CID.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "get",
+        help: "The current value of a fact, by its path key: pub get PATH.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "compose",
+        help: "Build a claim and add it to the workspace.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "document",
+        help: "Build a document ordering references to claims.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "doc",
+        help: "Build a document from a JSON manifest: pub doc MANIFEST.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "revise",
+        help: "Publish the next version and its supersedes edge: pub revise CID.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "build",
+        help: "Compile named publet sources (in a corpus: drafts only): pub build [DIR].",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "publish",
+        help: "Sign, export, and record drafts; pin their renderings: pub publish SLUG...|--all.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "make-public",
+        help: "Publish one signed record whose links are all published: pub make-public CID.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "render",
+        help: "Check, then run, the render pipeline a publet names: pub render SLUG|CID.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "corpus",
+        help: "A corpus, its parents, its network: pub corpus init|status|upgrade|map|renderings|import.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "delegate",
+        help: "Authorize another key to continue this key's lineages: pub delegate --to=KEY.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "env",
+        help: "Provision the pinned toolchain a pipeline runs in: pub env build|status|path SLUG.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "myst",
+        help: "Write a MyST project for a document: pub myst SLUG|CID.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "bundle",
+        help: "Write the reading data a theme turns into pages: pub bundle --out=DIR.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "relate",
+        help: "Author a relation between two objects.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "annotate",
+        help: "Say something about an object without touching it.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "sign",
+        help: "Generate a signing key, rotate it, or sign a stored object.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "key",
+        help: "Register a key a KMS holds, or succeed the current key.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "policy",
+        help: "Author a policy object and set it as the workspace's.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "propose",
+        help: "Report what has moved under objects since their basis: pub propose CID....",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "witness",
+        help: "Print a domain's generation and log root, to publish: pub witness DOMAIN.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "require",
+        help: "Whether this pub meets a version requirement (0.2.2+): pub require [REQ].",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "domain",
+        help: "Author a domain's manifest, snapshot, and genesis generation.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+    Cmd {
+        name: "version",
+        help: "Show how this pub was built: the release, or the commit of an unreleased build.",
+        options: &[],
+        operands: None,
+        writes: None,
+    },
+];
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let Some(command) = args.first().map(String::as_str) else {
-        return usage();
+    publet_args::on_panic(PROGRAM.name);
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    // `pub --version` is one line, `pub VERSION`, as every pub* program's is;
+    // `pub version` says how this build was made.
+    if matches!(argv.first().map(String::as_str), Some("-V" | "--version")) {
+        println!("pub {}", short_version());
+        return ExitCode::SUCCESS;
+    }
+    let (command, rest) = match PROGRAM.front(&argv) {
+        Ok(Front::Command { name, rest, .. }) => (name, rest),
+        Ok(Front::Unknown(word)) => {
+            // A project states the pub it needs: a command of a newer release
+            // is explained by that first.
+            if let Err(message) = requirement::enforce() {
+                return PROGRAM.fail(Code::Usage, message);
+            }
+            return PROGRAM.unknown_command(&word, &requirement::unknown_command(&word));
+        }
+        Err(code) => return code,
     };
-    let rest: Vec<String> = args.iter().skip(1).cloned().collect();
 
     // A project states the pub it needs; say so before running anything
     // else, so a missing command or a changed format never comes first.
-    if !matches!(
-        command,
-        "--version" | "version" | "-h" | "--help" | "help" | "require"
-    ) && let Err(message) = requirement::enforce()
+    if !matches!(command, "version" | "require")
+        && let Err(message) = requirement::enforce()
     {
         eprintln!("{message}");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     }
 
     if command == "make-public" {
@@ -122,7 +313,7 @@ async fn main() -> ExitCode {
         "delegate" => corpus::delegate(&rest),
         "myst" => render::run_myst(&rest),
         "bundle" => bundle::run(&rest),
-        "--version" | "version" => {
+        "version" => {
             print_version();
             return ExitCode::SUCCESS;
         }
@@ -134,26 +325,48 @@ async fn main() -> ExitCode {
         "propose" => propose::run(&rest),
         "witness" => witness(&rest),
         "domain" => domain::run(&rest),
-        "-h" | "--help" | "help" => return usage(),
         "require" => match requirement::run(&rest) {
             Ok(()) => return ExitCode::SUCCESS,
             Err(message) => {
                 eprintln!("{message}");
-                return ExitCode::from(EXIT_USAGE);
+                return Code::Usage.into();
             }
         },
-        other => {
-            eprintln!("{}", requirement::unknown_command(other));
-            return ExitCode::from(EXIT_VIOLATION);
-        }
+        other => return PROGRAM.fail(Code::Bug, format!("no handler for {other}")),
     };
 
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("{message}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
+    }
+}
+
+/// The version in `pub --version`: the release for a clean build at its
+/// tag (or one cargo installed from a tag), else the package version with
+/// `+unreleased.` and where it was built from, so it never claims a release.
+fn short_version() -> String {
+    let version = env!("CARGO_PKG_VERSION");
+    let describe = env!("PUBLET_DESCRIBE");
+    let installed = env!("PUBLET_INSTALLED") == "1"
+        && !describe.starts_with('v')
+        && !describe.ends_with("-dirty");
+    if describe.is_empty() || installed || describe == format!("v{version}") {
+        version.to_owned()
+    } else {
+        let built: String = describe
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' || c == '.' {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        format!("{version}+unreleased.{built}")
     }
 }
 

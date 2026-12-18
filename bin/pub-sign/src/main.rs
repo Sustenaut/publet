@@ -36,33 +36,76 @@
 use std::io::Read as _;
 use std::process::ExitCode;
 
+use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg, SigAlg, sign, signing_message, verify, verifying_key};
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_IO: u8 = 4;
-
-fn usage() -> ExitCode {
-    eprintln!("usage: pub-sign --purpose=P --message < object.cbor");
-    eprintln!("       pub-sign --purpose=P --sign --key=HEX < object.cbor");
-    eprintln!("       pub-sign --purpose=P --verify --key=HEX --sig=HEX < object.cbor");
-    eprintln!("       pub-sign --generate-key");
-    eprintln!(
-        "       pub-sign --purpose=P --prepare --key-ref=REF --key=HEX [--hash=H] < object.cbor"
-    );
-    eprintln!("       pub-sign --attach --request=FILE --sig=HEX [--hash=H] < object.cbor");
-    eprintln!();
-    eprintln!("  --alg=A          mldsa87 (the default) or ed25519, to verify a legacy signature");
-    eprintln!("  --legacy         sign or generate with ed25519, which is legacy");
-    eprintln!("  --message        emit the domain-separated bytes a signature covers");
-    eprintln!("  --sign           produce a signature over those bytes with a secret key");
-    eprintln!("  --verify         check a signature against those bytes");
-    eprintln!("  --generate-key   print a new secret and public key, hex-encoded");
-    eprintln!("  --prepare        print the sign request for a key held elsewhere (mldsa87)");
-    eprintln!("  --attach         check a signature for a prepared request, and print it");
-    eprintln!("  --hash=H         the target's CID algorithm for --prepare/--attach (sha2-384)");
-    ExitCode::from(EXIT_USAGE)
-}
+const PROGRAM: Program = Program {
+    name: "pub-sign",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Create and verify detached signatures (Section 4.4).",
+    usage: &[
+        "pub-sign --purpose P --message < object.cbor",
+        "pub-sign --purpose P --sign --key HEX < object.cbor",
+        "pub-sign --purpose P --verify --key HEX --sig HEX < object.cbor",
+        "pub-sign --generate-key",
+        "pub-sign --purpose P --prepare --key-ref REF --key HEX [--hash H] < object.cbor",
+        "pub-sign --attach --request FILE --sig HEX [--hash H] < object.cbor",
+    ],
+    examples: &[
+        "pub-sign --generate-key",
+        "pub-sign --purpose publish --message < object.cbor",
+    ],
+    options: &[
+        Opt::value(
+            "purpose",
+            "P",
+            "the purpose the signature covers (required, except with --attach and --generate-key)",
+        ),
+        Opt::flag(
+            "message",
+            "emit the domain-separated bytes a signature covers",
+        ),
+        Opt::flag(
+            "sign",
+            "produce a signature over those bytes with a secret key",
+        ),
+        Opt::flag("verify", "check a signature against those bytes"),
+        Opt::flag(
+            "generate-key",
+            "print a new secret and public key, hex-encoded",
+        ),
+        Opt::flag(
+            "prepare",
+            "print the sign request for a key held elsewhere (mldsa87)",
+        ),
+        Opt::flag(
+            "attach",
+            "check a signature for a prepared request, and print it",
+        ),
+        Opt::value(
+            "key",
+            "HEX",
+            "the key: secret with --sign, public with --verify and --prepare",
+        ),
+        Opt::value("sig", "HEX", "the signature, with --verify and --attach"),
+        Opt::value("key-ref", "REF", "where the key is held, with --prepare"),
+        Opt::value("request", "FILE", "the prepared request, with --attach"),
+        Opt::value(
+            "alg",
+            "A",
+            "mldsa87 (the default) or ed25519, to verify a legacy signature",
+        ),
+        Opt::flag("legacy", "sign or generate with ed25519, which is legacy"),
+        Opt::value(
+            "hash",
+            "H",
+            "the target's CID algorithm for --prepare and --attach (sha2-384)",
+        ),
+    ],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
 
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut acc, b| {
@@ -105,8 +148,7 @@ fn run_generate(alg: SigAlg) -> ExitCode {
     let seed = match generate_key() {
         Ok(seed) => seed,
         Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_IO);
+            return PROGRAM.fail(Code::Unavailable, e);
         }
     };
     match verifying_key(alg, &seed) {
@@ -117,19 +159,18 @@ fn run_generate(alg: SigAlg) -> ExitCode {
         }
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }
 
 fn run_sign(alg: SigAlg, purpose: &str, key: Option<String>, target: &[u8]) -> ExitCode {
     let Some(key) = key else {
-        eprintln!("--key is required with --sign");
-        return usage();
+        return PROGRAM.fail(Code::Usage, "--key is required with --sign");
     };
     let Some(key) = from_hex(&key) else {
         eprintln!("--key must be hexadecimal");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     match sign(alg, &key, purpose, target) {
         Ok(signature) => {
@@ -138,7 +179,7 @@ fn run_sign(alg: SigAlg, purpose: &str, key: Option<String>, target: &[u8]) -> E
         }
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }
@@ -151,12 +192,11 @@ fn run_verify(
     target: &[u8],
 ) -> ExitCode {
     let (Some(key), Some(signature)) = (key, signature) else {
-        eprintln!("--key and --sig are required with --verify");
-        return usage();
+        return PROGRAM.fail(Code::Usage, "--key and --sig are required with --verify");
     };
     let (Some(key), Some(signature)) = (from_hex(&key), from_hex(&signature)) else {
         eprintln!("--key and --sig must be hexadecimal");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     match verify(alg, &key, &signature, purpose, purpose, target) {
         Ok(()) => {
@@ -165,7 +205,7 @@ fn run_verify(
         }
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }
@@ -178,12 +218,14 @@ fn run_prepare(
     target: &[u8],
 ) -> ExitCode {
     let (Some(key_ref), Some(key)) = (key_ref, key) else {
-        eprintln!("--key-ref and --key (the public key) are required with --prepare");
-        return usage();
+        return PROGRAM.fail(
+            Code::Usage,
+            "--key-ref and --key (the public key) are required with --prepare",
+        );
     };
     let Some(key) = from_hex(&key) else {
         eprintln!("--key must be hexadecimal");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     let cid = Cid::of(target, hash);
     match publet_core::prepare(&key_ref, &key, &cid, purpose, target) {
@@ -193,7 +235,7 @@ fn run_prepare(
         }
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }
@@ -205,25 +247,27 @@ fn run_attach(
     target: &[u8],
 ) -> ExitCode {
     let (Some(request), Some(signature)) = (request, signature) else {
-        eprintln!("--request and --sig are required with --attach");
-        return usage();
+        return PROGRAM.fail(
+            Code::Usage,
+            "--request and --sig are required with --attach",
+        );
     };
     let Some(signature) = from_hex(&signature) else {
         eprintln!("--sig must be hexadecimal");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     let text = match std::fs::read_to_string(&request) {
         Ok(text) => text,
         Err(e) => {
             eprintln!("cannot read {request}: {e}");
-            return ExitCode::from(EXIT_IO);
+            return Code::NoInput.into();
         }
     };
     let request = match publet_core::pubsign::SignRequest::from_json(&text) {
         Ok(request) => request,
         Err(e) => {
             eprintln!("{request}: {e}");
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         }
     };
     let cid = Cid::of(target, hash);
@@ -234,78 +278,56 @@ fn run_attach(
         }
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }
 
-#[allow(clippy::too_many_lines)] // one branch per flag, in the order usage() lists them
 fn main() -> ExitCode {
-    let mut purpose: Option<String> = None;
-    let mut key: Option<String> = None;
-    let mut signature: Option<String> = None;
-    let mut show_message = false;
-    let mut do_sign = false;
-    let mut check = false;
-    let mut do_generate = false;
-    let mut do_prepare = false;
-    let mut do_attach = false;
-    let mut key_ref: Option<String> = None;
-    let mut request: Option<String> = None;
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let purpose = args.value("purpose").map(str::to_owned);
+    let key = args.value("key").map(str::to_owned);
+    let signature = args.value("sig").map(str::to_owned);
+    let key_ref = args.value("key-ref").map(str::to_owned);
+    let request = args.value("request").map(str::to_owned);
+    let show_message = args.flag("message");
+    let do_sign = args.flag("sign");
+    let check = args.flag("verify");
+    let do_generate = args.flag("generate-key");
+    let do_prepare = args.flag("prepare");
+    let do_attach = args.flag("attach");
+    let legacy = args.flag("legacy");
+    // --legacy means ed25519 and --alg names one; the later one wins, as before.
     let mut alg = SigAlg::DEFAULT;
-    let mut legacy = false;
-    let mut hash = HashAlg::DEFAULT;
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--alg=") {
-            let Some(a) = SigAlg::from_id(v) else {
-                eprintln!("unknown signature algorithm: {v}");
-                return ExitCode::from(EXIT_USAGE);
-            };
-            alg = a;
-        } else if arg == "--legacy" {
-            legacy = true;
-            alg = SigAlg::Ed25519;
-        } else if let Some(v) = arg.strip_prefix("--hash=") {
-            let Some(h) = HashAlg::from_id(v) else {
-                eprintln!("unknown hash algorithm: {v}");
-                return ExitCode::from(EXIT_USAGE);
-            };
-            hash = h;
-        } else if let Some(v) = arg.strip_prefix("--key-ref=") {
-            key_ref = Some(v.to_owned());
-        } else if let Some(v) = arg.strip_prefix("--request=") {
-            request = Some(v.to_owned());
-        } else if arg == "--prepare" {
-            do_prepare = true;
-        } else if arg == "--attach" {
-            do_attach = true;
-        } else if let Some(v) = arg.strip_prefix("--purpose=") {
-            purpose = Some(v.to_owned());
-        } else if let Some(v) = arg.strip_prefix("--key=") {
-            key = Some(v.to_owned());
-        } else if let Some(v) = arg.strip_prefix("--sig=") {
-            signature = Some(v.to_owned());
-        } else if arg == "--message" {
-            show_message = true;
-        } else if arg == "--sign" {
-            do_sign = true;
-        } else if arg == "--verify" {
-            check = true;
-        } else if arg == "--generate-key" {
-            do_generate = true;
-        } else {
-            eprintln!("unknown argument: {arg}");
-            return usage();
+    for (name, value) in args.given() {
+        match (*name, value.as_deref()) {
+            ("legacy", _) => alg = SigAlg::Ed25519,
+            ("alg", Some(v)) => {
+                let Some(a) = SigAlg::from_id(v) else {
+                    return PROGRAM.fail(Code::Usage, format!("unknown signature algorithm: {v}"));
+                };
+                alg = a;
+            }
+            _ => {}
         }
     }
+    let hash = match args.value("hash") {
+        None => HashAlg::DEFAULT,
+        Some(v) => match HashAlg::from_id(v) {
+            Some(h) => h,
+            None => return PROGRAM.fail(Code::Usage, format!("unknown hash algorithm: {v}")),
+        },
+    };
 
     if alg.is_legacy() && !legacy && (do_generate || do_sign) {
         eprintln!(
             "{} is legacy: signing or generating with it needs --legacy",
             alg.id()
         );
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     }
 
     if do_generate {
@@ -318,27 +340,29 @@ fn main() -> ExitCode {
         let mut target = Vec::new();
         if let Err(e) = std::io::stdin().read_to_end(&mut target) {
             eprintln!("cannot read stdin: {e}");
-            return ExitCode::from(EXIT_IO);
+            return Code::NoInput.into();
         }
         return run_attach(request, signature, hash, &target);
     }
 
     let Some(purpose) = purpose else {
-        eprintln!("--purpose is required; a signature covers a stated purpose");
-        return usage();
+        return PROGRAM.fail(
+            Code::Usage,
+            "--purpose is required; a signature covers a stated purpose",
+        );
     };
 
     let mut target = Vec::new();
     if let Err(e) = std::io::stdin().read_to_end(&mut target) {
         eprintln!("cannot read stdin: {e}");
-        return ExitCode::from(EXIT_IO);
+        return Code::NoInput.into();
     }
 
     let message = match signing_message(&purpose, &target) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         }
     };
 
@@ -359,5 +383,8 @@ fn main() -> ExitCode {
         return run_verify(alg, &purpose, key, signature, &target);
     }
 
-    usage()
+    PROGRAM.fail(
+        Code::Usage,
+        "give one of --message, --sign, --verify, --prepare, --attach or --generate-key",
+    )
 }

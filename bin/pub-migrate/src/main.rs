@@ -55,23 +55,31 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Opt, Program};
 use publet_core::cbor::{self, Value};
 use publet_core::{Cid, HashAlg};
-
-const EXIT_USAGE: u8 = 2;
-const EXIT_FAILED: u8 = 1;
 
 /// Types whose identity depends on a set root rather than on references,
 /// and which are therefore re-authored rather than migrated.
 const REAUTHORED: [&str; 2] = ["domain", "generation"];
 
-fn usage() -> ExitCode {
-    eprintln!("usage: pub-migrate --dir=DIR... [--dry-run]");
-    eprintln!();
-    eprintln!("  --dir      an object directory to migrate, repeatable");
-    eprintln!("  --dry-run  report the mapping without writing anything");
-    ExitCode::from(EXIT_USAGE)
-}
+const PROGRAM: Program = Program {
+    name: "pub-migrate",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Migrate object directories to the current object format, once.",
+    usage: &["pub-migrate --dir DIR... [--dry-run]"],
+    examples: &[
+        "pub-migrate --dir corpus --dry-run",
+        "pub-migrate --dir corpus --dir drafts",
+    ],
+    options: &[
+        Opt::value("dir", "DIR", "an object directory to migrate (required)").many(),
+        Opt::flag("dry-run", "report the mapping without writing anything").short('n'),
+    ],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
 
 /// The filename an object is stored under: its CID with `:` replaced.
 fn file_name(cid: &Cid) -> String {
@@ -292,29 +300,21 @@ fn write_all(
 }
 
 fn main() -> ExitCode {
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    let mut dry_run = false;
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            dirs.push(PathBuf::from(v));
-        } else if arg == "--dry-run" {
-            dry_run = true;
-        } else {
-            eprintln!("unknown argument: {arg}");
-            return usage();
-        }
-    }
-
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let dirs: Vec<PathBuf> = args.values("dir").into_iter().map(PathBuf::from).collect();
+    let dry_run = args.flag("dry-run");
     if dirs.is_empty() {
-        return usage();
+        return PROGRAM.fail(Code::Usage, "--dir is required");
     }
 
     let (objects, origins) = match load(&dirs) {
         Ok(loaded) => loaded,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_FAILED);
+            return Code::No.into();
         }
     };
 
@@ -328,7 +328,7 @@ fn main() -> ExitCode {
             Ok(value) => value,
             Err(e) => {
                 eprintln!("{cid}: {e}");
-                return ExitCode::from(EXIT_FAILED);
+                return Code::No.into();
             }
         };
         let kind = match &value {
@@ -349,7 +349,7 @@ fn main() -> ExitCode {
         Ok(migrated) => migrated,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_FAILED);
+            return Code::No.into();
         }
     };
 
@@ -371,7 +371,7 @@ fn main() -> ExitCode {
 
     if let Err(e) = write_all(&migrated, &origins) {
         eprintln!("{e}");
-        return ExitCode::from(EXIT_FAILED);
+        return Code::No.into();
     }
     ExitCode::SUCCESS
 }

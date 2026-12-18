@@ -14,55 +14,77 @@
 
 use std::process::ExitCode;
 
+use publet_args::{Code, Operands, Opt, Program};
 use publet_core::{Cid, HashAlg};
 use publet_net::Client;
 use publet_store::Store;
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_IO: u8 = 4;
+const PROGRAM: Program = Program {
+    name: "pub-sync",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Synchronize a domain from a peer by delta (Section 14.3.1).",
+    usage: &["pub-sync --peer URL --domain CID [--from N] [--to N] [--store FILE] [--proxy URL]"],
+    examples: &["pub-sync --peer https://peer.example --domain pub:sha2-256:..."],
+    options: &[
+        Opt::value("peer", "URL", "the peer to fetch from (required)"),
+        Opt::value(
+            "domain",
+            "CID",
+            "the domain to synchronize (required; or give it as the operand)",
+        ),
+        Opt::value("from", "N", "the generation held already (default 0)"),
+        Opt::value(
+            "to",
+            "N",
+            "the generation to reach (default the peer's latest)",
+        ),
+        Opt::value(
+            "store",
+            "FILE",
+            "the store to write to (default objects.redb)",
+        ),
+        Opt::value("proxy", "URL", "reach the peer through this proxy"),
+    ],
+    operands: Some(Operands {
+        metavar: "CID",
+        help: "the domain, instead of --domain",
+        many: false,
+    }),
+    commands: &[],
+    writes: None,
+};
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let mut store_path = std::path::PathBuf::from("objects.redb");
-    let mut peer: Option<String> = None;
-    let mut proxy: Option<String> = None;
-    let mut domain: Option<String> = None;
-    let mut from = 0u64;
-    let mut to: Option<u64> = None;
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--store=") {
-            store_path = std::path::PathBuf::from(v);
-        } else if let Some(v) = arg.strip_prefix("--peer=") {
-            peer = Some(v.to_owned());
-        } else if let Some(v) = arg.strip_prefix("--proxy=") {
-            proxy = Some(v.to_owned());
-        } else if let Some(v) = arg.strip_prefix("--from=") {
-            from = v.parse().unwrap_or(0);
-        } else if let Some(v) = arg.strip_prefix("--to=") {
-            to = v.parse().ok();
-        } else if let Some(v) = arg.strip_prefix("--domain=") {
-            domain = Some(v.to_owned());
-        } else if arg.starts_with("--") {
-            eprintln!("unknown argument: {arg}");
-            eprintln!(
-                "usage: pub-sync --peer=URL --domain=CID [--from=N] [--to=N] \
-                 [--store=FILE] [--proxy=URL]"
-            );
-            return ExitCode::from(EXIT_USAGE);
-        } else {
-            domain = Some(arg);
-        }
-    }
-
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let store_path = std::path::PathBuf::from(args.value("store").unwrap_or("objects.redb"));
+    let peer = args.value("peer").map(str::to_owned);
+    let proxy = args.value("proxy").map(str::to_owned);
+    let domain = args
+        .operands
+        .first()
+        .cloned()
+        .or_else(|| args.value("domain").map(str::to_owned));
+    let from: u64 = match args.value("from").map(str::parse) {
+        None => 0,
+        Some(Ok(n)) => n,
+        Some(Err(_)) => return PROGRAM.fail(Code::Usage, "--from must be a generation index"),
+    };
+    let to: Option<u64> = match args.value("to").map(str::parse) {
+        None => None,
+        Some(Ok(n)) => Some(n),
+        Some(Err(_)) => return PROGRAM.fail(Code::Usage, "--to must be a generation index"),
+    };
     let (Some(peer), Some(domain)) = (peer, domain) else {
         eprintln!("--peer and --domain are required");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     let Ok(domain) = domain.parse::<Cid>() else {
         eprintln!("--domain must be a CID");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
 
     let client = match proxy {
@@ -73,7 +95,7 @@ async fn main() -> ExitCode {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_IO);
+            return Code::Unavailable.into();
         }
     };
 
@@ -83,7 +105,7 @@ async fn main() -> ExitCode {
             Ok(points) => points.iter().copied().max().map_or(from, |m| m + 1),
             Err(e) => {
                 eprintln!("{e}");
-                return ExitCode::from(EXIT_IO);
+                return Code::Unavailable.into();
             }
         },
     };
@@ -92,21 +114,18 @@ async fn main() -> ExitCode {
         Ok(o) => o,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_IO);
+            return Code::Unavailable.into();
         }
     };
 
     let store = match Store::open(&store_path) {
         Ok(s) => s,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_IO);
-        }
+        Err(e) => return PROGRAM.fail(Code::NoInput, e),
     };
 
     if let Err(e) = check_records(&store, &objects, &domain) {
         eprintln!("{e}");
-        return ExitCode::from(EXIT_VIOLATION);
+        return Code::No.into();
     }
 
     let mut stored = 0usize;
@@ -116,7 +135,7 @@ async fn main() -> ExitCode {
             Ok(()) => stored += 1,
             Err(e) => {
                 eprintln!("{e}");
-                return ExitCode::from(EXIT_VIOLATION);
+                return Code::No.into();
             }
         }
     }

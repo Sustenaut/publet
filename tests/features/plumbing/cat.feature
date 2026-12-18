@@ -11,7 +11,7 @@ Feature: Objects are retrieved by identifier
 
   Scenario: An identifier that is not held is reported as not found
     When an object that was never stored is requested
-    Then the exit code is 3
+    Then the exit code is 66
 
   Scenario: Identifiers are accepted on stdin
     When the first identifier is piped in

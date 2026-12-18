@@ -35,8 +35,18 @@ The binaries the conformance scenarios invoke:
 | `pub-delta` | `--dir=`, `--from=`, `--member=` | JSON, or exit 1 on a malformed record |
 | `pub-eval` | `--vector=` | a standing as one JSON line |
 
-Exit codes are uniform: `0` success, `1` protocol violation, `2` usage,
-`3` not found, `4` I/O.
+Exit codes follow the pub* command-line rules (Sustenaut/pubcli's
+RULES.md): `0` success, `1` protocol violation (the answer is no), `2` usage,
+`65` an input was read but is not what it must be, `66` an input or object
+named is not there or cannot be read, `69` a service or peer is unavailable,
+`70` the program's own fault. Up to 0.6.1 the plumbing used `3` for not
+found, which is now `66`, and `4` for I/O, which is now `66` when the input
+could not be read and `65` when it was read but is wrong.
+
+Options take their value as `--name VALUE` or `--name=VALUE`; the table above
+shows the second. Every command also answers `--help` (on stdout),
+`-V`/`--version` (`NAME VERSION` on one line) and `--describe` (a
+`pubcli.describe/1` JSON document).
 
 ## Vectors
 

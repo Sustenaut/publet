@@ -12,6 +12,7 @@ name = "pub-code-tree"
 path = "src/main.rs"
 
 [dependencies]
+publet-args.workspace = true
 publet-core.workspace = true
 publet-algorithms.workspace = true
 syn = { version = "3", features = ["full", "extra-traits", "visit"] }

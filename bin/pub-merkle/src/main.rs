@@ -6,29 +6,42 @@ use std::io::{BufRead as _, Read as _};
 use std::process::ExitCode;
 
 use publet_algorithms::membership::Membership;
+use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg};
 
-const EXIT_USAGE: u8 = 2;
-const EXIT_IO: u8 = 4;
+const PROGRAM: Program = Program {
+    name: "pub-merkle",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Compute a membership root from CID lines on stdin.",
+    usage: &["pub-merkle [--cid | --hex] < cids"],
+    examples: &[
+        "pub-ls --dir corpus | pub-merkle",
+        "pub-ls --dir corpus | pub-merkle --hex",
+    ],
+    options: &[
+        Opt::flag("cid", "print the root as a CID (the default)"),
+        Opt::flag("hex", "print the root as hex"),
+    ],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut as_cid = true;
-    for arg in std::env::args().skip(1) {
-        match arg.as_str() {
-            "--hex" => as_cid = false,
-            "--cid" => as_cid = true,
-            other => {
-                eprintln!("unknown argument: {other}");
-                eprintln!("usage: pub-merkle [--cid|--hex] < cids");
-                return ExitCode::from(EXIT_USAGE);
-            }
-        }
-    }
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    // The last of --cid and --hex wins, as before.
+    let as_cid = args.given().iter().rev().find_map(|(k, _)| match *k {
+        "cid" => Some(true),
+        "hex" => Some(false),
+        _ => None,
+    });
 
     let mut input = String::new();
     if let Err(e) = std::io::stdin().read_to_string(&mut input) {
-        eprintln!("cannot read stdin: {e}");
-        return ExitCode::from(EXIT_IO);
+        return PROGRAM.fail(Code::NoInput, format!("cannot read stdin: {e}"));
     }
 
     let members: Vec<String> = input
@@ -40,13 +53,11 @@ fn main() -> ExitCode {
         .collect();
 
     let root = Membership::new(members).root();
-    if as_cid {
-        if let Some(cid) = Cid::from_digest(HashAlg::Sha2_256, &root) {
-            println!("{cid}");
-        } else {
-            eprintln!("digest length does not match the algorithm");
-            return ExitCode::from(EXIT_IO);
-        }
+    if as_cid.unwrap_or(true) {
+        let Some(cid) = Cid::from_digest(HashAlg::Sha2_256, &root) else {
+            return PROGRAM.fail(Code::Bug, "digest length does not match the algorithm");
+        };
+        println!("{cid}");
     } else {
         let hex = publet_algorithms::log::to_hex(&root);
         println!("{hex}");

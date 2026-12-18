@@ -17,12 +17,9 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg, Object};
 use publet_graph::personhood::{Anonymity, Attestation, Nullifier, Registry, Scheme, SchemeError};
-
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_IO: u8 = 4;
 
 /// A scheme that performs no cryptography. See the module note.
 struct Demo {
@@ -80,37 +77,57 @@ fn demo(id: &str) -> Option<Demo> {
     }
 }
 
-fn usage() -> ExitCode {
-    eprintln!(
-        "usage: pub-person [--scheme=ID]... --schemes\n\
-         \x20      pub-person [--scheme=ID]... --attest=FILE...\n\
-         carried demonstration schemes: demo-unlinkable, demo-issuer-linkable"
-    );
-    ExitCode::from(EXIT_USAGE)
-}
+const PROGRAM: Program = Program {
+    name: "pub-person",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Personhood's command-line surface (Section 10.3), with demonstration schemes only.",
+    usage: &[
+        "pub-person [--scheme ID]... --schemes",
+        "pub-person [--scheme ID]... --attest FILE...",
+    ],
+    examples: &[
+        "pub-person --scheme demo-unlinkable --scheme demo-issuer-linkable --schemes",
+        "pub-person --scheme demo-unlinkable --attest attestation.cbor",
+    ],
+    options: &[
+        Opt::value(
+            "scheme",
+            "ID",
+            "carry this scheme: demo-unlinkable or demo-issuer-linkable",
+        )
+        .many(),
+        Opt::flag(
+            "schemes",
+            "report the schemes carried; exit 1 if fewer than two",
+        ),
+        Opt::value("attest", "FILE", "verify this personhood attestation").many(),
+    ],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
     let mut registry = Registry::new();
-    let mut report = false;
-    let mut attestations: Vec<PathBuf> = Vec::new();
-
-    for arg in std::env::args().skip(1) {
-        if arg == "--schemes" {
-            report = true;
-        } else if let Some(v) = arg.strip_prefix("--scheme=") {
-            let Some(scheme) = demo(v) else {
-                eprintln!("unknown personhood scheme `{v}`");
-                return usage();
-            };
-            registry.register(Box::new(scheme));
-        } else if let Some(v) = arg.strip_prefix("--attest=") {
-            attestations.push(PathBuf::from(v));
-        } else {
-            eprintln!("unknown argument: {arg}");
-            return usage();
-        }
+    let report = args.flag("schemes");
+    let attestations: Vec<PathBuf> = args
+        .values("attest")
+        .into_iter()
+        .map(PathBuf::from)
+        .collect();
+    for v in args.values("scheme") {
+        let Some(scheme) = demo(v) else {
+            return PROGRAM.fail(
+                Code::Usage,
+                format!("unknown personhood scheme `{v}`; carried: demo-unlinkable, demo-issuer-linkable"),
+            );
+        };
+        registry.register(Box::new(scheme));
     }
-
     if report {
         for id in registry.schemes() {
             let Some(scheme) = demo(id) else { continue };
@@ -129,11 +146,11 @@ fn main() -> ExitCode {
              global knowledge graph",
             registry.schemes().len()
         );
-        return ExitCode::from(EXIT_VIOLATION);
+        return Code::No.into();
     }
 
     if attestations.is_empty() {
-        return usage();
+        return PROGRAM.fail(Code::Usage, "give --schemes or --attest FILE");
     }
 
     for path in attestations {
@@ -141,7 +158,7 @@ fn main() -> ExitCode {
             Ok(b) => b,
             Err(e) => {
                 eprintln!("cannot read {}: {e}", path.display());
-                return ExitCode::from(EXIT_IO);
+                return Code::NoInput.into();
             }
         };
         let cid = Cid::of(&bytes, HashAlg::Sha2_256);
@@ -149,12 +166,12 @@ fn main() -> ExitCode {
             Ok(v) => v,
             Err(e) => {
                 eprintln!("{e}");
-                return ExitCode::from(EXIT_VIOLATION);
+                return Code::No.into();
             }
         };
         let Some(attestation) = Attestation::from_object(parsed.object()) else {
             eprintln!("{}: not a personhood annotation", path.display());
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         };
         match registry.verify(&attestation) {
             Ok(scheme) => println!(
@@ -163,7 +180,7 @@ fn main() -> ExitCode {
             ),
             Err(e) => {
                 eprintln!("{e}");
-                return ExitCode::from(EXIT_VIOLATION);
+                return Code::No.into();
             }
         }
     }

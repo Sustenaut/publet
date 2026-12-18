@@ -12,6 +12,7 @@ name = "pub-cite"
 path = "src/main.rs"
 
 [dependencies]
+publet-args.workspace = true
 publet-core.workspace = true
 publet-graph.workspace = true
 

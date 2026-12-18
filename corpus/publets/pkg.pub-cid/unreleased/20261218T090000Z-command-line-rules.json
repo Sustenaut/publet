@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "Follows the pub* command-line rules through publet-args: -h/--help, -V/--version and --describe; --alg takes its value as --alg VAL or --alg=VAL; -q, -v, -d, --no-input and --no-color are accepted; failures print as pub-cid: message; stdin that cannot be read now exits 66 (was 4), and a panic exits 70"
+}

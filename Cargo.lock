@@ -952,6 +952,7 @@ dependencies = [
 name = "pub-ann"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-graph",
 ]
@@ -960,6 +961,7 @@ dependencies = [
 name = "pub-canon"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
 ]
 
@@ -967,6 +969,7 @@ dependencies = [
 name = "pub-cat"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-store",
 ]
@@ -975,6 +978,7 @@ dependencies = [
 name = "pub-cid"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
 ]
 
@@ -982,6 +986,7 @@ dependencies = [
 name = "pub-cite"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-graph",
 ]
@@ -990,6 +995,7 @@ dependencies = [
 name = "pub-closure"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-graph",
 ]
@@ -1000,6 +1006,7 @@ version = "0.6.2"
 dependencies = [
  "proc-macro2",
  "publet-algorithms",
+ "publet-args",
  "publet-core",
  "quote",
  "syn 3.0.10",
@@ -1010,6 +1017,7 @@ name = "pub-delta"
 version = "0.6.2"
 dependencies = [
  "publet-algorithms",
+ "publet-args",
  "publet-core",
  "publet-domain",
 ]
@@ -1018,6 +1026,7 @@ dependencies = [
 name = "pub-divergence"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-graph",
 ]
@@ -1026,6 +1035,7 @@ dependencies = [
 name = "pub-edges"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-graph",
 ]
@@ -1034,6 +1044,7 @@ dependencies = [
 name = "pub-eval"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-eval",
  "publet-graph",
@@ -1044,6 +1055,7 @@ name = "pub-index"
 version = "0.6.2"
 dependencies = [
  "publet-algorithms",
+ "publet-args",
  "publet-core",
  "publet-eval",
  "publet-graph",
@@ -1053,6 +1065,7 @@ dependencies = [
 name = "pub-lineage"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-graph",
 ]
@@ -1061,6 +1074,7 @@ dependencies = [
 name = "pub-lint"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-graph",
 ]
@@ -1069,6 +1083,7 @@ dependencies = [
 name = "pub-ls"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-graph",
 ]
@@ -1078,6 +1093,7 @@ name = "pub-merkle"
 version = "0.6.2"
 dependencies = [
  "publet-algorithms",
+ "publet-args",
  "publet-core",
 ]
 
@@ -1085,6 +1101,7 @@ dependencies = [
 name = "pub-migrate"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
 ]
 
@@ -1092,6 +1109,7 @@ dependencies = [
 name = "pub-person"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-graph",
 ]
@@ -1101,6 +1119,7 @@ name = "pub-proof"
 version = "0.6.2"
 dependencies = [
  "publet-algorithms",
+ "publet-args",
  "publet-core",
 ]
 
@@ -1109,6 +1128,7 @@ name = "pub-serve"
 version = "0.6.2"
 dependencies = [
  "axum",
+ "publet-args",
  "publet-core",
  "publet-net",
  "publet-store",
@@ -1119,6 +1139,7 @@ dependencies = [
 name = "pub-settle"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-settle",
 ]
@@ -1128,6 +1149,7 @@ name = "pub-sign"
 version = "0.6.2"
 dependencies = [
  "getrandom 0.2.17",
+ "publet-args",
  "publet-core",
 ]
 
@@ -1135,6 +1157,7 @@ dependencies = [
 name = "pub-store"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-domain",
  "publet-store",
@@ -1144,6 +1167,7 @@ dependencies = [
 name = "pub-sync"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
  "publet-domain",
  "publet-net",
@@ -1155,6 +1179,7 @@ dependencies = [
 name = "pub-term"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-graph",
 ]
 
@@ -1162,6 +1187,7 @@ dependencies = [
 name = "pub-verify"
 version = "0.6.2"
 dependencies = [
+ "publet-args",
  "publet-core",
 ]
 
@@ -1176,11 +1202,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "publet-args"
+version = "0.6.2"
+
+[[package]]
 name = "publet-cli"
 version = "0.6.1"
 dependencies = [
  "getrandom 0.2.17",
  "publet-algorithms",
+ "publet-args",
  "publet-core",
  "publet-domain",
  "publet-eval",

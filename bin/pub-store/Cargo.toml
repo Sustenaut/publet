@@ -12,6 +12,7 @@ name = "pub-store"
 path = "src/main.rs"
 
 [dependencies]
+publet-args.workspace = true
 publet-core.workspace = true
 publet-store.workspace = true
 publet-domain.workspace = true

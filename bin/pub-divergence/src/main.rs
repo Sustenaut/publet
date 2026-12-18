@@ -16,62 +16,66 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Operands, Opt, Program};
 use publet_core::Cid;
 use publet_graph::{compare, load, partition};
-
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_NOT_FOUND: u8 = 3;
 
 /// Terms come from claim content and may carry quotes.
 fn escape(term: &str) -> String {
     term.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
+const PROGRAM: Program = Program {
+    name: "pub-divergence",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Report how claims presuppose a term differently (Section 9.2).",
+    usage: &[
+        "pub-divergence [--dir DIR] [--trust-none] CID CID",
+        "pub-divergence [--dir DIR] CID CID CID...",
+    ],
+    examples: &["pub-divergence --dir corpus pub:sha2-256:... pub:sha2-256:..."],
+    options: &[
+        Opt::value("dir", "DIR", "the corpus directory (default .)"),
+        Opt::flag("trust-none", "trust no signer when comparing two lineages"),
+    ],
+    operands: Some(Operands {
+        metavar: "CID",
+        help: "a claim; two or more",
+        many: true,
+    }),
+    commands: &[],
+    writes: None,
+};
+
 fn main() -> ExitCode {
-    let mut dir = PathBuf::from(".");
-    let mut trust_all = true;
-    let mut cids: Vec<String> = Vec::new();
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            dir = PathBuf::from(v);
-        } else if arg == "--trust-none" {
-            trust_all = false;
-        } else if arg.starts_with("--") {
-            eprintln!("unknown argument: {arg}");
-            eprintln!("usage: pub-divergence [--dir=DIR] [--trust-none] CID CID");
-            eprintln!("       pub-divergence [--dir=DIR] CID CID CID...");
-            return ExitCode::from(EXIT_USAGE);
-        } else {
-            cids.push(arg);
-        }
-    }
-
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let dir = PathBuf::from(args.value("dir").unwrap_or("."));
+    let trust_all = !args.flag("trust-none");
+    let cids = args.operands.clone();
     if cids.len() < 2 {
         eprintln!("at least two CIDs are required");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     }
     let mut parsed: Vec<Cid> = Vec::new();
     for text in &cids {
         let Ok(cid) = text.parse::<Cid>() else {
             eprintln!("not a CID: {text}");
-            return ExitCode::from(EXIT_USAGE);
+            return Code::Usage.into();
         };
         parsed.push(cid);
     }
 
     let graph = match load::from_dir(&dir) {
         Ok(g) => g,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
-        }
+        Err(e) => return PROGRAM.fail(load_code(&e), e),
     };
     for cid in &parsed {
         if graph.object(cid).is_none() {
             eprintln!("not in the graph: {cid}");
-            return ExitCode::from(EXIT_NOT_FOUND);
+            return Code::NoInput.into();
         }
     }
 
@@ -84,7 +88,7 @@ fn main() -> ExitCode {
             Ok(r) => r,
             Err(e) => {
                 eprintln!("{e}");
-                return ExitCode::from(EXIT_VIOLATION);
+                return Code::No.into();
             }
         };
         for (kind, conflicts) in [("divergent", &result.divergent), ("stale", &result.stale)] {
@@ -104,7 +108,7 @@ fn main() -> ExitCode {
         Ok(p) => p,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         }
     };
     for term in partitions {
@@ -126,4 +130,14 @@ fn main() -> ExitCode {
         );
     }
     ExitCode::SUCCESS
+}
+
+/// 66 when the corpus could not be read; 1 when what was read breaks the
+/// protocol, a violation, as the conformance suite has it.
+fn load_code(e: &load::LoadError) -> Code {
+    if matches!(e, load::LoadError::Io(_)) {
+        Code::NoInput
+    } else {
+        Code::No
+    }
 }
