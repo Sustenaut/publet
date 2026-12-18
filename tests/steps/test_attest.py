@@ -189,6 +189,13 @@ def read_in_reader(runner, corpus):
     runner.act("pub", "read", corpus.target, cwd=corpus.reader)
 
 
+@when(parsers.parse("I read the publet's claim from the corpus's objects directory on {day}"))
+def read_dir_on(runner, corpus, monkeypatch, day: str):
+    # A directory read alone names no attester.
+    monkeypatch.setenv("PUB_CREATED", f"{day}T12:00:00Z")
+    runner.act("pub", "read", corpus.target, f"--dir={corpus.root / 'objects'}", cwd=corpus.root)
+
+
 @when(parsers.parse("I read the publet's claim in the reader checkout on {day}"))
 def read_in_reader_on(runner, corpus, monkeypatch, day: str):
     monkeypatch.setenv("PUB_CREATED", f"{day}T12:00:00Z")

@@ -523,8 +523,9 @@ key was made at, and it must come out as CID. A key made by pub 0.4.1 or
 earlier without `--created` was made at `--created=2026-09-16T00:00:00Z`.
 
 New keys are ML-DSA-87. A workspace that still signs with an Ed25519 key
-(a `.publet/signing.key` of bare hex) warns on every signature and keeps
-working. To move a release corpus to a key Cloud KMS holds, run
+(a `.publet/signing.key` of bare hex) keeps working: `pub sign --target`
+and `pub make-public` warn that the key is legacy, and `pub build` and
+`pub publish` sign without a word. To move a release corpus to a key Cloud KMS holds, run
 `pub key succeed --kms=REF --public-key=FILE` in it: the current key signs
 the rotation at once, and the release engine attaches the new key's own
 half with `pub sign --prepare` and `pub sign --attach`, the KMS signing the
@@ -546,10 +547,13 @@ with the sha2-384 digest of its bytes, in chunks one signature seals. A
 reader names the keys it trusts to attest in its own workspace,
 `attest-trust=KEY[,KEY...]` in `.publet/config`, never taken from the
 corpus. With that set, `pub read` and `pub bundle` count a legacy signature
-only when a trusted attestation covers it (`unattested` otherwise); with it
-unset they still count it and show it as `legacy (not yet attested)`. After
-2027-03-31 a corpus holding legacy objects must name an attester to its
-readers.
+only when a trusted attestation covers it (`unattested` otherwise),
+whatever the date. With it unset, and for `pub read --dir` and `pub bundle
+--dir`, they count it until 2027-03-31, showing it as `legacy (not yet
+attested)`, and not after: from 2027-04-01 it reads as `unattested`, so a
+corpus holding legacy objects must then name an attester to its readers.
+`pub why` counts evidence the same way. "Today" is the date `PUB_CREATED`
+pins, when set.
 
 The keys and signatures pub makes are dated when they are made, in UTC to
 the second: `created` is the signer's claim of when it signed (Section

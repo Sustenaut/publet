@@ -156,7 +156,9 @@ fn fetch(
     dir: Option<&std::path::Path>,
 ) -> Result<(Vec<u8>, Option<crate::workspace::Mode>, publet_graph::Graph), String> {
     if let Some(path) = dir {
-        let graph = publet_graph::load::from_dir(path).map_err(|e| e.to_string())?;
+        let mut graph = publet_graph::load::from_dir(path).map_err(|e| e.to_string())?;
+        // A directory read alone names no attester (Section 15).
+        crate::attest::apply_cutoff(&mut graph);
         let object = graph
             .object(target)
             .ok_or_else(|| format!("not in {}: {target}", path.display()))?;

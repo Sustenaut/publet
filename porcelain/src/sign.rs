@@ -652,8 +652,9 @@ fn sig_object(
 /// - **for the rotation to its successor** (Section 10.5, `pub key
 ///   succeed`), which needs the old key's own signature. That stays.
 /// - **for everything else a corpus still on an Ed25519 key signs** --
-///   `pub sign`, `pub build`, `pub publish`, `make public` -- with the
-///   warning [`warn_if_legacy`] prints. Every package's release corpus
+///   `pub sign`, `pub build`, `pub publish`, `make public`. `pub sign
+///   --target` and `make public` say so first ([`warn_if_legacy`]);
+///   `pub build` and `pub publish` sign without a word. Every package's release corpus
 ///   holds an Ed25519 key until its succession to an ML-DSA-87 (KMS) key,
 ///   so refusing now would stop every release. Once the corpora have moved
 ///   to ML-DSA-87 this becomes a refusal that names `pub key succeed`, and
@@ -1172,8 +1173,8 @@ fn run_signer(program: &str, request: &str) -> Result<String, String> {
 }
 
 /// Say on stderr that a signature is about to be made with a legacy key,
-/// and how to move off it. Signing still goes ahead: a legacy key is
-/// refused only once attestation (Section 18.8) is in place.
+/// and how to move off it. `pub sign --target` and `make public` call it.
+/// Signing still goes ahead (see [`sign_value`]).
 pub(crate) fn warn_if_legacy(alg: SigAlg) {
     if alg.is_legacy() {
         eprintln!(

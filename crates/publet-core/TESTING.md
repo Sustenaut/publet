@@ -55,8 +55,8 @@ A test claims only items of the module it tests. The files are linked below.
 | `SigAlg::id` | 1 | - |
 | `SigAlg::is_legacy` | 1 | `legacy_ed25519_counts_only_when_attested` |
 | `SigError` | - | - |
-| `sign` | 1 | `a_signature_this_module_produces_verifies_against_itself`, `mldsa87_signs_and_verifies_for_its_purpose_only`, `sign_refuses_an_empty_purpose_with_either_algorithm`, `sign_refuses_ed25519_and_only_the_legacy_signer_makes_one`, `sign_rejects_a_malformed_secret_key`, `signatures_match_an_independent_implementation` |
-| `sign_legacy_ed25519` | 1 | `sign_refuses_an_empty_purpose_with_either_algorithm`, `sign_refuses_ed25519_and_only_the_legacy_signer_makes_one` |
+| `sign` | 1 | `mldsa87_signs_and_verifies_for_its_purpose_only`, `sign_refuses_an_empty_purpose_with_either_algorithm`, `sign_refuses_ed25519_and_only_the_legacy_signer_makes_one` |
+| `sign_legacy_ed25519` | 1 | `a_signature_this_module_produces_verifies_against_itself`, `sign_refuses_an_empty_purpose_with_either_algorithm`, `sign_refuses_ed25519_and_only_the_legacy_signer_makes_one`, `sign_rejects_a_malformed_secret_key`, `signatures_match_an_independent_implementation` |
 | `signing_message` | 1 | `purposes_cannot_be_made_ambiguous`, `rejects_a_signature_over_different_bytes`, `rejects_a_signature_replayed_under_another_purpose`, `verifies_a_correct_signature` |
 | `Unverified` | - | - |
 | `Unverified::peek` | 1 | - |

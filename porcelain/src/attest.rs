@@ -281,9 +281,7 @@ pub(crate) fn trusted(ws: &Workspace) -> Option<BTreeSet<String>> {
 /// covers nothing.
 pub(crate) fn apply(ws: &Workspace, store: &Store, graph: &mut Graph) -> Result<(), String> {
     let Some(trust) = trusted(ws) else {
-        // No attester: a legacy signature counts until the Section 15
-        // cutoff, by today's date (`PUB_CREATED` pins it, as for authoring).
-        graph.set_legacy_cutoff_passed(publet_graph::after_legacy_cutoff(&crate::sign::created()));
+        apply_cutoff(graph);
         return Ok(());
     };
     let (attested, problems) = gather(store, &trust)?;
@@ -292,6 +290,14 @@ pub(crate) fn apply(ws: &Workspace, store: &Store, graph: &mut Graph) -> Result<
     }
     graph.set_attested(Some(attested));
     Ok(())
+}
+
+/// Apply Section 15 for a reader that trusts no attester, as a read
+/// outside a workspace (`--dir`) is: a legacy signature counts until
+/// 2027-03-31 and not after. "Today" is the date `PUB_CREATED` pins, as it
+/// pins what pub makes, or else the clock.
+pub(crate) fn apply_cutoff(graph: &mut Graph) {
+    graph.set_legacy_cutoff_passed(publet_graph::after_legacy_cutoff(&crate::sign::created()));
 }
 
 /// What every attestation in `store` that a key of `trust` signed covers,

@@ -109,7 +109,7 @@ fn public_keys_match_rfc_8032() {
     }
 }
 
-// covers: sign, verify, verifying_key
+// covers: sign_legacy_ed25519, verify, verifying_key
 #[test]
 fn signatures_match_an_independent_implementation() {
     let file = load("signatures.json");

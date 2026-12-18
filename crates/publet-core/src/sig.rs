@@ -700,7 +700,7 @@ mod tests {
         );
     }
 
-    // covers: sign, verify
+    // covers: sign_legacy_ed25519, verify
     #[test]
     fn a_signature_this_module_produces_verifies_against_itself() {
         let sk = key();
@@ -746,7 +746,7 @@ mod tests {
         );
     }
 
-    // covers: sign
+    // covers: sign_legacy_ed25519
     #[test]
     fn sign_rejects_a_malformed_secret_key() {
         assert_eq!(
