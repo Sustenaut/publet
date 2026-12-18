@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "--legacy signs through publet-core's sign_legacy_ed25519; what it does is unchanged"
-}

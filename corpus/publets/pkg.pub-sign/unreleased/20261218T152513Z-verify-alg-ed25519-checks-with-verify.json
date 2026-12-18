@@ -1,0 +1,4 @@
+{
+  "category": "security",
+  "change": "--verify --alg=ed25519 checks with verify_strict, as pubsign does, so a signature by a small-order key, which verified before, now fails with exit 1"
+}
