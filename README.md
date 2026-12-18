@@ -247,11 +247,14 @@ reading a replica are real, and a reader who does not know which mode they
 are in cannot know whether they have them.
 
 `pub` exits with status 0 when a command succeeds and 1 when it refuses or
-fails, with the reason on stderr. It exits with status 2 when run with no
-command or with `--help`, which prints its commands to stderr; when the
-project needs another release of `pub` (above); and from `pub require`
-when the requirement is not met, is not a requirement, or none is given
-or declared.
+fails, with the reason on stderr. `pub --help` and `pub COMMAND --help`
+print help on stdout and exit 0; `pub --version` prints `pub VERSION` on one
+line (`pub version` says how the build was made); `pub --describe` prints
+its commands as `pubcli.describe/1` JSON. It exits with status 2 when run
+with no command (the help goes to stderr), for a command it does not have
+(naming the nearest one); when the project needs another release of `pub`
+(above); and from `pub require` when the requirement is not met, is not a
+requirement, or none is given or declared.
 
 A command that creates an object refuses one the specification calls
 inadmissible, such as a dispute on a PDC concept, family or edition, with
@@ -379,7 +382,7 @@ against its name, each `published` annotation signed by a listed publisher,
 and every link published earlier in the list; a link the list does not
 settle is printed, with its addresses in the public tenants, for the caller
 to look up. Exit codes follow the pub* command-line rules (0, 1, 2, 65, 66,
-77, 78); the command does not use the pubcli crate yet.
+77, 78).
 
 **Environments.** A pipeline names the environment it runs in: a publet
 listing its **host requirements** (what the machine must already have to
@@ -560,9 +563,10 @@ unreleased, so a render pipeline requiring a released `pub` (`requires
 
 - the commands and their flags, listed above and in each plumbing
   command's usage message;
-- exit codes: `pub`'s are given under "The `pub` command", and each
-  plumbing command's are the `EXIT_*` constants at the top of its
-  `bin/*/src/main.rs`;
+- exit codes: the pub* command-line rules' table (Sustenaut/pubcli's
+  RULES.md), as `publet_args::Code` gives it to every program; `pub`'s
+  are under "The `pub` command", the plumbing's in conformance/README.md;
+- `--describe`, each program's options and commands as `pubcli.describe/1`;
 - output meant for scripts: `pub read --json`, `pub corpus map
   --format=json`, the files `pub bundle` writes, and what the plumbing
   commands print to stdout;

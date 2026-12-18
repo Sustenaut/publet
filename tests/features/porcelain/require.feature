@@ -8,8 +8,8 @@ Feature: A project says which pub it needs, and pub says when it is not that one
   Scenario: A command this release does not have names the release and how to update
     Given an empty directory
     When I run pub with "nonesuch"
-    Then it fails
-    And stderr mentions "unknown command: nonesuch"
+    Then the exit code is 2
+    And stderr mentions "pub: unknown command 'nonesuch'"
     And stderr mentions "This is pub "
     And stderr mentions "cargo install --locked --git https://github.com/Sustenaut/publet"
 

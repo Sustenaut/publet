@@ -549,7 +549,7 @@ impl Program {
         }
         let _ = writeln!(
             out,
-            "\nExit codes: 0 ok, 1 no, 2 usage, 65 data, 66 no input, 77 no permission, 78 config."
+            "\nExit codes: 0 ok, 1 no, 2 usage, 65 data, 66 no input, 69 unavailable, 70 bug, 75 retry, 77 no permission, 78 config, 130 interrupted."
         );
         out
     }
@@ -565,6 +565,23 @@ impl Program {
             ),
         }
         Code::Usage.into()
+    }
+
+    /// Set the panic hook ([`on_panic`]) and parse the process's arguments:
+    /// the first line of a program's `main`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Program::parse`].
+    pub fn start(&self) -> Result<Args, ExitCode> {
+        on_panic(self.name);
+        self.parse()
+    }
+
+    /// Print `NAME: message` on stderr and return the code to exit with.
+    #[must_use]
+    pub fn fail(&self, code: Code, message: impl std::fmt::Display) -> ExitCode {
+        fail(self.name, code, message)
     }
 
     /// Parse the process's arguments.
@@ -590,9 +607,6 @@ impl Program {
             print!("{}", self.help(cmd));
             return Err(Code::Ok.into());
         }
-        if !self.commands.is_empty() && cmd.is_none() {
-            return Err(self.usage_error(None, "name a command", None));
-        }
         let mut reading = Reading {
             args: Args {
                 command: cmd.map(|c| c.name),
@@ -604,6 +618,9 @@ impl Program {
         let mut words = argv.into_iter();
         while let Some(word) = words.next() {
             self.word(cmd, &known, &mut reading, word, &mut words)?;
+        }
+        if !self.commands.is_empty() && cmd.is_none() {
+            return Err(self.usage_error(None, "name a command", None));
         }
         self.finish(cmd, reading)
     }
@@ -779,6 +796,111 @@ impl Program {
     }
 }
 
+/// What [`Program::front`] found on a command line whose commands read
+/// their own options.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Front {
+    /// A command of the program, and the words after it, for it to read.
+    Command {
+        /// The command's name.
+        name: &'static str,
+        /// The words after it, untouched.
+        rest: Vec<String>,
+        /// 0 quiet, 1 normal, 2 verbose and more, 4 debug, from the common
+        /// options given before the command.
+        verbosity: u8,
+    },
+    /// A word that is not one of the program's commands: the caller says
+    /// so with [`Program::unknown_command`], after anything it must check
+    /// first.
+    Unknown(String),
+}
+
+impl Program {
+    /// The front of a program whose commands read their own options (a
+    /// porcelain that dispatches): `--describe`, `-V`/`--version` and help
+    /// for the program; `-h`/`--help` after a command prints that command's
+    /// help; the common options before the command are read and dropped.
+    /// No command at all prints the help on stderr and exits 2.
+    ///
+    /// # Errors
+    ///
+    /// The exit code to end with, everything already printed.
+    pub fn front(&self, argv: &[String]) -> Result<Front, ExitCode> {
+        let mut words = argv.iter();
+        let mut reading = Reading::default();
+        while let Some(word) = words.next() {
+            match word.as_str() {
+                "--describe" => {
+                    println!("{}", self.describe());
+                    return Err(Code::Ok.into());
+                }
+                "-V" | "--version" => {
+                    println!("{} {}", self.name, self.version);
+                    return Err(Code::Ok.into());
+                }
+                "-h" | "--help" | "help" => {
+                    let topic = words
+                        .next()
+                        .and_then(|w| self.commands.iter().find(|c| c.name == w));
+                    print!("{}", self.help(topic));
+                    return Err(Code::Ok.into());
+                }
+                "-q" | "--quiet" => reading.quiet = true,
+                "-d" | "--debug" => reading.debug = true,
+                "--no-input" | "--no-color" => {}
+                w if w.starts_with("-v") && w.chars().skip(1).all(|c| c == 'v') => {
+                    let count = u8::try_from(w.len().saturating_sub(1)).unwrap_or(u8::MAX);
+                    reading.verbose = reading.verbose.saturating_add(count);
+                }
+                "--verbose" => reading.verbose = reading.verbose.saturating_add(1),
+                w if w.starts_with('-') => {
+                    let name = w.split('=').next().unwrap_or(w);
+                    let hint = closest(name.trim_start_matches('-'), COMMON.iter().map(|o| o.long))
+                        .map(|c| format!("did you mean --{c}?"));
+                    return Err(self.usage_error(None, &format!("unknown option {name}"), hint));
+                }
+                w => {
+                    let Some(cmd) = self.commands.iter().find(|c| c.name == w) else {
+                        return Ok(Front::Unknown(w.to_owned()));
+                    };
+                    let rest: Vec<String> = words.cloned().collect();
+                    if rest
+                        .iter()
+                        .take_while(|a| *a != "--")
+                        .any(|a| a == "-h" || a == "--help")
+                    {
+                        print!("{}", self.help(Some(cmd)));
+                        return Err(Code::Ok.into());
+                    }
+                    let parsed = self.finish(None, reading)?;
+                    return Ok(Front::Command {
+                        name: cmd.name,
+                        rest,
+                        verbosity: parsed.verbosity,
+                    });
+                }
+            }
+        }
+        eprint!("{}", self.help(None));
+        Err(Code::Usage.into())
+    }
+
+    /// Say that `word` is not a command, with the nearest one and any more
+    /// the caller has to say, and return 2.
+    #[must_use]
+    pub fn unknown_command(&self, word: &str, more: &str) -> ExitCode {
+        eprintln!("{}: unknown command '{word}'", self.name);
+        if let Some(c) = closest(word, self.commands.iter().map(|c| c.name)) {
+            eprintln!("hint: did you mean '{c}'?");
+        }
+        if !more.is_empty() {
+            eprintln!("{more}");
+        }
+        Code::Usage.into()
+    }
+}
+
 /// The state of one parse.
 #[derive(Default)]
 struct Reading {
@@ -864,6 +986,44 @@ mod tests {
         let d = P.describe();
         assert!(d.starts_with("{\"schema\": \"pubcli.describe/1\""));
         assert!(d.contains("\"--describe\""));
+    }
+
+    const FRONT: Program = Program {
+        name: "pub-y",
+        version: "1.0.0",
+        summary: "Y.",
+        usage: &["pub-y COMMAND"],
+        examples: &[],
+        options: &[],
+        operands: None,
+        commands: &[Cmd {
+            name: "read",
+            help: "Read.",
+            options: &[],
+            operands: None,
+            writes: None,
+        }],
+        writes: None,
+    };
+
+    fn front(words: &[&str]) -> Result<Front, ExitCode> {
+        FRONT.front(&words.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn the_front_hands_a_command_its_words() {
+        assert_eq!(
+            front(&["-v", "read", "--x=1", "y"]).unwrap(),
+            Front::Command {
+                name: "read",
+                rest: vec!["--x=1".to_owned(), "y".to_owned()],
+                verbosity: 2
+            }
+        );
+        assert_eq!(front(&["raed"]).unwrap(), Front::Unknown("raed".to_owned()));
+        assert!(front(&[]).is_err());
+        assert!(front(&["--zz"]).is_err());
+        assert!(front(&["read", "--help"]).is_err());
     }
 
     #[test]

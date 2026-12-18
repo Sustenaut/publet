@@ -201,8 +201,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
 /// What to say for a command this build does not have: it may be newer.
 pub(crate) fn unknown_command(command: &str) -> String {
     format!(
-        "unknown command: {command}\n\
-         This is pub {}. If {command} is a command of a newer release, install it:\n  {}\n\
+        "This is pub {}. If {command} is a command of a newer release, install it:\n  {}\n\
          (`pub help` lists this release's commands.)",
         version(),
         install_line("<release tag>"),

@@ -22,4 +22,4 @@ Feature: Lineage distinguishes revision from proposal
 
   Scenario: An unknown object is not found
     When I run "pub-lineage" on an object that is not in the store
-    Then the exit code is 3
+    Then the exit code is 66

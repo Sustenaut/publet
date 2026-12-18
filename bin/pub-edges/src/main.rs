@@ -100,11 +100,12 @@ fn targets(operands: &[String]) -> Vec<String> {
     targets
 }
 
-/// 66 when the corpus could not be read, 65 when what was read is wrong.
+/// 66 when the corpus could not be read; 1 when what was read breaks the
+/// protocol, a violation, as the conformance suite has it.
 fn load_code(e: &load::LoadError) -> Code {
     if matches!(e, load::LoadError::Io(_)) {
         Code::NoInput
     } else {
-        Code::Data
+        Code::No
     }
 }
