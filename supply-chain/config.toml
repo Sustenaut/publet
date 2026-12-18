@@ -52,7 +52,55 @@ audit-as-crates-io = false
 [policy.pub-divergence]
 audit-as-crates-io = false
 
+[policy.pub-edges]
+audit-as-crates-io = false
+
+[policy.pub-eval]
+audit-as-crates-io = false
+
+[policy.pub-index]
+audit-as-crates-io = false
+
+[policy.pub-lineage]
+audit-as-crates-io = false
+
+[policy.pub-lint]
+audit-as-crates-io = false
+
+[policy.pub-ls]
+audit-as-crates-io = false
+
 [policy.pub-merkle]
+audit-as-crates-io = false
+
+[policy.pub-migrate]
+audit-as-crates-io = false
+
+[policy.pub-person]
+audit-as-crates-io = false
+
+[policy.pub-proof]
+audit-as-crates-io = false
+
+[policy.pub-serve]
+audit-as-crates-io = false
+
+[policy.pub-settle]
+audit-as-crates-io = false
+
+[policy.pub-sign]
+audit-as-crates-io = false
+
+[policy.pub-store]
+audit-as-crates-io = false
+
+[policy.pub-sync]
+audit-as-crates-io = false
+
+[policy.pub-term]
+audit-as-crates-io = false
+
+[policy.pub-verify]
 audit-as-crates-io = false
 
 [policy.publet-algorithms]
