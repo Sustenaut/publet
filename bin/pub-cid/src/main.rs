@@ -6,7 +6,7 @@
 use std::io::Read as _;
 use std::process::ExitCode;
 
-use publet_args::{Code, Opt, Program, fail};
+use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg};
 
 const PROGRAM: Program = Program {
@@ -14,16 +14,22 @@ const PROGRAM: Program = Program {
     version: env!("CARGO_PKG_VERSION"),
     summary: "Emit the content identifier of an object read on stdin.",
     usage: &["pub-cid [--alg ALG] < object.cbor"],
-    examples: &["pub-cid < object.cbor", "pub-cid --alg sha2-256 < object.cbor"],
-    options: &[Opt::value("alg", "ALG", "the hash algorithm (default sha2-256)")],
+    examples: &[
+        "pub-cid < object.cbor",
+        "pub-cid --alg sha2-256 < object.cbor",
+    ],
+    options: &[Opt::value(
+        "alg",
+        "ALG",
+        "the hash algorithm (default sha2-256)",
+    )],
     operands: None,
     commands: &[],
     writes: None,
 };
 
 fn main() -> ExitCode {
-    publet_args::on_panic(PROGRAM.name);
-    let args = match PROGRAM.parse() {
+    let args = match PROGRAM.start() {
         Ok(args) => args,
         Err(code) => return code,
     };
@@ -31,13 +37,13 @@ fn main() -> ExitCode {
         None => HashAlg::Sha2_256,
         Some(id) => match HashAlg::from_id(id) {
             Some(a) => a,
-            None => return fail(PROGRAM.name, Code::Usage, format!("unknown hash algorithm: {id}")),
+            None => return PROGRAM.fail(Code::Usage, format!("unknown hash algorithm: {id}")),
         },
     };
 
     let mut input = Vec::new();
     if let Err(e) = std::io::stdin().read_to_end(&mut input) {
-        return fail(PROGRAM.name, Code::NoInput, format!("cannot read stdin: {e}"));
+        return PROGRAM.fail(Code::NoInput, format!("cannot read stdin: {e}"));
     }
 
     if let Err(err) = publet_core::cbor::decode(&input) {

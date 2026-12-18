@@ -8,27 +8,39 @@ use std::io::{BufRead as _, IsTerminal as _};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Operands, Opt, Program};
+use publet_core::Cid;
 use publet_graph::{check_in, load};
 
-const EXIT_FINDINGS: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_LOAD: u8 = 4;
+const PROGRAM: Program = Program {
+    name: "pub-lint",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Run the structural authoring tests on claims (Section 5.7); exit 1 when any fired.",
+    usage: &[
+        "pub-lint [--dir DIR] [CID...]",
+        "pub-lint [--dir DIR] < cids",
+    ],
+    examples: &[
+        "pub-lint --dir corpus pub:sha2-256:...",
+        "pub-ls --dir corpus | pub-lint --dir corpus",
+    ],
+    options: &[Opt::value("dir", "DIR", "the corpus directory (default .)")],
+    operands: Some(Operands {
+        metavar: "CID",
+        help: "a claim to test; read from stdin when none is given",
+        many: true,
+    }),
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut dir = PathBuf::from(".");
-    let mut targets: Vec<String> = Vec::new();
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            dir = PathBuf::from(v);
-        } else if arg.starts_with("--") {
-            eprintln!("unknown argument: {arg}");
-            eprintln!("usage: pub-lint [--dir=DIR] [CID...]");
-            return ExitCode::from(EXIT_USAGE);
-        } else {
-            targets.push(arg);
-        }
-    }
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let dir = PathBuf::from(args.value("dir").unwrap_or("."));
+    let mut targets = args.operands.clone();
 
     if targets.is_empty() && !std::io::stdin().is_terminal() {
         for line in std::io::stdin().lock().lines().map_while(Result::ok) {
@@ -39,20 +51,23 @@ fn main() -> ExitCode {
         }
     }
 
+    // Every target is a CID before the corpus is read: a bad command line is
+    // a usage error, whatever state the corpus is in.
+    let mut cids: Vec<Cid> = Vec::with_capacity(targets.len());
+    for target in targets {
+        let Ok(cid) = target.parse() else {
+            return PROGRAM.fail(Code::Usage, format!("not a CID: {target}"));
+        };
+        cids.push(cid);
+    }
+
     let graph = match load::from_dir(&dir) {
         Ok(g) => g,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_LOAD);
-        }
+        Err(e) => return PROGRAM.fail(load_code(&e), e),
     };
 
     let mut any = false;
-    for target in targets {
-        let Ok(cid) = target.parse() else {
-            eprintln!("not a CID: {target}");
-            return ExitCode::from(EXIT_USAGE);
-        };
+    for cid in cids {
         let Some(claim) = graph.prose_claim(&cid) else {
             continue;
         };
@@ -67,8 +82,17 @@ fn main() -> ExitCode {
     }
 
     if any {
-        ExitCode::from(EXIT_FINDINGS)
+        Code::No.into()
     } else {
         ExitCode::SUCCESS
+    }
+}
+
+/// 66 when the corpus could not be read, 65 when what was read is wrong.
+fn load_code(e: &load::LoadError) -> Code {
+    if matches!(e, load::LoadError::Io(_)) {
+        Code::NoInput
+    } else {
+        Code::Data
     }
 }

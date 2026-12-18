@@ -12,6 +12,7 @@ name = "pub-term"
 path = "src/main.rs"
 
 [dependencies]
+publet-args.workspace = true
 publet-graph.workspace = true
 
 [lints]

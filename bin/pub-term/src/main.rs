@@ -13,44 +13,50 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Operands, Opt, Program};
 use publet_graph::{RelationKind, load};
 
-const EXIT_NOT_FOUND: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_LOAD: u8 = 4;
+const PROGRAM: Program = Program {
+    name: "pub-term",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Resolve a term to the claims defining it (Section 9.1).",
+    usage: &[
+        "pub-term [--dir DIR] TERM...",
+        "pub-term [--dir DIR] --list",
+    ],
+    examples: &[
+        "pub-term --dir corpus emission",
+        "pub-term --dir corpus --list",
+    ],
+    options: &[
+        Opt::value("dir", "DIR", "the corpus directory (default .)"),
+        Opt::flag("list", "list every defined term"),
+    ],
+    operands: Some(Operands {
+        metavar: "TERM",
+        help: "a term to resolve",
+        many: true,
+    }),
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut dir = PathBuf::from(".");
-    let mut list = false;
-    let mut wanted: Vec<String> = Vec::new();
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            dir = PathBuf::from(v);
-        } else if arg == "--list" {
-            list = true;
-        } else if arg.starts_with("--") {
-            eprintln!("unknown argument: {arg}");
-            eprintln!("usage: pub-term [--dir=DIR] TERM...");
-            eprintln!("       pub-term [--dir=DIR] --list");
-            return ExitCode::from(EXIT_USAGE);
-        } else {
-            wanted.push(arg.to_lowercase());
-        }
-    }
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let dir = PathBuf::from(args.value("dir").unwrap_or("."));
+    let list = args.flag("list");
+    let wanted: Vec<String> = args.operands.iter().map(|t| t.to_lowercase()).collect();
 
     if !list && wanted.is_empty() {
-        eprintln!("usage: pub-term [--dir=DIR] TERM...");
-        eprintln!("       pub-term [--dir=DIR] --list");
-        return ExitCode::from(EXIT_USAGE);
+        return PROGRAM.fail(Code::Usage, "name a TERM, or give --list");
     }
 
     let graph = match load::from_dir(&dir) {
         Ok(g) => g,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_LOAD);
-        }
+        Err(e) => return PROGRAM.fail(load_code(&e), e),
     };
 
     let mut found = 0usize;
@@ -67,11 +73,12 @@ fn main() -> ExitCode {
     }
 
     if found == 0 && !list {
-        // Not an error in the sense of something being wrong: nobody has
-        // defined the term here yet, which is the ordinary state of a term
-        // in a graph that does not contain it.
-        eprintln!("no definition here for: {}", wanted.join(", "));
-        return ExitCode::from(EXIT_NOT_FOUND);
+        // Nobody has defined the term here yet: what was asked for is not
+        // there, which is 66 in the table.
+        return PROGRAM.fail(
+            Code::NoInput,
+            format!("no definition here for: {}", wanted.join(", ")),
+        );
     }
     ExitCode::SUCCESS
 }
@@ -79,4 +86,13 @@ fn main() -> ExitCode {
 /// Terms come from claim content and may carry quotes.
 fn escape(term: &str) -> String {
     term.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+/// 66 when the corpus could not be read, 65 when what was read is wrong.
+fn load_code(e: &load::LoadError) -> Code {
+    if matches!(e, load::LoadError::Io(_)) {
+        Code::NoInput
+    } else {
+        Code::Data
+    }
 }

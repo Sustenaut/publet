@@ -7,43 +7,49 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
+use publet_args::{Code, Opt, Program};
 use publet_net::{Node, router};
 use publet_store::Store;
 
-const EXIT_USAGE: u8 = 2;
-const EXIT_IO: u8 = 4;
+const PROGRAM: Program = Program {
+    name: "pub-serve",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Serve a store over the retrieval interface (Section 14.4).",
+    usage: &["pub-serve [--store FILE] [--bind ADDR]"],
+    examples: &[
+        "pub-serve",
+        "pub-serve --store objects.redb --bind 0.0.0.0:8787",
+    ],
+    options: &[
+        Opt::value("store", "FILE", "the store to serve (default objects.redb)"),
+        Opt::value(
+            "bind",
+            "ADDR",
+            "the address to listen on (default 127.0.0.1:8787)",
+        ),
+    ],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
 
 #[tokio::main]
 async fn main() -> ExitCode {
-    let mut store_path = std::path::PathBuf::from("objects.redb");
-    let mut bind = "127.0.0.1:8787".to_owned();
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--store=") {
-            store_path = std::path::PathBuf::from(v);
-        } else if let Some(v) = arg.strip_prefix("--bind=") {
-            v.clone_into(&mut bind);
-        } else {
-            eprintln!("unknown argument: {arg}");
-            eprintln!("usage: pub-serve [--store=FILE] [--bind=ADDR]");
-            return ExitCode::from(EXIT_USAGE);
-        }
-    }
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let store_path = std::path::PathBuf::from(args.value("store").unwrap_or("objects.redb"));
+    let bind = args.value("bind").unwrap_or("127.0.0.1:8787").to_owned();
 
     let store = match Store::open(&store_path) {
         Ok(s) => Arc::new(s),
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_IO);
-        }
+        Err(e) => return PROGRAM.fail(Code::NoInput, e),
     };
 
     let listener = match tokio::net::TcpListener::bind(&bind).await {
         Ok(l) => l,
-        Err(e) => {
-            eprintln!("cannot bind {bind}: {e}");
-            return ExitCode::from(EXIT_IO);
-        }
+        Err(e) => return PROGRAM.fail(Code::Unavailable, format!("cannot bind {bind}: {e}")),
     };
     match listener.local_addr() {
         Ok(addr) => eprintln!("serving {} on http://{addr}", store_path.display()),
@@ -51,8 +57,7 @@ async fn main() -> ExitCode {
     }
 
     if let Err(e) = axum::serve(listener, router(Node::new(store))).await {
-        eprintln!("server stopped: {e}");
-        return ExitCode::from(EXIT_IO);
+        return PROGRAM.fail(Code::Unavailable, format!("server stopped: {e}"));
     }
     ExitCode::SUCCESS
 }

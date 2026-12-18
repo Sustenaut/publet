@@ -9,55 +9,68 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Operands, Opt, Program};
 use publet_graph::{Lineage, load};
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_NOT_FOUND: u8 = 3;
+const PROGRAM: Program = Program {
+    name: "pub-lineage",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Emit the lineage containing an object (Section 6.1).",
+    usage: &["pub-lineage [--full | --authoritative] [--heads] [--dir DIR] CID"],
+    examples: &[
+        "pub-lineage --dir corpus pub:sha2-256:...",
+        "pub-lineage --full --heads --dir corpus pub:sha2-256:...",
+    ],
+    options: &[
+        Opt::value("dir", "DIR", "the corpus directory (default .)"),
+        Opt::flag(
+            "authoritative",
+            "follow only the author's own revisions (the default)",
+        ),
+        Opt::flag("full", "also follow third-party proposals to replace"),
+        Opt::flag("heads", "print only the lineage's heads"),
+    ],
+    operands: Some(Operands {
+        metavar: "CID",
+        help: "an object in the lineage",
+        many: false,
+    }),
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut dir = PathBuf::from(".");
-    let mut mode = Lineage::Authoritative;
-    let mut heads_only = false;
-    let mut target: Option<String> = None;
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let dir = PathBuf::from(args.value("dir").unwrap_or("."));
+    // The last of --full and --authoritative wins, as before.
+    let mode = args
+        .given()
+        .iter()
+        .rev()
+        .find_map(|(k, _)| match *k {
+            "full" => Some(Lineage::Full),
+            "authoritative" => Some(Lineage::Authoritative),
+            _ => None,
+        })
+        .unwrap_or(Lineage::Authoritative);
+    let heads_only = args.flag("heads");
 
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            dir = PathBuf::from(v);
-        } else if arg == "--full" {
-            mode = Lineage::Full;
-        } else if arg == "--authoritative" {
-            mode = Lineage::Authoritative;
-        } else if arg == "--heads" {
-            heads_only = true;
-        } else if arg.starts_with("--") {
-            eprintln!("unknown argument: {arg}");
-            eprintln!("usage: pub-lineage [--full|--authoritative] [--heads] [--dir=DIR] CID");
-            return ExitCode::from(EXIT_USAGE);
-        } else {
-            target = Some(arg);
-        }
-    }
-
-    let Some(target) = target else {
-        eprintln!("a CID is required");
-        return ExitCode::from(EXIT_USAGE);
+    let Some(target) = args.operands.first() else {
+        return PROGRAM.fail(Code::Usage, "a CID is required");
     };
     let Ok(cid) = target.parse() else {
-        eprintln!("not a CID: {target}");
-        return ExitCode::from(EXIT_USAGE);
+        return PROGRAM.fail(Code::Usage, format!("not a CID: {target}"));
     };
 
     let graph = match load::from_dir(&dir) {
         Ok(g) => g,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
-        }
+        Err(e) => return PROGRAM.fail(load_code(&e), e),
     };
     if graph.object(&cid).is_none() {
-        eprintln!("not in the graph: {cid}");
-        return ExitCode::from(EXIT_NOT_FOUND);
+        return PROGRAM.fail(Code::NoInput, format!("not in the graph: {cid}"));
     }
 
     let view = graph.lineage(&cid, mode);
@@ -70,4 +83,13 @@ fn main() -> ExitCode {
         println!("{member}");
     }
     ExitCode::SUCCESS
+}
+
+/// 66 when the corpus could not be read, 65 when what was read is wrong.
+fn load_code(e: &load::LoadError) -> Code {
+    if matches!(e, load::LoadError::Io(_)) {
+        Code::NoInput
+    } else {
+        Code::Data
+    }
 }
