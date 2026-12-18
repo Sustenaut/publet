@@ -15,63 +15,62 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use publet_algorithms::membership::Membership;
+use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg};
 use publet_eval::{
     Policy, class_of, evaluate, evidence_for, propagate, trust_edges, unverified_evidence,
 };
 use publet_graph::load;
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
+const PROGRAM: Program = Program {
+    name: "pub-index",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Resolve a subject under a declared policy (Section 13.3).",
+    usage: &["pub-index --policy CID [--class CLASS] [--dir DIR]"],
+    examples: &["pub-index --dir corpus --policy pub:sha2-256:..."],
+    options: &[
+        Opt::value("policy", "CID", "the policy to resolve under (required)"),
+        Opt::value("class", "CLASS", "only claims of this class"),
+        Opt::value("dir", "DIR", "the corpus directory (default .)"),
+    ],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut dir = PathBuf::from(".");
-    let mut policy_cid: Option<String> = None;
-    let mut class_filter: Option<String> = None;
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            dir = PathBuf::from(v);
-        } else if let Some(v) = arg.strip_prefix("--policy=") {
-            policy_cid = Some(v.to_owned());
-        } else if let Some(v) = arg.strip_prefix("--class=") {
-            class_filter = Some(v.to_owned());
-        } else {
-            eprintln!("unknown argument: {arg}");
-            eprintln!("usage: pub-index --policy=CID [--class=CLASS] [--dir=DIR]");
-            return ExitCode::from(EXIT_USAGE);
-        }
-    }
-
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let dir = PathBuf::from(args.value("dir").unwrap_or("."));
+    let policy_cid = args.value("policy").map(str::to_owned);
+    let class_filter = args.value("class").map(str::to_owned);
     // The caller supplies the policy. An index node that chose one for you
     // would be answering a different question from the one you asked.
     let Some(policy_cid) = policy_cid else {
         eprintln!("--policy is required: an index resolves under a declared");
         eprintln!("viewpoint, and there is no default viewpoint to fall back on");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
     let Ok(policy_cid) = policy_cid.parse::<Cid>() else {
         eprintln!("--policy must be a CID");
-        return ExitCode::from(EXIT_USAGE);
+        return Code::Usage.into();
     };
 
     let graph = match load::from_dir(&dir) {
         Ok(g) => g,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
-        }
+        Err(e) => return PROGRAM.fail(load_code(&e), e),
     };
 
     let Some(policy_object) = graph.object(&policy_cid) else {
-        eprintln!("the policy {policy_cid} is not in this store");
-        return ExitCode::from(EXIT_VIOLATION);
+        return PROGRAM.fail(Code::NoInput, format!("the policy {policy_cid} is not in this store"));
     };
     let policy = match Policy::from_object(policy_object) {
         Ok(p) => p,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         }
     };
 
@@ -124,4 +123,13 @@ fn main() -> ExitCode {
         );
     }
     ExitCode::SUCCESS
+}
+
+/// 66 when the corpus could not be read, 65 when what was read is wrong.
+fn load_code(e: &load::LoadError) -> Code {
+    if matches!(e, load::LoadError::Io(_)) {
+        Code::NoInput
+    } else {
+        Code::Data
+    }
 }

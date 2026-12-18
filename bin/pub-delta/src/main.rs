@@ -11,44 +11,60 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use publet_algorithms::membership::Membership;
+use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg, Object};
 use publet_domain::Generation;
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_IO: u8 = 4;
+const PROGRAM: Program = Program {
+    name: "pub-delta",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Apply generation records to a membership and verify the result.",
+    usage: &["pub-delta [--dir DIR] [--from N] [--member CID]..."],
+    examples: &[
+        "pub-delta --dir generations",
+        "pub-delta --dir generations --from 3 --member pub:sha2-256:...",
+    ],
+    options: &[
+        Opt::value(
+            "dir",
+            "DIR",
+            "the directory of generation records (default .)",
+        ),
+        Opt::value(
+            "from",
+            "N",
+            "the generation the starting membership is at (default 0)",
+        ),
+        Opt::value("member", "CID", "a member of the starting membership").many(),
+    ],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut dir = PathBuf::from(".");
-    let mut from = 0u64;
-    let mut start: Vec<String> = Vec::new();
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            dir = PathBuf::from(v);
-        } else if let Some(v) = arg.strip_prefix("--from=") {
-            if let Ok(n) = v.parse() {
-                from = n;
-            } else {
-                eprintln!("--from must be a generation index");
-                return ExitCode::from(EXIT_USAGE);
-            }
-        } else if let Some(v) = arg.strip_prefix("--member=") {
-            start.push(v.to_owned());
-        } else {
-            eprintln!("unknown argument: {arg}");
-            eprintln!("usage: pub-delta [--dir=DIR] [--from=N] [--member=CID]...");
-            return ExitCode::from(EXIT_USAGE);
-        }
-    }
-
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let dir = PathBuf::from(args.value("dir").unwrap_or("."));
+    let from: u64 = match args.value("from").map(str::parse) {
+        None => 0,
+        Some(Ok(n)) => n,
+        Some(Err(_)) => return PROGRAM.fail(Code::Usage, "--from must be a generation index"),
+    };
+    let start: Vec<String> = args
+        .values("member")
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
     let mut records = Vec::new();
     let mut held: Vec<(Cid, Vec<u8>)> = Vec::new();
     let entries = match std::fs::read_dir(&dir) {
         Ok(e) => e,
         Err(e) => {
             eprintln!("cannot read {}: {e}", dir.display());
-            return ExitCode::from(EXIT_IO);
+            return Code::NoInput.into();
         }
     };
     let mut paths: Vec<PathBuf> = entries
@@ -77,7 +93,7 @@ fn main() -> ExitCode {
             Some(Ok(g)) => records.push((g, cid)),
             Some(Err(e)) => {
                 eprintln!("{e}");
-                return ExitCode::from(EXIT_VIOLATION);
+                return Code::No.into();
             }
         }
     }
@@ -93,13 +109,13 @@ fn main() -> ExitCode {
         }
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         }
     }
     let records: Vec<Generation> = records.into_iter().map(|(g, _)| g).collect();
     if records.is_empty() {
         eprintln!("no generation records found in {}", dir.display());
-        return ExitCode::from(EXIT_VIOLATION);
+        return Code::No.into();
     }
 
     let membership = Membership::new(start);
@@ -115,7 +131,7 @@ fn main() -> ExitCode {
         }
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }

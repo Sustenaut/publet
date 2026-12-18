@@ -9,47 +9,56 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg, Object};
 use publet_settle::{Bounty, Ledger as _, NullLedger, Prohibition};
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_IO: u8 = 4;
-
-fn usage() -> ExitCode {
-    eprintln!(
-        "usage: pub-settle --prohibitions\n\
-         \x20      pub-settle --bounty=FILE\n\
-         \x20      pub-settle --settle=FILE [--qualifying=CID]..."
-    );
-    ExitCode::from(EXIT_USAGE)
-}
+const PROGRAM: Program = Program {
+    name: "pub-settle",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "The settlement layer's command-line surface (Section 12).",
+    usage: &[
+        "pub-settle --prohibitions",
+        "pub-settle --bounty FILE",
+        "pub-settle --settle FILE [--qualifying CID]...",
+    ],
+    examples: &[
+        "pub-settle --prohibitions",
+        "pub-settle --bounty bounty.cbor",
+    ],
+    options: &[
+        Opt::flag(
+            "prohibitions",
+            "list what settlement may never do, as JSON lines",
+        ),
+        Opt::value("bounty", "FILE", "read a bounty object and print its terms"),
+        Opt::value(
+            "settle",
+            "FILE",
+            "settle a bounty (refused: no ledger is configured)",
+        ),
+        Opt::value("qualifying", "CID", "a qualifying contribution to settle").many(),
+    ],
+    operands: None,
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut prohibitions = false;
-    let mut bounty: Option<PathBuf> = None;
-    let mut settle: Option<PathBuf> = None;
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let prohibitions = args.flag("prohibitions");
+    let bounty = args.value("bounty").map(PathBuf::from);
+    let settle = args.value("settle").map(PathBuf::from);
     let mut qualifying: Vec<Cid> = Vec::new();
-
-    for arg in std::env::args().skip(1) {
-        if arg == "--prohibitions" {
-            prohibitions = true;
-        } else if let Some(v) = arg.strip_prefix("--bounty=") {
-            bounty = Some(PathBuf::from(v));
-        } else if let Some(v) = arg.strip_prefix("--settle=") {
-            settle = Some(PathBuf::from(v));
-        } else if let Some(v) = arg.strip_prefix("--qualifying=") {
-            let Ok(cid) = v.parse() else {
-                eprintln!("not a CID: {v}");
-                return ExitCode::from(EXIT_USAGE);
-            };
-            qualifying.push(cid);
-        } else {
-            eprintln!("unknown argument: {arg}");
-            return usage();
-        }
+    for v in args.values("qualifying") {
+        let Ok(cid) = v.parse() else {
+            return PROGRAM.fail(Code::Usage, format!("not a CID: {v}"));
+        };
+        qualifying.push(cid);
     }
-
     if prohibitions {
         for prohibition in Prohibition::all() {
             println!(
@@ -62,14 +71,17 @@ fn main() -> ExitCode {
     }
 
     let Some(path) = bounty.or(settle.clone()) else {
-        return usage();
+        return PROGRAM.fail(
+            Code::Usage,
+            "give --prohibitions, --bounty FILE or --settle FILE",
+        );
     };
 
     let bytes = match std::fs::read(&path) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("cannot read {}: {e}", path.display());
-            return ExitCode::from(EXIT_IO);
+            return Code::NoInput.into();
         }
     };
     let cid = Cid::of(&bytes, HashAlg::Sha2_256);
@@ -77,7 +89,7 @@ fn main() -> ExitCode {
         Ok(v) => v,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         }
     };
 
@@ -85,7 +97,7 @@ fn main() -> ExitCode {
         Ok(b) => b,
         Err(e) => {
             eprintln!("{e}");
-            return ExitCode::from(EXIT_VIOLATION);
+            return Code::No.into();
         }
     };
 
@@ -107,7 +119,7 @@ fn main() -> ExitCode {
         Ok(_) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("{e}");
-            ExitCode::from(EXIT_VIOLATION)
+            Code::No.into()
         }
     }
 }
