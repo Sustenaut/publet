@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "pub follows the pub* command-line rules through publet-args: a command it does not have exits 2 (was 1) and names the nearest one; pub --help, pub -h and pub COMMAND --help print help on stdout and exit 0; pub --version and -V print pub VERSION on one line (an unreleased build adds +unreleased and where it was built from), and pub version gives the detail --version gave; pub --describe prints its commands as pubcli.describe/1; -q, -v, -d, --no-input and --no-color are accepted before the command; a panic exits 70"
-}

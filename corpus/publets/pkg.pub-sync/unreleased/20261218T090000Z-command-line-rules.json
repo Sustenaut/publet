@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "Follows the pub* command-line rules through publet-args: -h/--help on stdout, -V/--version as one line, --describe (pubcli.describe/1), the common options -q, -v, -d, --no-input and --no-color, options as --name VALUE or --name=VALUE, an unknown or abbreviated option exits 2 naming the nearest one, failures print as NAME: message, and a panic exits 70; a peer that cannot be reached exits 69 and a store that cannot be opened 66 (both were 4); --from and --to that are not numbers are usage errors (--from was read as 0); the domain may also be given as the operand"
-}
