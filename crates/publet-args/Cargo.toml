@@ -7,12 +7,23 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/publet-args"
 keywords = ["cli", "publet"]
 categories = ["command-line-interface"]
 include = ["/src/**/*.rs", "/README.md", "/LICENSE"]
 
+[package.metadata.docs.rs]
+# Link every item in the rendered source to its definition (docs.rs builds
+# with nightly rustdoc, which has the flag).
+rustdoc-args = ["--generate-link-to-definition"]
+all-features = true
+
 # None, on purpose: every publet program links this crate.
 [dependencies]
+
+# Tests only: none reaches a program that links this crate.
+[dev-dependencies]
+proptest = "1"
 
 [lints]
 workspace = true

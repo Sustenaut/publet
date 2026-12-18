@@ -31,17 +31,141 @@
 //! }
 //! ```
 //!
+//! # Overview
+//!
 //! What the program gets from it, and does not write itself:
 //!
-//! - `--x VAL` and `--x=VAL`; no abbreviations; an unknown option or command
-//!   is a usage error (exit 2) with "did you mean" when one is close;
-//! - `-h`/`--help` anywhere on the line prints help on stdout and exits 0,
-//!   examples first; `-V`/`--version` prints `NAME VERSION`;
-//! - `--describe` prints the program as `pubcli.describe/1` JSON;
+//! - Values as `--x VAL` and `--x=VAL`, with no abbreviations.
+//! - An unknown option or command is a usage error (exit 2), with "did you
+//!   mean" when one is close.
+//! - `-h`/`--help` anywhere on the line prints help on stdout, examples
+//!   first, and exits 0.
+//! - `-V`/`--version` prints `NAME VERSION`.
+//! - `--describe` prints the program as `pubcli.describe/1` JSON.
 //! - `-q`, `-v` (repeatable), `-d`, `--no-input` and `--no-color` are
-//!   accepted everywhere and read into [`Args`]; `PUB_VERBOSITY` sets the
-//!   level when no option does;
-//! - every failure printed as `NAME: message` on stderr.
+//!   accepted everywhere and read into [`Args`]. `PUB_VERBOSITY` sets the
+//!   level when no option does.
+//! - Every failure is printed as `NAME: message` on stderr.
+//!
+//! A program's own exit codes come from the one table in [`Code`]: 0 ok,
+//! 1 no, 2 usage, 65 data, 66 no input, 69 unavailable, 70 bug, 75 retry,
+//! 77 no permission, 78 config (130, interrupted, comes from the shell). A
+//! panic exits 70 through [`on_panic`], which [`Program::start`] sets.
+//!
+//! The rest of this page is:
+//!
+//! * [Examples](#examples): a program with commands, and one that dispatches.
+//! * [Why this crate?](#why-this-crate): why publet does not use a general
+//!   argument parser.
+//! * [Related crates](#related-crates): what was considered instead, and why not.
+//! * [Crate features](#crate-features), [Minimum Rust version](#minimum-rust-version)
+//!   and [Versioning](#versioning).
+//!
+//! # Examples
+//!
+//! ## Example: a program with commands
+//!
+//! Each command names its own options and what it writes; `--check` (for
+//! local writes) or `--dry-run` and `--yes` (for remote ones) come with it.
+//!
+//! ```
+//! use publet_args::{Cmd, Opt, Operands, Program, Writes};
+//!
+//! const PROGRAM: Program = Program {
+//!     name: "pub-shelf",
+//!     version: "1.0.0",
+//!     summary: "Keep objects on a shelf.",
+//!     usage: &["pub-shelf add FILE...", "pub-shelf list"],
+//!     examples: &["pub-shelf add a.cbor b.cbor"],
+//!     options: &[Opt::value("shelf", "DIR", "the shelf to use")],
+//!     operands: None,
+//!     commands: &[
+//!         Cmd {
+//!             name: "add",
+//!             help: "put objects on the shelf",
+//!             options: &[],
+//!             operands: Some(Operands { metavar: "FILE", help: "an object", many: true }),
+//!             writes: Some(Writes::Local),
+//!         },
+//!         Cmd { name: "list", help: "list the shelf", options: &[], operands: None, writes: None },
+//!     ],
+//!     writes: None,
+//! };
+//!
+//! let argv = ["add", "--check", "--shelf=/tmp/s", "a.cbor", "b.cbor"].map(String::from);
+//! let args = PROGRAM.parse_from(argv).unwrap();
+//! assert_eq!(args.command, Some("add"));
+//! assert!(args.flag("check"));
+//! assert_eq!(args.value("shelf"), Some("/tmp/s"));
+//! assert_eq!(args.operands, ["a.cbor", "b.cbor"]);
+//! ```
+//!
+//! ## Example: a program that dispatches
+//!
+//! A porcelain whose commands read their own options takes the front of the
+//! line with [`Program::front`] and hands the rest on.
+//!
+//! ```
+//! use publet_args::{Cmd, Front, Program};
+//!
+//! const PUB: Program = Program {
+//!     name: "pub",
+//!     version: "1.0.0",
+//!     summary: "Read and write publets.",
+//!     usage: &["pub COMMAND ..."],
+//!     examples: &["pub read CID"],
+//!     options: &[],
+//!     operands: None,
+//!     commands: &[Cmd { name: "read", help: "print an object", options: &[], operands: None, writes: None }],
+//!     writes: None,
+//! };
+//!
+//! let argv: Vec<String> = ["read", "--raw", "CID"].map(String::from).to_vec();
+//! let Ok(Front::Command { name, rest, .. }) = PUB.front(&argv) else { unreachable!() };
+//! assert_eq!((name, rest.len()), ("read", 2));
+//! ```
+//!
+//! # Why this crate?
+//!
+//! The pub* command-line rules fix the surface every program shows: the
+//! option spellings, help on stdout with examples first, `NAME VERSION`,
+//! the `pubcli.describe/1` document that `pubcli check` reads, and one exit
+//! table. A general parser gives none of these by itself. Each program would
+//! configure it to the same shape 27 times, and a dependency in every
+//! program is one more crate to vouch for in `cargo vet`. This crate is that
+//! shape once, in one file with no dependencies.
+//!
+//! It is not the pubcli crate on purpose: publet's programs follow the
+//! contract by hand and `pubcli check` verifies them from outside, so a
+//! pubcli release never forces a publet release.
+//!
+//! # Related crates
+//!
+//! Each was checked at the version shown.
+//!
+//! | Crate | What it is | Why not here |
+//! |---|---|---|
+//! | [`clap`](https://crates.io/crates/clap) 4.6.10 | Full-featured parser, derive or builder | Abbreviations, help layout, exit code 2 for help errors and its own `--version` output all need overriding to meet the rules, and it brings several crates into every program. |
+//! | [`lexopt`](https://crates.io/crates/lexopt) 0.3.2 | Minimal pedantic tokenizer | Close in spirit, but only splits words: help, `--describe`, suggestions and exit codes would still be written here. |
+//! | [`pico-args`](https://crates.io/crates/pico-args) 0.5.0 | Tiny ad-hoc parser | No list of options to print help or `--describe` from, and unknown options are found only if the program asks. |
+//! | [`argh`](https://crates.io/crates/argh) 0.1.19 | Derive parser after Fuchsia's conventions | Its conventions (help on `--help` only, its own error text) differ from the rules, and it needs proc-macro crates. |
+//!
+//! # Crate features
+//!
+//! None. Everything in the crate is always available.
+//!
+//! # Minimum Rust version
+//!
+//! This crate requires Rust 1.98 (the workspace's `rust-version`); CI builds
+//! it there. The minimum may rise in a release that bumps the minor version,
+//! and never in a patch release.
+//!
+//! # Versioning
+//!
+//! Versions follow Cargo's convention: below 1.0, a breaking change bumps the
+//! minor version (`0.6.x` to `0.7.0`) and anything compatible bumps the
+//! patch. Changes are listed in the repository's release notes for the
+//! `publet-args` package.
 
 use std::fmt::Write as _;
 use std::process::ExitCode;
@@ -49,7 +173,7 @@ use std::process::ExitCode;
 /// The exit codes of the pub* command-line rules (CLI-03), and no other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Code {
-    /// 0: done; the check passed.
+    /// 0: done, or the check passed.
     Ok = 0,
     /// 1: the answer is no: a violation, findings, the thing asked for failed.
     No = 1,
@@ -63,7 +187,7 @@ pub enum Code {
     Unavailable = 69,
     /// 70: the program's own fault.
     Bug = 70,
-    /// 75: temporary; try again.
+    /// 75: a temporary failure, worth trying again.
     Retry = 75,
     /// 77: a permission is missing, or a prompt was needed with no terminal.
     NoPermission = 77,
@@ -73,6 +197,15 @@ pub enum Code {
 
 impl Code {
     /// The code's name in the table.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_args::Code;
+    ///
+    /// assert_eq!(Code::NoInput.name(), "no-input");
+    /// assert_eq!(Code::NoInput as u8, 66);
+    /// ```
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -112,6 +245,18 @@ const TABLE: &[(u8, &str)] = &[
 ];
 
 /// Print `NAME: message` on stderr and return the code to exit with.
+///
+/// # Examples
+///
+/// ```no_run
+/// use std::process::ExitCode;
+/// use publet_args::{Code, fail};
+///
+/// fn main() -> ExitCode {
+///     // Prints "pub-demo: object.cbor: not found" on stderr.
+///     fail("pub-demo", Code::NoInput, "object.cbor: not found")
+/// }
+/// ```
 #[must_use]
 pub fn fail(name: &str, code: Code, message: impl std::fmt::Display) -> ExitCode {
     eprintln!("{name}: {message}");
@@ -135,6 +280,15 @@ pub struct Opt {
 
 impl Opt {
     /// An option that takes no value.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_args::Opt;
+    ///
+    /// const STRICT: Opt = Opt::flag("strict", "refuse warnings");
+    /// assert_eq!(STRICT.metavar, None);
+    /// ```
     #[must_use]
     pub const fn flag(long: &'static str, help: &'static str) -> Self {
         Opt {
@@ -147,6 +301,15 @@ impl Opt {
     }
 
     /// An option that takes a value.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_args::Opt;
+    ///
+    /// const ALG: Opt = Opt::value("alg", "ALG", "the hash algorithm");
+    /// assert_eq!(ALG.metavar, Some("ALG"));
+    /// ```
     #[must_use]
     pub const fn value(long: &'static str, metavar: &'static str, help: &'static str) -> Self {
         Opt {
@@ -159,6 +322,15 @@ impl Opt {
     }
 
     /// The same option, repeatable.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_args::Opt;
+    ///
+    /// const TAG: Opt = Opt::value("tag", "TAG", "a tag to add").many();
+    /// assert!(TAG.repeatable);
+    /// ```
     #[must_use]
     pub const fn many(self) -> Self {
         Opt {
@@ -168,6 +340,15 @@ impl Opt {
     }
 
     /// The same option, with its reserved short letter.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_args::Opt;
+    ///
+    /// const OUTPUT: Opt = Opt::value("output", "FILE", "where to write").short('o');
+    /// assert_eq!(OUTPUT.short, Some('o'));
+    /// ```
     #[must_use]
     pub const fn short(self, letter: char) -> Self {
         Opt {
@@ -238,7 +419,7 @@ pub struct Program {
     pub options: &'static [Opt],
     /// Its operands, when it has no commands.
     pub operands: Option<Operands>,
-    /// Its commands; empty for a program that is one command.
+    /// Its commands, empty for a program that is one command.
     pub commands: &'static [Cmd],
     /// What it writes, when it has no commands.
     pub writes: Option<Writes>,
@@ -322,12 +503,61 @@ pub struct Args {
 
 impl Args {
     /// Whether the flag `long` was given.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// let args = PROGRAM.parse_from(words(&["--strict", "object.cbor"])).unwrap();
+    /// assert!(args.flag("strict"));
+    /// ```
     #[must_use]
     pub fn flag(&self, long: &str) -> bool {
         self.given.iter().any(|(k, _)| *k == long)
     }
 
     /// The last value given for `long`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// let args = PROGRAM.parse_from(words(&["--alg", "sha2-384", "object.cbor"])).unwrap();
+    /// assert_eq!(args.value("alg"), Some("sha2-384"));
+    /// assert_eq!(args.value("tag"), None);
+    /// ```
     #[must_use]
     pub fn value(&self, long: &str) -> Option<&str> {
         self.given
@@ -338,6 +568,30 @@ impl Args {
     }
 
     /// Every value given for `long`, in order.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// let args = PROGRAM.parse_from(words(&["--tag=a", "--tag", "b", "object.cbor"])).unwrap();
+    /// assert_eq!(args.values("tag"), ["a", "b"]);
+    /// ```
     #[must_use]
     pub fn values(&self, long: &str) -> Vec<&str> {
         self.given
@@ -349,6 +603,30 @@ impl Args {
 
     /// The options given, in order, as (name, value): for a program whose
     /// meaning depends on the order of its options.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// let args = PROGRAM.parse_from(words(&["--strict", "--alg=sha2-256", "x.cbor"])).unwrap();
+    /// assert_eq!(args.given().len(), 2);
+    /// ```
     #[must_use]
     pub fn given(&self) -> &[(&'static str, Option<String>)] {
         &self.given
@@ -462,6 +740,31 @@ impl Program {
     }
 
     /// The `pubcli.describe/1` document.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// let doc = PROGRAM.describe();
+    /// assert!(doc.contains("\"pubcli.describe/1\""));
+    /// assert!(doc.contains("--alg"));
+    /// ```
     #[must_use]
     pub fn describe(&self) -> String {
         let mut top: Vec<Opt> = COMMON.to_vec();
@@ -507,6 +810,31 @@ impl Program {
     }
 
     /// The help text, for the program or one of its commands.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// let help = PROGRAM.help(None);
+    /// assert!(help.contains("pub-demo --alg=sha2-256 object.cbor"));
+    /// assert!(help.contains("--alg"));
+    /// ```
     #[must_use]
     pub fn help(&self, cmd: Option<&Cmd>) -> String {
         let mut out = String::new();
@@ -573,12 +901,70 @@ impl Program {
     /// # Errors
     ///
     /// As [`Program::parse`].
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// # fn main() -> std::process::ExitCode {
+    /// let args = match PROGRAM.start() {
+    ///     Ok(args) => args,
+    ///     Err(code) => return code,
+    /// };
+    /// # let _ = args;
+    /// # std::process::ExitCode::SUCCESS
+    /// # }
+    /// ```
     pub fn start(&self) -> Result<Args, ExitCode> {
         on_panic(self.name);
         self.parse()
     }
 
     /// Print `NAME: message` on stderr and return the code to exit with.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// # fn main() -> std::process::ExitCode {
+    /// use publet_args::Code;
+    ///
+    /// // Prints "pub-demo: the corpus is not valid" on stderr.
+    /// PROGRAM.fail(Code::Data, "the corpus is not valid")
+    /// # }
+    /// ```
     #[must_use]
     pub fn fail(&self, code: Code, message: impl std::fmt::Display) -> ExitCode {
         fail(self.name, code, message)
@@ -590,6 +976,36 @@ impl Program {
     ///
     /// The exit code to end with: 0 after help, `--version` or `--describe`,
     /// 2 after a usage error, both already printed.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// # fn main() -> std::process::ExitCode {
+    /// let args = match PROGRAM.parse() {
+    ///     Ok(args) => args,
+    ///     Err(code) => return code,
+    /// };
+    /// # let _ = args;
+    /// # std::process::ExitCode::SUCCESS
+    /// # }
+    /// ```
     pub fn parse(&self) -> Result<Args, ExitCode> {
         self.parse_from(std::env::args().skip(1))
     }
@@ -599,6 +1015,33 @@ impl Program {
     /// # Errors
     ///
     /// As [`Program::parse`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use publet_args::{Opt, Operands, Program};
+    /// # const PROGRAM: Program = Program {
+    /// #     name: "pub-demo",
+    /// #     version: "1.0.0",
+    /// #     summary: "Show how a publet program behaves.",
+    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    /// #     options: &[
+    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
+    /// #         Opt::flag("strict", "refuse warnings"),
+    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
+    /// #     ],
+    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    /// #     commands: &[],
+    /// #     writes: None,
+    /// # };
+    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// let args = PROGRAM.parse_from(words(&["--alg=sha2-384", "object.cbor"])).unwrap();
+    /// assert_eq!(args.operands, ["object.cbor"]);
+    ///
+    /// // An unknown option is a usage error (exit 2), printed on stderr.
+    /// assert!(PROGRAM.parse_from(words(&["--algo=x", "object.cbor"])).is_err());
+    /// ```
     pub fn parse_from(&self, argv: impl IntoIterator<Item = String>) -> Result<Args, ExitCode> {
         let argv: Vec<String> = argv.into_iter().collect();
         let help = self.early(&argv)?;
@@ -818,14 +1261,41 @@ pub enum Front {
 
 impl Program {
     /// The front of a program whose commands read their own options (a
-    /// porcelain that dispatches): `--describe`, `-V`/`--version` and help
-    /// for the program; `-h`/`--help` after a command prints that command's
-    /// help; the common options before the command are read and dropped.
-    /// No command at all prints the help on stderr and exits 2.
+    /// porcelain that dispatches). It answers `--describe`, `-V`/`--version`
+    /// and help for the program. `-h`/`--help` after a command prints that
+    /// command's help. The common options before the command are read and
+    /// dropped. No command at all prints the help on stderr and exits 2.
     ///
     /// # Errors
     ///
     /// The exit code to end with, everything already printed.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_args::{Cmd, Front, Program};
+    ///
+    /// const PUB: Program = Program {
+    ///     name: "pub",
+    ///     version: "1.0.0",
+    ///     summary: "Read and write publets.",
+    ///     usage: &["pub COMMAND ..."],
+    ///     examples: &["pub read CID"],
+    ///     options: &[],
+    ///     operands: None,
+    ///     commands: &[Cmd { name: "read", help: "print an object", options: &[], operands: None, writes: None }],
+    ///     writes: None,
+    /// };
+    ///
+    /// let argv: Vec<String> = ["-v", "read", "CID"].map(String::from).to_vec();
+    /// match PUB.front(&argv) {
+    ///     Ok(Front::Command { name, rest, .. }) => {
+    ///         assert_eq!(name, "read");
+    ///         assert_eq!(rest, ["CID"]);
+    ///     }
+    ///     _ => unreachable!(),
+    /// }
+    /// ```
     pub fn front(&self, argv: &[String]) -> Result<Front, ExitCode> {
         let mut words = argv.iter();
         let mut reading = Reading::default();
@@ -888,6 +1358,27 @@ impl Program {
 
     /// Say that `word` is not a command, with the nearest one and any more
     /// the caller has to say, and return 2.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_args::{Cmd, Program};
+    ///
+    /// const PUB: Program = Program {
+    ///     name: "pub",
+    ///     version: "1.0.0",
+    ///     summary: "Read and write publets.",
+    ///     usage: &["pub COMMAND ..."],
+    ///     examples: &["pub read CID"],
+    ///     options: &[],
+    ///     operands: None,
+    ///     commands: &[Cmd { name: "read", help: "print an object", options: &[], operands: None, writes: None }],
+    ///     writes: None,
+    /// };
+    ///
+    /// // Prints "pub: unknown command 'raed'" and "hint: did you mean 'read'?".
+    /// let _code = PUB.unknown_command("raed", "");
+    /// ```
     #[must_use]
     pub fn unknown_command(&self, word: &str, more: &str) -> ExitCode {
         eprintln!("{}: unknown command '{word}'", self.name);
@@ -925,12 +1416,27 @@ enum Place {
 
 /// Make a panic end the program with 70 (the program's own fault) and one
 /// line on stderr, instead of Rust's 101, which is not in the table.
+///
+/// # Examples
+///
+/// ```no_run
+/// use publet_args::on_panic;
+///
+/// on_panic("pub-demo");
+/// // From here a panic prints "pub-demo: internal error, please report: ..."
+/// // and exits 70.
+/// ```
 pub fn on_panic(name: &'static str) {
     std::panic::set_hook(Box::new(move |info| {
         eprintln!("{name}: internal error, please report: {info}");
         std::process::exit(Code::Bug as i32);
     }));
 }
+
+/// The README's examples, run as tests without being rendered twice.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
@@ -962,6 +1468,7 @@ mod tests {
 
     #[test]
     fn both_forms_of_a_value() {
+        // covers: publet_args::Program::parse_from, publet_args::Args::value
         assert_eq!(parse(&["--dir=a"]).unwrap().value("dir"), Some("a"));
         assert_eq!(parse(&["--dir", "b", "c"]).unwrap().value("dir"), Some("b"));
         assert_eq!(parse(&["--dir", "b", "c"]).unwrap().operands, vec!["c"]);
@@ -969,12 +1476,14 @@ mod tests {
 
     #[test]
     fn no_abbreviations() {
+        // covers: publet_args::Program::parse_from
         assert!(parse(&["--di=a"]).is_err());
         assert!(parse(&["--ful"]).is_err());
     }
 
     #[test]
     fn common_options() {
+        // covers: publet_args::Program::parse_from, publet_args::Args::flag
         let a = parse(&["-vv", "--no-input", "--full"]).unwrap();
         assert_eq!(a.verbosity, 3);
         assert!(a.no_input && a.flag("full"));
@@ -983,6 +1492,7 @@ mod tests {
 
     #[test]
     fn describe_is_json_shaped() {
+        // covers: publet_args::Program::describe
         let d = P.describe();
         assert!(d.starts_with("{\"schema\": \"pubcli.describe/1\""));
         assert!(d.contains("\"--describe\""));
@@ -1012,6 +1522,7 @@ mod tests {
 
     #[test]
     fn the_front_hands_a_command_its_words() {
+        // covers: publet_args::Program::front
         assert_eq!(
             front(&["-v", "read", "--x=1", "y"]).unwrap(),
             Front::Command {
@@ -1028,7 +1539,26 @@ mod tests {
 
     #[test]
     fn suggestions() {
+        // covers: publet_args::closest
         assert_eq!(closest("dri", ["dir", "full"].into_iter()), Some("dir"));
         assert_eq!(closest("zzzzzz", ["dir", "full"].into_iter()), None);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn any_words_parse_without_panicking(words in proptest::collection::vec(".{0,12}", 0..8)) {
+            // covers: publet_args::Program::parse_from, publet_args::Program::front
+            let _ = P.parse_from(words.clone());
+            let _ = FRONT.front(&words);
+        }
+
+        #[test]
+        fn both_forms_of_any_value_agree(v in "[^-][^\\x00]{0,16}") {
+            // covers: publet_args::Program::parse_from, publet_args::Args::value
+            let joined = P.parse_from([format!("--dir={v}")]).unwrap();
+            let apart = P.parse_from(["--dir".to_owned(), v.clone()]).unwrap();
+            proptest::prop_assert_eq!(joined.value("dir"), Some(v.as_str()));
+            proptest::prop_assert_eq!(apart.value("dir"), Some(v.as_str()));
+        }
     }
 }
