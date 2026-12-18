@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-cli 0.6.1 is released as v0.6.1 from commit 6c177ddaed271257ca07e1d98ef76c35c8065ec0.",
+      "content": "publet-cli 0.7.0 is released as v0.7.0 from commit 8d33cfb3c3887067f768ff815d6ba493105f98b7.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub",
-            "0.6.1",
+            "0.7.0",
             "pub --version",
-            "pub 0.6.1",
-            "v0.6.1",
-            "6c177ddaed271257ca07e1d98ef76c35c8065ec0"
+            "pub 0.7.0",
+            "v0.7.0",
+            "8d33cfb3c3887067f768ff815d6ba493105f98b7"
           ]
         ]
       },
-      "scope": "the published release v0.6.1 of publet-cli",
+      "scope": "the published release v0.7.0 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "6c177ddaed271257ca07e1d98ef76c35c8065ec0"
+          "revision": "8d33cfb3c3887067f768ff815d6ba493105f98b7"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-cli 0.6.1 was released on 2026-12-16 from commit 6c177ddaed271257ca07e1d98ef76c35c8065ec0 with these changes.",
+      "content": "publet-cli 0.7.0 was released on 2026-12-18 from commit 8d33cfb3c3887067f768ff815d6ba493105f98b7 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,37 @@
         ],
         "rows": [
           [
-            "added",
-            "PUB_SIGNER: a workspace whose key a KMS holds now signs what pub build --sign, pub publish, a domain snapshot and pub make-public sign. pub runs the program at the absolute path PUB_SIGNER names, hands it the request pub sign --prepare would print on stdin, reads the signature in hexadecimal from stdout, and stores the sig object only once it verifies against the key and the object. Without PUB_SIGNER, those commands say how to set it"
+            "internal",
+            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
           ],
           [
-            "added",
-            "PUB_SIGNER reads the object it is asked to sign: pub writes to the program's stdin the request pub sign --prepare would print, with one more field, target, the object's canonical bytes in base64, so the signer can check what it signs"
+            "changed",
+            "pub follows the pub* command-line rules through publet-args: a command it does not have exits 2 (was 1) and names the nearest one; pub --help, pub -h and pub COMMAND --help print help on stdout and exit 0; pub --version and -V print pub VERSION on one line (an unreleased build adds +unreleased and where it was built from), and pub version gives the detail --version gave; pub --describe prints its commands as pubcli.describe/1; -q, -v, -d, --no-input and --no-color are accepted before the command; a panic exits 70"
+          ],
+          [
+            "internal",
+            "Cargo.lock records publet-args's new dev-dependency on proptest; nothing publet-cli builds changes"
+          ],
+          [
+            "internal",
+            "Package metadata (documentation link, keywords, categories, an explicit include list) from its release audit; the README lists the common options every command takes"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.6.1 of publet-cli",
+      "scope": "the published release v0.7.0 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "6c177ddaed271257ca07e1d98ef76c35c8065ec0"
+          "revision": "8d33cfb3c3887067f768ff815d6ba493105f98b7"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-cli 0.6.1 passed these security checks before release on 2026-12-16.",
+      "content": "publet-cli 0.7.0 passed these security checks before release on 2026-12-18.",
       "data": {
         "columns": [
           {
@@ -117,22 +125,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.61.1",
+            "pubrules 0.64.1",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.61.1",
-            "audit/publet-cli-0.6.1.md: publet-cli 0.6.1 audited on 2026-12-16 by pubrules audit prepare (pubrules 0.61.1); rules judged by Claude (Opus 5.5) for the label-release thread against the current standa"
+            "pubrules 0.64.1",
+            "audit/publet-cli-0.7.0.md: publet-cli 0.7.0 audited on 2026-12-18 by pubrules audit prepare (pubrules 0.64.1) against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "6ec1da012ca7d3ca50dbd106194d42cbf6d84f3b (2026-12-16)"
+            "d1dd20eee77ca1ca60ed63d7bc9c0d1db691e284 (2026-12-18)"
           ],
           [
             "fact",
@@ -146,16 +154,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.6.1 of publet-cli",
+      "scope": "the published release v0.7.0 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "6c177ddaed271257ca07e1d98ef76c35c8065ec0"
+          "revision": "8d33cfb3c3887067f768ff815d6ba493105f98b7"
         }
       ]
     }
   },
-  "created": "2026-12-16T00:00:00Z",
+  "created": "2026-12-18T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

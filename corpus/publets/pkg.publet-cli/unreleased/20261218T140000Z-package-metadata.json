@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "Package metadata (documentation link, keywords, categories, an explicit include list) from its release audit; the README lists the common options every command takes"
-}
