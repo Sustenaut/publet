@@ -1,0 +1,4 @@
+{
+  "category": "security",
+  "change": "pub read and bundles stop counting a legacy signature after 2027-03-31 when the workspace trusts no attester (Section 15); a workspace that trusts one goes by what its attestations cover"
+}

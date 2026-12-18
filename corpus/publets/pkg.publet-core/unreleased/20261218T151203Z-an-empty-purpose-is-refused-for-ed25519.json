@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "an empty purpose is refused for Ed25519 as it is for ML-DSA-87, with the same SigError::Request"
+}
