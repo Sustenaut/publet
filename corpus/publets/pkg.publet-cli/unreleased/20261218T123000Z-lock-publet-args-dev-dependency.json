@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "Cargo.lock records publet-args's new dev-dependency on proptest; nothing publet-cli builds changes"
+}
