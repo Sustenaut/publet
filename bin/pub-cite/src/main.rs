@@ -17,44 +17,45 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use publet_args::{Code, Operands, Opt, Program};
 use publet_core::Cid;
 use publet_graph::{Bind, Document, Graph, Item, Lineage, load};
 
-const EXIT_VIOLATION: u8 = 1;
-const EXIT_USAGE: u8 = 2;
-const EXIT_LOAD: u8 = 4;
-
-fn usage() -> ExitCode {
-    eprintln!("usage: pub-cite [--dir=DIR] [CID...]");
-    eprintln!("  with no CIDs, checks every document in DIR");
-    ExitCode::from(EXIT_USAGE)
-}
+const PROGRAM: Program = Program {
+    name: "pub-cite",
+    version: env!("CARGO_PKG_VERSION"),
+    summary: "Check that every citation in a document resolves (Section 8).",
+    usage: &["pub-cite [--dir DIR] [CID...]"],
+    examples: &[
+        "pub-cite --dir corpus",
+        "pub-cite --dir corpus pub:sha2-256:...",
+    ],
+    options: &[Opt::value("dir", "DIR", "the corpus directory (default .)")],
+    operands: Some(Operands {
+        metavar: "CID",
+        help: "a document to check; every document in DIR when none is given",
+        many: true,
+    }),
+    commands: &[],
+    writes: None,
+};
 
 fn main() -> ExitCode {
-    let mut dir = PathBuf::from(".");
+    let args = match PROGRAM.start() {
+        Ok(args) => args,
+        Err(code) => return code,
+    };
+    let dir = PathBuf::from(args.value("dir").unwrap_or("."));
     let mut wanted: Vec<Cid> = Vec::new();
-
-    for arg in std::env::args().skip(1) {
-        if let Some(v) = arg.strip_prefix("--dir=") {
-            dir = PathBuf::from(v);
-        } else if arg.starts_with("--") {
-            eprintln!("unknown argument: {arg}");
-            return usage();
-        } else {
-            let Ok(cid) = arg.parse::<Cid>() else {
-                eprintln!("not a CID: {arg}");
-                return ExitCode::from(EXIT_USAGE);
-            };
-            wanted.push(cid);
-        }
+    for arg in &args.operands {
+        let Ok(cid) = arg.parse::<Cid>() else {
+            return PROGRAM.fail(Code::Usage, format!("not a CID: {arg}"));
+        };
+        wanted.push(cid);
     }
-
     let graph = match load::from_dir(&dir) {
         Ok(g) => g,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::from(EXIT_LOAD);
-        }
+        Err(e) => return PROGRAM.fail(load_code(&e), e),
     };
 
     let docs: Vec<&Document> = if wanted.is_empty() {
@@ -64,7 +65,7 @@ fn main() -> ExitCode {
         for cid in &wanted {
             let Some(doc) = graph.document(cid) else {
                 eprintln!("not a document in {}: {cid}", dir.display());
-                return ExitCode::from(EXIT_LOAD);
+                return Code::NoInput.into();
             };
             found.push(doc);
         }
@@ -80,7 +81,7 @@ fn main() -> ExitCode {
 
     if violations > 0 {
         eprintln!("{violations} citation(s) failed");
-        return ExitCode::from(EXIT_VIOLATION);
+        return Code::No.into();
     }
     ExitCode::SUCCESS
 }
@@ -278,5 +279,14 @@ mod tests {
         let genesis = claim(&mut graph, "genesis claim");
         let unrelated = claim(&mut graph, "an unconnected claim");
         assert!(!check(&mut graph, &genesis, "lineage", Some(&unrelated)));
+    }
+}
+
+/// 66 when the corpus could not be read, 65 when what was read is wrong.
+fn load_code(e: &load::LoadError) -> Code {
+    if matches!(e, load::LoadError::Io(_)) {
+        Code::NoInput
+    } else {
+        Code::Data
     }
 }
