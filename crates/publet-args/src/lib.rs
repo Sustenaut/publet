@@ -65,8 +65,9 @@
 //!
 //! ## Example: a program with commands
 //!
-//! Each command names its own options and what it writes; `--check` (for
-//! local writes) or `--dry-run` and `--yes` (for remote ones) come with it.
+//! Each command names its own options and what it writes. A command that
+//! writes local files gets `--check`, and one that writes remote state gets
+//! `--dry-run` and `--yes`.
 //!
 //! ```
 //! use publet_args::{Cmd, Opt, Operands, Program, Writes};
@@ -508,25 +509,27 @@ impl Args {
     /// # Examples
     ///
     /// ```
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    /// let args = PROGRAM.parse_from(words(&["--strict", "object.cbor"])).unwrap();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
+    /// let args = PROGRAM.parse_from(["--strict", "object.cbor"].map(String::from)).map_err(|_| "a usage error")?;
     /// assert!(args.flag("strict"));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub fn flag(&self, long: &str) -> bool {
@@ -538,26 +541,28 @@ impl Args {
     /// # Examples
     ///
     /// ```
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    /// let args = PROGRAM.parse_from(words(&["--alg", "sha2-384", "object.cbor"])).unwrap();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
+    /// let args = PROGRAM.parse_from(["--alg", "sha2-384", "object.cbor"].map(String::from)).map_err(|_| "a usage error")?;
     /// assert_eq!(args.value("alg"), Some("sha2-384"));
     /// assert_eq!(args.value("tag"), None);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub fn value(&self, long: &str) -> Option<&str> {
@@ -573,25 +578,27 @@ impl Args {
     /// # Examples
     ///
     /// ```
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    /// let args = PROGRAM.parse_from(words(&["--tag=a", "--tag", "b", "object.cbor"])).unwrap();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
+    /// let args = PROGRAM.parse_from(["--tag=a", "--tag", "b", "object.cbor"].map(String::from)).map_err(|_| "a usage error")?;
     /// assert_eq!(args.values("tag"), ["a", "b"]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub fn values(&self, long: &str) -> Vec<&str> {
@@ -608,25 +615,27 @@ impl Args {
     /// # Examples
     ///
     /// ```
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    /// let args = PROGRAM.parse_from(words(&["--strict", "--alg=sha2-256", "x.cbor"])).unwrap();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
+    /// let args = PROGRAM.parse_from(["--strict", "--alg=sha2-256", "x.cbor"].map(String::from)).map_err(|_| "a usage error")?;
     /// assert_eq!(args.given().len(), 2);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
     pub fn given(&self) -> &[(&'static str, Option<String>)] {
@@ -745,23 +754,24 @@ impl Program {
     /// # Examples
     ///
     /// ```
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
     /// let doc = PROGRAM.describe();
     /// assert!(doc.contains("\"pubcli.describe/1\""));
     /// assert!(doc.contains("--alg"));
@@ -815,23 +825,24 @@ impl Program {
     /// # Examples
     ///
     /// ```
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
     /// let help = PROGRAM.help(None);
     /// assert!(help.contains("pub-demo --alg=sha2-256 object.cbor"));
     /// assert!(help.contains("--alg"));
@@ -906,23 +917,24 @@ impl Program {
     /// # Examples
     ///
     /// ```no_run
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
     /// # fn main() -> std::process::ExitCode {
     /// let args = match PROGRAM.start() {
     ///     Ok(args) => args,
@@ -942,23 +954,24 @@ impl Program {
     /// # Examples
     ///
     /// ```no_run
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
     /// # fn main() -> std::process::ExitCode {
     /// use publet_args::Code;
     ///
@@ -981,23 +994,24 @@ impl Program {
     /// # Examples
     ///
     /// ```no_run
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
     /// # fn main() -> std::process::ExitCode {
     /// let args = match PROGRAM.parse() {
     ///     Ok(args) => args,
@@ -1020,28 +1034,30 @@ impl Program {
     /// # Examples
     ///
     /// ```
-    /// # use publet_args::{Opt, Operands, Program};
-    /// # const PROGRAM: Program = Program {
-    /// #     name: "pub-demo",
-    /// #     version: "1.0.0",
-    /// #     summary: "Show how a publet program behaves.",
-    /// #     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
-    /// #     examples: &["pub-demo --alg=sha2-256 object.cbor"],
-    /// #     options: &[
-    /// #         Opt::value("alg", "ALG", "the hash algorithm"),
-    /// #         Opt::flag("strict", "refuse warnings"),
-    /// #         Opt::value("tag", "TAG", "a tag to add").many(),
-    /// #     ],
-    /// #     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
-    /// #     commands: &[],
-    /// #     writes: None,
-    /// # };
-    /// # let words = |w: &[&str]| w.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-    /// let args = PROGRAM.parse_from(words(&["--alg=sha2-384", "object.cbor"])).unwrap();
+    /// use publet_args::{Opt, Operands, Program};
+    ///
+    /// const PROGRAM: Program = Program {
+    ///     name: "pub-demo",
+    ///     version: "1.0.0",
+    ///     summary: "Show how a publet program behaves.",
+    ///     usage: &["pub-demo [--alg=ALG] [--tag=TAG]... FILE"],
+    ///     examples: &["pub-demo --alg=sha2-256 object.cbor"],
+    ///     options: &[
+    ///         Opt::value("alg", "ALG", "the hash algorithm"),
+    ///         Opt::flag("strict", "refuse warnings"),
+    ///         Opt::value("tag", "TAG", "a tag to add").many(),
+    ///     ],
+    ///     operands: Some(Operands { metavar: "FILE", help: "the object", many: false }),
+    ///     commands: &[],
+    ///     writes: None,
+    /// };
+    ///
+    /// let args = PROGRAM.parse_from(["--alg=sha2-384", "object.cbor"].map(String::from)).map_err(|_| "a usage error")?;
     /// assert_eq!(args.operands, ["object.cbor"]);
     ///
     /// // An unknown option is a usage error (exit 2), printed on stderr.
-    /// assert!(PROGRAM.parse_from(words(&["--algo=x", "object.cbor"])).is_err());
+    /// assert!(PROGRAM.parse_from(["--algo=x", "object.cbor"].map(String::from)).is_err());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn parse_from(&self, argv: impl IntoIterator<Item = String>) -> Result<Args, ExitCode> {
         let argv: Vec<String> = argv.into_iter().collect();
