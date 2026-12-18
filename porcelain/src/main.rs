@@ -43,6 +43,7 @@ use std::process::ExitCode;
 
 use publet_args::{Cmd, Code, Front, Program};
 
+/// The command line of `pub`: its summary, options, commands and exit codes.
 const PROGRAM: Program = Program {
     name: "pub",
     version: env!("CARGO_PKG_VERSION"),
