@@ -53,3 +53,5 @@ minor version, and never in a patch release.
 ### Security
 
 Report a vulnerability privately through the repository's Security tab.
+The repository's [`SECURITY.md`](https://github.com/Sustenaut/publet/blob/main/SECURITY.md)
+describes what is checked, and when.
