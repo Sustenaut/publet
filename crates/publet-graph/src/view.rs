@@ -38,6 +38,16 @@ pub enum Class {
 
 impl Class {
     /// Resolve the identifier used in a claim body.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Class;
+    ///
+    /// assert_eq!(Class::from_id("empirical"), Some(Class::Empirical));
+    /// // Identifiers are lowercase and matched exactly.
+    /// assert_eq!(Class::from_id("Empirical"), None);
+    /// ```
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         Some(match id {
@@ -55,6 +65,15 @@ impl Class {
     }
 
     /// The identifier used in a claim body.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Class;
+    ///
+    /// assert_eq!(Class::Archival.id(), "archival");
+    /// assert_eq!(Class::from_id(Class::Archival.id()), Some(Class::Archival));
+    /// ```
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
@@ -75,6 +94,16 @@ impl Class {
     /// Section 5.2: `definitional`, `normative`, `expressive`, and
     /// `performative` are not truth-apt, and a verdict on one is a category
     /// error rather than a disagreement.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Class;
+    ///
+    /// assert!(Class::Empirical.accepts_verdict());
+    /// // An ought-claim is not truth-apt, so a verdict on it is a category error.
+    /// assert!(!Class::Normative.accepts_verdict());
+    /// ```
     #[must_use]
     pub fn accepts_verdict(self) -> bool {
         !matches!(
@@ -90,6 +119,18 @@ impl Class {
     /// one coherent counter-claim" has no reading for any of them: a
     /// procedure does not negate, and negating an attribution denies that
     /// *X* said it, which says nothing about how many sentences *Y* has.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Class;
+    ///
+    /// assert!(Class::Formal.content_is_assertion());
+    /// // Not truth-apt, but still an assertion, so atomicity applies.
+    /// assert!(Class::Normative.content_is_assertion());
+    /// // A procedure instructs rather than asserts.
+    /// assert!(!Class::Procedural.content_is_assertion());
+    /// ```
     #[must_use]
     pub fn content_is_assertion(self) -> bool {
         matches!(
@@ -104,6 +145,15 @@ impl Class {
     /// whether the attribution or the custody chain holds, never to whether
     /// the quoted or archived content is true. That claim is made by
     /// publishing an `empirical` claim asserting it, and contesting that.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Class;
+    ///
+    /// assert!(Class::Attributive.verdict_confined_to_provenance());
+    /// assert!(!Class::Empirical.verdict_confined_to_provenance());
+    /// ```
     #[must_use]
     pub fn verdict_confined_to_provenance(self) -> bool {
         matches!(self, Self::Attributive | Self::Archival)
@@ -131,6 +181,49 @@ impl ProseClaim {
     ///
     /// Returns [`GraphError`] if the object is not a claim or if a required
     /// body field is absent or ill-typed.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    ///
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Class, GraphError, ProseClaim};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// // An empirical claim must name how it is repeated (Section 5.5).
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("empirical".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("Relapse fell by a third.".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// assert!(matches!(
+    ///     ProseClaim::from_object(cid, &object),
+    ///     Err(GraphError::EmpiricalWithoutMethod)
+    /// ));
+    ///
+    /// let method = Cid::of(b"a method claim", HashAlg::Sha2_256);
+    /// let evidence = BTreeMap::from([
+    ///     ("kind".to_owned(), Value::Text("claim".into())),
+    ///     ("role".to_owned(), Value::Text("method".into())),
+    ///     ("ref".to_owned(), Value::Text(method.to_string())),
+    /// ]);
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("empirical".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("Relapse fell by a third.".into()))
+    ///     .field("evidence", Value::Array(vec![Value::Map(evidence)]))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// assert_eq!(claim.class(), Class::Empirical);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn from_object(cid: Cid, object: &Object) -> Result<Self, GraphError> {
         if object.kind() != "claim.prose" {
             return Err(GraphError::WrongKind {
@@ -248,12 +341,73 @@ impl ProseClaim {
     }
 
     /// The values this claim is about, if it carries any (Section 5.8).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    ///
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Data, ProseClaim};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let blob = Cid::of(b"date,count\n2026-10-01,4\n", HashAlg::Sha2_256);
+    /// let file = BTreeMap::from([
+    ///     ("media".to_owned(), Value::Text("text/csv".into())),
+    ///     ("ref".to_owned(), Value::Text(blob.to_string())),
+    ///     ("size".to_owned(), Value::Uint(24)),
+    /// ]);
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("archival".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("The registry's October intake log.".into()))
+    ///     .field("data", Value::Map(file))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// assert_eq!(claim.data().and_then(Data::blob), Some((&blob, 24)));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn data(&self) -> Option<&Data> {
         self.data.as_ref()
     }
 
     /// Where those values were read from (Section 5.5).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    ///
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::ProseClaim;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let source = BTreeMap::from([
+    ///     ("role".to_owned(), Value::Text("source".into())),
+    ///     ("kind".to_owned(), Value::Text("external".into())),
+    ///     ("ref".to_owned(), Value::Text("https://example.org/registry".into())),
+    ///     ("revision".to_owned(), Value::Text("2026-10-01".into())),
+    /// ]);
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("archival".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("Four intakes on 1 October.".into()))
+    ///     .field("evidence", Value::Array(vec![Value::Map(source)]))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// let sources = claim.sources();
+    /// assert_eq!(sources.len(), 1);
+    /// assert_eq!(sources[0].reference, "https://example.org/registry");
+    /// assert_eq!(sources[0].revision.as_deref(), Some("2026-10-01"));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn sources(&self) -> &[Source] {
         &self.sources
@@ -261,42 +415,214 @@ impl ProseClaim {
 
     /// What a `definitional` claim defines, in checkable form (Section
     /// 5.9.1).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    ///
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Definition, ProseClaim};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let dimension = BTreeMap::from([
+    ///     ("sort".to_owned(), Value::Text("dimension".into())),
+    ///     ("symbol".to_owned(), Value::Text("{tray}".into())),
+    /// ]);
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("definitional".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("{tray}: a count of seed trays.".into()))
+    ///     .field("defines", Value::Map(dimension))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// assert_eq!(claim.defines().map(Definition::term), Some("{tray}"));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn defines(&self) -> Option<&Definition> {
         self.defines.as_ref()
     }
 
     /// What a calculation takes and gives (Section 5.9.5).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    ///
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::ProseClaim;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let mass = Cid::of(b"the kind mass", HashAlg::Sha2_256);
+    /// let force = Cid::of(b"the kind force", HashAlg::Sha2_256);
+    /// let slot = |name: &str, kind: &Cid| {
+    ///     Value::Map(BTreeMap::from([
+    ///         ("name".to_owned(), Value::Text(name.into())),
+    ///         ("kind".to_owned(), Value::Text(kind.to_string())),
+    ///     ]))
+    /// };
+    /// let computes = BTreeMap::from([
+    ///     ("inputs".to_owned(), Value::Array(vec![slot("mass", &mass)])),
+    ///     ("outputs".to_owned(), Value::Array(vec![slot("weight", &force)])),
+    /// ]);
+    /// // Every kind the calculation names must also be in `depends`.
+    /// let depends = Value::Array(vec![
+    ///     Value::Text(mass.to_string()),
+    ///     Value::Text(force.to_string()),
+    /// ]);
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("procedural".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("Weight is mass times standard gravity.".into()))
+    ///     .field("depends", depends)
+    ///     .field("computes", Value::Map(computes))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// let signature = claim.computes().ok_or("a procedural claim with `computes`")?;
+    /// assert_eq!(signature.inputs, vec![("mass".to_owned(), mass)]);
+    /// assert_eq!(signature.outputs, vec![("weight".to_owned(), force)]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn computes(&self) -> Option<&Computes> {
         self.computes.as_ref()
     }
 
     /// This claim's identifier.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::ProseClaim;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("normative".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("Trials should publish protocols.".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid.clone(), &object)?;
+    /// assert_eq!(claim.cid(), &cid);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn cid(&self) -> &Cid {
         &self.cid
     }
 
     /// The claim class.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Class, ProseClaim};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("normative".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("Trials should publish protocols.".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// assert_eq!(claim.class(), Class::Normative);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn class(&self) -> Class {
         self.class
     }
 
     /// The BCP 47 language tag.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::ProseClaim;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("normative".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("Trials should publish protocols.".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// assert_eq!(claim.lang(), "en");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn lang(&self) -> &str {
         &self.lang
     }
 
     /// The assertion.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::ProseClaim;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("normative".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("Trials should publish protocols.".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// assert_eq!(claim.content(), "Trials should publish protocols.");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn content(&self) -> &str {
         &self.content
     }
 
     /// Claims whose meaning this one presupposes.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::ProseClaim;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let earlier = Cid::of(b"an earlier claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("normative".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("Trials should publish protocols.".into()))
+    ///     .field("depends", Value::Array(vec![Value::Text(earlier.to_string())]))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// assert_eq!(claim.depends(), [earlier]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn depends(&self) -> &[Cid] {
         &self.depends
@@ -319,6 +645,27 @@ impl ProseClaim {
     /// -- which is the point of the computation. Returns nothing for classes
     /// other than `definitional`, and for a singular (Section 5.9.6) or an
     /// edition (Section 5.9.1).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::ProseClaim;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let bytes = Object::builder("claim.prose", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("definitional".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("quantum (adj., physics): discretely quantized".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let claim = ProseClaim::from_object(cid, &object)?;
+    /// // The qualifier in parentheses is dropped.
+    /// assert_eq!(claim.terms(&object), vec!["quantum"]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn terms(&self, object: &Object) -> Vec<String> {
         if self.class != Class::Definitional {
@@ -407,6 +754,15 @@ pub enum Principal {
 
 impl Principal {
     /// Resolve the identifier used in a key object.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Principal;
+    ///
+    /// assert_eq!(Principal::from_id("human"), Some(Principal::Human));
+    /// assert_eq!(Principal::from_id("person"), None);
+    /// ```
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         Some(match id {
@@ -418,6 +774,16 @@ impl Principal {
     }
 
     /// The identifier used in a key object.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Principal;
+    ///
+    /// assert_eq!(Principal::Organization.id(), "organization");
+    /// let organization = Principal::Organization;
+    /// assert_eq!(Principal::from_id(organization.id()), Some(organization));
+    /// ```
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
@@ -433,6 +799,16 @@ impl Principal {
     /// accrues merit indefinitely and compounds authority across
     /// generations of staff who bear none of the consequences, so only
     /// human principals carry authorship weight (R11).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Principal;
+    ///
+    /// assert!(Principal::Human.is_human());
+    /// assert!(!Principal::Organization.is_human());
+    /// assert!(!Principal::Automated.is_human());
+    /// ```
     #[must_use]
     pub fn is_human(self) -> bool {
         matches!(self, Self::Human)
@@ -455,6 +831,32 @@ impl Key {
     /// is absent or unrecognized. The field is required because every rule
     /// that turns on who may author depends on it, and a key that declines
     /// to say is a key no rule can be applied to.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{GraphError, Key, Principal};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let read = |principal: &str| -> Result<Key, Box<dyn std::error::Error>> {
+    ///     let bytes = Object::builder("key", &author)
+    ///         .created("2026-10-05T00:00:00Z")
+    ///         .field("principal", Value::Text(principal.into()))
+    ///         .build()?;
+    ///     let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    ///     let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    ///     Ok(Key::from_object(cid, &object)?)
+    /// };
+    /// assert_eq!(read("human")?.principal(), Principal::Human);
+    ///
+    /// let refused = read("robot").unwrap_err();
+    /// assert!(matches!(
+    ///     refused.downcast_ref::<GraphError>(),
+    ///     Some(GraphError::UnknownPrincipal { .. })
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn from_object(cid: Cid, object: &Object) -> Result<Self, GraphError> {
         if object.kind() != "key" {
             return Err(GraphError::WrongKind {
@@ -471,12 +873,48 @@ impl Key {
     }
 
     /// This key's identifier.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Key, Principal};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let bytes = Object::builder("key", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("principal", Value::Text("organization".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let key = Key::from_object(cid.clone(), &object)?;
+    /// assert_eq!(key.cid(), &cid);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn cid(&self) -> &Cid {
         &self.cid
     }
 
     /// What the key declares itself to be.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Key, Principal};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let bytes = Object::builder("key", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("principal", Value::Text("organization".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let key = Key::from_object(cid, &object)?;
+    /// assert_eq!(key.principal(), Principal::Organization);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn principal(&self) -> Principal {
         self.principal
@@ -512,6 +950,15 @@ pub enum RelationKind {
 
 impl RelationKind {
     /// Resolve the identifier used in a relation body.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::RelationKind;
+    ///
+    /// assert_eq!(RelationKind::from_id("derived-from"), Some(RelationKind::DerivedFrom));
+    /// assert_eq!(RelationKind::from_id("derived_from"), None);
+    /// ```
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         Some(match id {
@@ -530,6 +977,18 @@ impl RelationKind {
     }
 
     /// The identifier used in a relation body.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::RelationKind;
+    ///
+    /// assert_eq!(RelationKind::DerivedFrom.id(), "derived-from");
+    /// assert_eq!(
+    ///     RelationKind::from_id(RelationKind::Supports.id()),
+    ///     Some(RelationKind::Supports)
+    /// );
+    /// ```
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
@@ -553,6 +1012,16 @@ impl RelationKind {
     /// These four express a lineage or a presupposition, which a cycle
     /// would make incoherent -- `implements` closing a cycle would make
     /// one thing both an interface's contract and a satisfier of it.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::RelationKind;
+    ///
+    /// assert!(RelationKind::Depends.is_acyclic());
+    /// // Mutual dispute is ordinary disagreement.
+    /// assert!(!RelationKind::Disputes.is_acyclic());
+    /// ```
     #[must_use]
     pub fn is_acyclic(self) -> bool {
         matches!(
@@ -574,6 +1043,18 @@ impl RelationKind {
     /// condition on who may assert them, which is not a coincidence: only
     /// the party who made an assertion can withdraw or supersede it, and
     /// asserting a dispute is what disputes.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::{Class, RelationKind};
+    ///
+    /// assert_eq!(RelationKind::Implements.class(), Class::Empirical);
+    /// assert_eq!(RelationKind::Retracts.class(), Class::Performative);
+    /// // So a verdict may judge an `implements` edge but not a retraction.
+    /// assert!(RelationKind::Implements.class().accepts_verdict());
+    /// assert!(!RelationKind::Retracts.class().accepts_verdict());
+    /// ```
     #[must_use]
     pub fn class(self) -> Class {
         match self {
@@ -606,6 +1087,36 @@ impl Relation {
     ///
     /// Returns [`GraphError`] if the object is not a relation or if a
     /// required body field is absent, ill-typed, or an unknown kind.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{GraphError, Relation, RelationKind};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let newer = Cid::of(b"the newer claim", HashAlg::Sha2_256);
+    /// let older = Cid::of(b"the older claim", HashAlg::Sha2_256);
+    /// let read = |kind: &str| -> Result<Relation, Box<dyn std::error::Error>> {
+    ///     let bytes = Object::builder("claim.relation", &author)
+    ///         .created("2026-10-05T00:00:00Z")
+    ///         .field("kind", Value::Text(kind.into()))
+    ///         .field("from", Value::Text(newer.to_string()))
+    ///         .field("to", Value::Text(older.to_string()))
+    ///         .build()?;
+    ///     let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    ///     let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    ///     Ok(Relation::from_object(cid, &object)?)
+    /// };
+    /// assert_eq!(read("supersedes")?.kind(), RelationKind::Supersedes);
+    ///
+    /// let refused = read("replaces").unwrap_err();
+    /// assert!(matches!(
+    ///     refused.downcast_ref::<GraphError>(),
+    ///     Some(GraphError::UnknownKind { .. })
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn from_object(cid: Cid, object: &Object) -> Result<Self, GraphError> {
         if object.kind() != "claim.relation" {
             return Err(GraphError::WrongKind {
@@ -628,30 +1139,140 @@ impl Relation {
     }
 
     /// This relation's identifier.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Relation;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let newer = Cid::of(b"the newer claim", HashAlg::Sha2_256);
+    /// let older = Cid::of(b"the older claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.relation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("supersedes".into()))
+    ///     .field("from", Value::Text(newer.to_string()))
+    ///     .field("to", Value::Text(older.to_string()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let relation = Relation::from_object(cid.clone(), &object)?;
+    /// assert_eq!(relation.cid(), &cid);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn cid(&self) -> &Cid {
         &self.cid
     }
 
     /// The key that authored the relation.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Relation;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let newer = Cid::of(b"the newer claim", HashAlg::Sha2_256);
+    /// let older = Cid::of(b"the older claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.relation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("supersedes".into()))
+    ///     .field("from", Value::Text(newer.to_string()))
+    ///     .field("to", Value::Text(older.to_string()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let relation = Relation::from_object(cid, &object)?;
+    /// assert_eq!(relation.author().to_string(), author);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn author(&self) -> &Cid {
         &self.author
     }
 
     /// The relation kind.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Relation, RelationKind};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let newer = Cid::of(b"the newer claim", HashAlg::Sha2_256);
+    /// let older = Cid::of(b"the older claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.relation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("supersedes".into()))
+    ///     .field("from", Value::Text(newer.to_string()))
+    ///     .field("to", Value::Text(older.to_string()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let relation = Relation::from_object(cid, &object)?;
+    /// assert_eq!(relation.kind(), RelationKind::Supersedes);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn kind(&self) -> RelationKind {
         self.kind
     }
 
     /// The subject of the assertion.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Relation;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let newer = Cid::of(b"the newer claim", HashAlg::Sha2_256);
+    /// let older = Cid::of(b"the older claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.relation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("supersedes".into()))
+    ///     .field("from", Value::Text(newer.to_string()))
+    ///     .field("to", Value::Text(older.to_string()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let relation = Relation::from_object(cid, &object)?;
+    /// assert_eq!(relation.from(), &newer);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn from(&self) -> &Cid {
         &self.from
     }
 
     /// The object of the assertion.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Relation;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let newer = Cid::of(b"the newer claim", HashAlg::Sha2_256);
+    /// let older = Cid::of(b"the older claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.relation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("supersedes".into()))
+    ///     .field("from", Value::Text(newer.to_string()))
+    ///     .field("to", Value::Text(older.to_string()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let relation = Relation::from_object(cid, &object)?;
+    /// assert_eq!(relation.to(), &older);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn to(&self) -> &Cid {
         &self.to
@@ -683,6 +1304,32 @@ impl Annotation {
     ///
     /// Returns [`GraphError`] if the object is not an annotation or if a
     /// required body field is absent or ill-typed.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Annotation, GraphError};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let target = Cid::of(b"a claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.annotation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("verdict".into()))
+    ///     .field("target", Value::Text(target.to_string()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let annotation = Annotation::from_object(cid.clone(), &object)?;
+    /// assert_eq!(annotation.target(), &target);
+    ///
+    /// // The same object is not a relation.
+    /// assert!(matches!(
+    ///     publet_graph::Relation::from_object(cid, &object),
+    ///     Err(GraphError::WrongKind { .. })
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn from_object(cid: Cid, object: &Object) -> Result<Self, GraphError> {
         if object.kind() != "claim.annotation" {
             return Err(GraphError::WrongKind {
@@ -710,18 +1357,81 @@ impl Annotation {
     }
 
     /// This annotation's identifier.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Annotation;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let target = Cid::of(b"a claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.annotation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("verdict".into()))
+    ///     .field("target", Value::Text(target.to_string()))
+    ///     .field("aspect", Value::Text("method".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let annotation = Annotation::from_object(cid.clone(), &object)?;
+    /// assert_eq!(annotation.cid(), &cid);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn cid(&self) -> &Cid {
         &self.cid
     }
 
     /// The key that authored the annotation.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Annotation;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let target = Cid::of(b"a claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.annotation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("verdict".into()))
+    ///     .field("target", Value::Text(target.to_string()))
+    ///     .field("aspect", Value::Text("method".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let annotation = Annotation::from_object(cid, &object)?;
+    /// assert_eq!(annotation.author().to_string(), author);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn author(&self) -> &Cid {
         &self.author
     }
 
     /// The annotation kind.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Annotation;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let target = Cid::of(b"a claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.annotation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("verdict".into()))
+    ///     .field("target", Value::Text(target.to_string()))
+    ///     .field("aspect", Value::Text("method".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let annotation = Annotation::from_object(cid, &object)?;
+    /// assert_eq!(annotation.kind(), "verdict");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn kind(&self) -> &str {
         &self.kind
@@ -738,6 +1448,31 @@ impl Annotation {
     /// An unrecognized kind has no class. Section 15 admits extension
     /// kinds, and refusing to guess at one is better than assuming it is
     /// judgeable.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Annotation, Class};
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let target = Cid::of(b"a claim", HashAlg::Sha2_256);
+    /// let read = |kind: &str| -> Result<Annotation, Box<dyn std::error::Error>> {
+    ///     let bytes = Object::builder("claim.annotation", &author)
+    ///         .created("2026-10-05T00:00:00Z")
+    ///         .field("kind", Value::Text(kind.into()))
+    ///         .field("target", Value::Text(target.to_string()))
+    ///         .build()?;
+    ///     let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    ///     let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    ///     Ok(Annotation::from_object(cid, &object)?)
+    /// };
+    /// assert_eq!(read("settled")?.class(), Some(Class::Empirical));
+    /// assert_eq!(read("verdict")?.class(), Some(Class::Performative));
+    /// // An extension kind has no class.
+    /// assert_eq!(read("x-example")?.class(), None);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn class(&self) -> Option<Class> {
         Some(match self.kind.as_str() {
@@ -758,12 +1493,54 @@ impl Annotation {
     }
 
     /// What the annotation is about.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Annotation;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let target = Cid::of(b"a claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.annotation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("verdict".into()))
+    ///     .field("target", Value::Text(target.to_string()))
+    ///     .field("aspect", Value::Text("method".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let annotation = Annotation::from_object(cid, &object)?;
+    /// assert_eq!(annotation.target(), &target);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn target(&self) -> &Cid {
         &self.target
     }
 
     /// The narrowing aspect, if the annotation names one.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Annotation;
+    ///
+    /// let author = Cid::of(b"author key", HashAlg::Sha2_256).to_string();
+    /// let target = Cid::of(b"a claim", HashAlg::Sha2_256);
+    /// let bytes = Object::builder("claim.annotation", &author)
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("kind", Value::Text("verdict".into()))
+    ///     .field("target", Value::Text(target.to_string()))
+    ///     .field("aspect", Value::Text("method".into()))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    /// let object = Object::parse(&bytes)?.verify(&cid)?.into_inner();
+    /// let annotation = Annotation::from_object(cid, &object)?;
+    /// assert_eq!(annotation.aspect(), Some("method"));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn aspect(&self) -> Option<&str> {
         self.aspect.as_deref()

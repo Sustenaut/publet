@@ -16,6 +16,44 @@ pub use publet_lint::Finding;
 ///
 /// Use [`check_in`] where a graph is available: it additionally reports
 /// contested terms the claim uses without declaring.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_graph::{Graph, check};
+///
+/// /// Insert an object of `kind` with these body fields.
+/// fn insert(graph: &mut Graph, kind: &str, fields: Vec<(&str, Value)>) -> Result<Cid, Box<dyn std::error::Error>> {
+///     let author = Cid::of(b"an author's key", HashAlg::DEFAULT).to_string();
+///     let mut builder = Object::builder(kind, &author).created("2026-09-12T10:00:00Z");
+///     for (key, value) in fields {
+///         builder = builder.field(key, value);
+///     }
+///     let bytes = builder.build()?;
+///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+///     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+///     Ok(cid)
+/// }
+/// let text = |s: &str| Value::Text(s.to_owned());
+/// let prose = |class: &str, content: &str, depends: &[&Cid]| {
+///     vec![
+///         ("class", text(class)),
+///         ("lang", text("en")),
+///         ("content", text(content)),
+///         ("depends", Value::Array(depends.iter().map(|c| text(&c.to_string())).collect())),
+///     ]
+/// };
+///
+/// let mut graph = Graph::new();
+/// let two = insert(&mut graph, "claim.prose", prose("normative", "Fund the trial and publish the protocol.", &[]))?;
+/// let one = insert(&mut graph, "claim.prose", prose("normative", "Publish the protocol before enrolment.", &[]))?;
+///
+/// let findings = check(graph.prose_claim(&two).expect("held"));
+/// assert_eq!(findings.first().map(|f| f.test), Some("single-assertion"));
+/// assert!(check(graph.prose_claim(&one).expect("held")).is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn check(claim: &ProseClaim) -> Vec<Finding> {
     publet_lint::check(claim.content(), &[], claim.class().content_is_assertion())
@@ -23,6 +61,58 @@ pub fn check(claim: &ProseClaim) -> Vec<Finding> {
 
 /// Run the structural tests with the graph's view of which terms are
 /// contested.
+///
+/// A term is contested when a `disputes` relation targets a definitional
+/// claim defining it. A claim using such a term must name that definition
+/// in its `depends`.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_graph::{Graph, check, check_in};
+///
+/// /// Insert an object of `kind` with these body fields.
+/// fn insert(graph: &mut Graph, kind: &str, fields: Vec<(&str, Value)>) -> Result<Cid, Box<dyn std::error::Error>> {
+///     let author = Cid::of(b"an author's key", HashAlg::DEFAULT).to_string();
+///     let mut builder = Object::builder(kind, &author).created("2026-09-12T10:00:00Z");
+///     for (key, value) in fields {
+///         builder = builder.field(key, value);
+///     }
+///     let bytes = builder.build()?;
+///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+///     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+///     Ok(cid)
+/// }
+/// let text = |s: &str| Value::Text(s.to_owned());
+/// let prose = |class: &str, content: &str, depends: &[&Cid]| {
+///     vec![
+///         ("class", text(class)),
+///         ("lang", text("en")),
+///         ("content", text(content)),
+///         ("depends", Value::Array(depends.iter().map(|c| text(&c.to_string())).collect())),
+///     ]
+/// };
+///
+/// let mut graph = Graph::new();
+/// let theory = insert(&mut graph, "claim.prose", prose("definitional", "theory: a tested explanation", &[]))?;
+/// let rival = insert(&mut graph, "claim.prose", prose("definitional", "theory: a conjecture", &[]))?;
+/// insert(&mut graph, "claim.relation", vec![
+///     ("kind", text("disputes")),
+///     ("from", text(&rival.to_string())),
+///     ("to", text(&theory.to_string())),
+/// ])?;
+/// let silent = insert(&mut graph, "claim.prose", prose("normative", "Teach evolution as a theory.", &[]))?;
+/// let declared = insert(&mut graph, "claim.prose", prose("normative", "Teach evolution as a theory.", &[&theory]))?;
+///
+/// let silent = graph.prose_claim(&silent).expect("held");
+/// let found = check_in(&graph, silent);
+/// assert_eq!(found.first().map(|f| f.test), Some("undeclared-term"));
+/// // Without the graph, nothing says the term is contested.
+/// assert!(check(silent).is_empty());
+/// assert!(check_in(&graph, graph.prose_claim(&declared).expect("held")).is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn check_in(graph: &Graph, claim: &ProseClaim) -> Vec<Finding> {
     let contested = contested_terms(graph);

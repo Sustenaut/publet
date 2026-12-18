@@ -45,6 +45,37 @@ pub struct Divergence {
 
 impl Divergence {
     /// Whether anything was found.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Graph, compare};
+    ///
+    /// /// Insert a prose claim of `class` saying `content`, presupposing `depends`.
+    /// fn claim(graph: &mut Graph, class: &str, content: &str, depends: &[&Cid]) -> Result<Cid, Box<dyn std::error::Error>> {
+    ///     let author = Cid::of(b"an author's key", HashAlg::DEFAULT).to_string();
+    ///     let bytes = Object::builder("claim.prose", &author)
+    ///         .created("2026-09-12T10:00:00Z")
+    ///         .field("class", Value::Text(class.into()))
+    ///         .field("lang", Value::Text("en".into()))
+    ///         .field("content", Value::Text(content.into()))
+    ///         .field("depends", Value::Array(depends.iter().map(|c| Value::Text(c.to_string())).collect()))
+    ///         .build()?;
+    ///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    ///     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+    ///     Ok(cid)
+    /// }
+    ///
+    /// let mut graph = Graph::new();
+    /// let theory = claim(&mut graph, "definitional", "theory: a tested explanation", &[])?;
+    /// let a = claim(&mut graph, "normative", "Teach evolution as a theory.", &[&theory])?;
+    /// let b = claim(&mut graph, "normative", "Call it a theory in class.", &[&theory])?;
+    ///
+    /// // Both presuppose the same definition: nothing to report.
+    /// assert!(compare(&graph, &a, &b, &|_| false)?.is_empty());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.divergent.is_empty() && self.stale.is_empty()
@@ -61,6 +92,42 @@ impl Divergence {
 /// # Errors
 ///
 /// Returns [`GraphError`] if either dependency closure contains a cycle.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_graph::{Graph, compare};
+///
+/// /// Insert a prose claim of `class` saying `content`, presupposing `depends`.
+/// fn claim(graph: &mut Graph, class: &str, content: &str, depends: &[&Cid]) -> Result<Cid, Box<dyn std::error::Error>> {
+///     let author = Cid::of(b"an author's key", HashAlg::DEFAULT).to_string();
+///     let bytes = Object::builder("claim.prose", &author)
+///         .created("2026-09-12T10:00:00Z")
+///         .field("class", Value::Text(class.into()))
+///         .field("lang", Value::Text("en".into()))
+///         .field("content", Value::Text(content.into()))
+///         .field("depends", Value::Array(depends.iter().map(|c| Value::Text(c.to_string())).collect()))
+///         .build()?;
+///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+///     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+///     Ok(cid)
+/// }
+///
+/// let mut graph = Graph::new();
+/// // Two definitions of one word, with no common genesis.
+/// let science = claim(&mut graph, "definitional", "theory (science): a tested explanation", &[])?;
+/// let speech = claim(&mut graph, "definitional", "theory (ordinary speech): a conjecture", &[])?;
+/// let left = claim(&mut graph, "normative", "Teach evolution as a theory.", &[&science])?;
+/// let right = claim(&mut graph, "normative", "Evolution is only a theory.", &[&speech])?;
+///
+/// let found = compare(&graph, &left, &right, &|_| false)?;
+/// assert_eq!(found.divergent.len(), 1);
+/// assert_eq!(found.divergent[0].term, "theory");
+/// assert_eq!((&found.divergent[0].left, &found.divergent[0].right), (&science, &speech));
+/// assert!(found.stale.is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub fn compare(
     graph: &Graph,
     left: &Cid,
@@ -130,6 +197,44 @@ pub struct TermPartition {
 /// # Errors
 ///
 /// Returns [`GraphError`] if a dependency closure cannot be resolved.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_graph::{Graph, partition};
+///
+/// /// Insert a prose claim of `class` saying `content`, presupposing `depends`.
+/// fn claim(graph: &mut Graph, class: &str, content: &str, depends: &[&Cid]) -> Result<Cid, Box<dyn std::error::Error>> {
+///     let author = Cid::of(b"an author's key", HashAlg::DEFAULT).to_string();
+///     let bytes = Object::builder("claim.prose", &author)
+///         .created("2026-09-12T10:00:00Z")
+///         .field("class", Value::Text(class.into()))
+///         .field("lang", Value::Text("en".into()))
+///         .field("content", Value::Text(content.into()))
+///         .field("depends", Value::Array(depends.iter().map(|c| Value::Text(c.to_string())).collect()))
+///         .build()?;
+///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+///     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+///     Ok(cid)
+/// }
+///
+/// let mut graph = Graph::new();
+/// let science = claim(&mut graph, "definitional", "theory (science): a tested explanation", &[])?;
+/// let speech = claim(&mut graph, "definitional", "theory (ordinary speech): a conjecture", &[])?;
+/// let a = claim(&mut graph, "normative", "Teach evolution as a theory.", &[&science])?;
+/// let b = claim(&mut graph, "normative", "Call it a theory in class.", &[&science])?;
+/// let c = claim(&mut graph, "normative", "Evolution is only a theory.", &[&speech])?;
+///
+/// let split = partition(&graph, &[a, b, c.clone()])?;
+/// assert_eq!(split.len(), 1);
+/// assert_eq!(split[0].term, "theory");
+/// // The largest group first; the claim standing alone last.
+/// assert_eq!(split[0].groups[0].0, science);
+/// assert_eq!(split[0].groups[0].1.len(), 2);
+/// assert_eq!(split[0].groups[1], (speech, vec![c]));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 pub fn partition(graph: &Graph, prose_claims: &[Cid]) -> Result<Vec<TermPartition>, GraphError> {
     // term -> definition -> the claims presupposing that definition
     let mut seen: BTreeMap<String, BTreeMap<String, Vec<Cid>>> = BTreeMap::new();

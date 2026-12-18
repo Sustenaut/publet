@@ -23,6 +23,16 @@ pub enum Basis {
 
 impl Basis {
     /// Resolve the identifier used in an annotation.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Basis;
+    ///
+    /// assert_eq!(Basis::from_id("work-reviewed-by-me"), Some(Basis::WorkReviewedByMe));
+    /// // An identifier the protocol does not define is no basis at all.
+    /// assert_eq!(Basis::from_id("trust-me"), None);
+    /// ```
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         Some(match id {
@@ -34,6 +44,15 @@ impl Basis {
     }
 
     /// The identifier used in an annotation.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Basis;
+    ///
+    /// assert_eq!(Basis::Institutional.id(), "institutional");
+    /// assert_eq!(Basis::from_id(Basis::Institutional.id()), Some(Basis::Institutional));
+    /// ```
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
@@ -63,6 +82,34 @@ pub struct Assumption {
 
 impl Assumption {
     /// Read an assumption from a verified annotation object.
+    ///
+    /// Returns `None` for any other annotation, and for one whose target is
+    /// not a CID or whose `grounds` is not a [`Basis`].
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Assumption, Basis};
+    ///
+    /// let assumer = Cid::of(b"a named researcher", HashAlg::DEFAULT);
+    /// let pseudonym = Cid::of(b"a pseudonymous key", HashAlg::DEFAULT);
+    /// let grounds = Value::Text("work-reviewed-by-me".into());
+    /// let bytes = Object::builder("claim.annotation", &assumer.to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("kind", Value::Text("assumes-accountability".into()))
+    ///     .field("target", Value::Text(pseudonym.to_string()))
+    ///     .field("value", Value::Map(BTreeMap::from([("grounds".to_owned(), grounds)])))
+    ///     .build()?;
+    /// let verified = Object::parse(&bytes)?.verify(&Cid::of(&bytes, HashAlg::DEFAULT))?;
+    ///
+    /// let assumption = Assumption::from_object(verified.object()).expect("an assumption");
+    /// assert_eq!(assumption.assumer, assumer);
+    /// assert_eq!(assumption.assumed, pseudonym);
+    /// assert_eq!(assumption.basis, Basis::WorkReviewedByMe);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn from_object(object: &Object) -> Option<Self> {
         let body = object.body();
@@ -120,6 +167,46 @@ impl Triage {
     /// machine judgement cannot be re-run, and one that cannot be re-run is
     /// an opinion wearing the shape of evidence. Also `None` when a
     /// `candidate` is present but is not a CID.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Triage;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let reviewer = Cid::of(b"a reviewer's key", HashAlg::DEFAULT);
+    /// let target = Cid::of(b"the claim judged", HashAlg::DEFAULT);
+    /// let triage = |value: BTreeMap<String, Value>| {
+    ///     Object::builder("claim.annotation", &reviewer.to_string())
+    ///         .created("2026-09-12T10:00:00Z")
+    ///         .field("kind", text("triage"))
+    ///         .field("target", text(&target.to_string()))
+    ///         .field("value", Value::Map(value))
+    ///         .build()
+    /// };
+    /// let engine = BTreeMap::from([
+    ///     ("model".to_owned(), text("some-model")),
+    ///     ("version".to_owned(), text("2026-08")),
+    /// ]);
+    ///
+    /// let disclosed = triage(BTreeMap::from([
+    ///     ("finding".to_owned(), text("restates an earlier claim")),
+    ///     ("engine".to_owned(), Value::Map(engine)),
+    /// ]))?;
+    /// let found = Triage::from_object(Object::parse(&disclosed)?.peek()).expect("a triage");
+    /// assert_eq!(found.target, target);
+    /// assert_eq!(found.engine, "some-model 2026-08");
+    /// assert_eq!(found.candidate, None);
+    ///
+    /// // The same finding with no engine named is not read at all.
+    /// let undisclosed = triage(BTreeMap::from([
+    ///     ("finding".to_owned(), text("restates an earlier claim")),
+    /// ]))?;
+    /// assert_eq!(Triage::from_object(Object::parse(&undisclosed)?.peek()), None);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn from_object(object: &Object) -> Option<Self> {
         let body = object.body();

@@ -22,6 +22,15 @@ pub enum Bind {
 
 impl Bind {
     /// Resolve the identifier used in a document item.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Bind;
+    ///
+    /// assert_eq!(Bind::from_id("lineage"), Some(Bind::Lineage));
+    /// assert_eq!(Bind::from_id("head"), None);
+    /// ```
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         Some(match id {
@@ -32,6 +41,15 @@ impl Bind {
     }
 
     /// The identifier used in a document item.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Bind;
+    ///
+    /// assert_eq!(Bind::Object.id(), "object");
+    /// assert_eq!(Bind::from_id(Bind::Lineage.id()), Some(Bind::Lineage));
+    /// ```
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
@@ -63,6 +81,15 @@ pub enum Role {
 
 impl Role {
     /// Resolve the identifier used in a document item.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Role;
+    ///
+    /// assert_eq!(Role::from_id("counterpoint"), Some(Role::Counterpoint));
+    /// assert_eq!(Role::from_id("endorse"), None);
+    /// ```
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         Some(match id {
@@ -76,6 +103,15 @@ impl Role {
     }
 
     /// The identifier used in a document item.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::Role;
+    ///
+    /// assert_eq!(Role::Background.id(), "background");
+    /// assert_eq!(Role::from_id(Role::Quote.id()), Some(Role::Quote));
+    /// ```
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
@@ -121,6 +157,55 @@ impl Document {
     /// Returns [`GraphError`] if the object is not a document, if an item
     /// names an unknown role or binding, or if a lineage-bound item omits
     /// the head its author read.
+    ///
+    /// An item with no `bind` is bound to its object, and one with no
+    /// `role` asserts what it cites.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Bind, Document, GraphError, Role};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let editor = Cid::of(b"an editor's key", HashAlg::DEFAULT).to_string();
+    /// let doc = |items: Vec<Value>| {
+    ///     Object::builder("doc", &editor)
+    ///         .created("2026-09-12T10:00:00Z")
+    ///         .field("title", text("Relapse after treatment"))
+    ///         .field("sections", Value::Array(vec![map(vec![("items", Value::Array(items))])]))
+    ///         .build()
+    /// };
+    /// let finding = Cid::of(b"a finding", HashAlg::DEFAULT);
+    /// let rival = Cid::of(b"a rival reading's genesis", HashAlg::DEFAULT);
+    /// let read = Cid::of(b"the rival's head when read", HashAlg::DEFAULT);
+    ///
+    /// let bytes = doc(vec![
+    ///     map(vec![("ref", text(&finding.to_string()))]),
+    ///     map(vec![
+    ///         ("ref", text(&rival.to_string())),
+    ///         ("bind", text("lineage")),
+    ///         ("at", text(&read.to_string())),
+    ///         ("role", text("counterpoint")),
+    ///     ]),
+    /// ])?;
+    /// let document = Document::from_object(Cid::of(&bytes, HashAlg::DEFAULT), Object::parse(&bytes)?.peek())?;
+    /// let [first, second] = document.items() else { panic!("two items") };
+    /// assert_eq!((first.bind, first.role), (Bind::Object, Role::Assert));
+    /// assert_eq!((second.bind, second.role), (Bind::Lineage, Role::Counterpoint));
+    /// assert_eq!(second.at.as_ref(), Some(&read));
+    ///
+    /// // A tracking citation must say which head its author read.
+    /// let bytes = doc(vec![map(vec![("ref", text(&rival.to_string())), ("bind", text("lineage"))])])?;
+    /// assert!(matches!(
+    ///     Document::from_object(Cid::of(&bytes, HashAlg::DEFAULT), Object::parse(&bytes)?.peek()),
+    ///     Err(GraphError::LineageBindWithoutHead { .. })
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn from_object(cid: Cid, object: &Object) -> Result<Self, GraphError> {
         if object.kind() != "doc" {
             return Err(GraphError::WrongKind {
@@ -150,24 +235,121 @@ impl Document {
     }
 
     /// This document's identifier.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Document;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let first = Cid::of(b"a cited claim", HashAlg::DEFAULT);
+    /// let second = Cid::of(b"another cited claim", HashAlg::DEFAULT);
+    /// let item = |cited: &Cid| Value::Map([("ref".to_owned(), text(&cited.to_string()))].into());
+    /// let section = Value::Map([("items".to_owned(), Value::Array(vec![item(&first), item(&second)]))].into());
+    /// let editor = Cid::of(b"an editor's key", HashAlg::DEFAULT);
+    /// let bytes = Object::builder("doc", &editor.to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("title", text("Relapse after treatment"))
+    ///     .field("sections", Value::Array(vec![section]))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    /// let document = Document::from_object(cid.clone(), Object::parse(&bytes)?.peek())?;
+    ///
+    /// assert_eq!(document.cid(), &cid);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn cid(&self) -> &Cid {
         &self.cid
     }
 
-    /// The title.
+    /// The title, or empty if the document has none.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Document;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let first = Cid::of(b"a cited claim", HashAlg::DEFAULT);
+    /// let second = Cid::of(b"another cited claim", HashAlg::DEFAULT);
+    /// let item = |cited: &Cid| Value::Map([("ref".to_owned(), text(&cited.to_string()))].into());
+    /// let section = Value::Map([("items".to_owned(), Value::Array(vec![item(&first), item(&second)]))].into());
+    /// let editor = Cid::of(b"an editor's key", HashAlg::DEFAULT);
+    /// let bytes = Object::builder("doc", &editor.to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("title", text("Relapse after treatment"))
+    ///     .field("sections", Value::Array(vec![section]))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    /// let document = Document::from_object(cid.clone(), Object::parse(&bytes)?.peek())?;
+    ///
+    /// assert_eq!(document.title(), "Relapse after treatment");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn title(&self) -> &str {
         &self.title
     }
 
     /// The cited items, in order.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Document;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let first = Cid::of(b"a cited claim", HashAlg::DEFAULT);
+    /// let second = Cid::of(b"another cited claim", HashAlg::DEFAULT);
+    /// let item = |cited: &Cid| Value::Map([("ref".to_owned(), text(&cited.to_string()))].into());
+    /// let section = Value::Map([("items".to_owned(), Value::Array(vec![item(&first), item(&second)]))].into());
+    /// let editor = Cid::of(b"an editor's key", HashAlg::DEFAULT);
+    /// let bytes = Object::builder("doc", &editor.to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("title", text("Relapse after treatment"))
+    ///     .field("sections", Value::Array(vec![section]))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    /// let document = Document::from_object(cid.clone(), Object::parse(&bytes)?.peek())?;
+    ///
+    /// assert_eq!(document.items().len(), 2);
+    /// assert_eq!(document.items()[1].reference, second);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn items(&self) -> &[Item] {
         &self.items
     }
 
     /// Identifiers this document cites, in order.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Document;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let first = Cid::of(b"a cited claim", HashAlg::DEFAULT);
+    /// let second = Cid::of(b"another cited claim", HashAlg::DEFAULT);
+    /// let item = |cited: &Cid| Value::Map([("ref".to_owned(), text(&cited.to_string()))].into());
+    /// let section = Value::Map([("items".to_owned(), Value::Array(vec![item(&first), item(&second)]))].into());
+    /// let editor = Cid::of(b"an editor's key", HashAlg::DEFAULT);
+    /// let bytes = Object::builder("doc", &editor.to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("title", text("Relapse after treatment"))
+    ///     .field("sections", Value::Array(vec![section]))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    /// let document = Document::from_object(cid.clone(), Object::parse(&bytes)?.peek())?;
+    ///
+    /// assert_eq!(document.references(), [first, second]);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn references(&self) -> Vec<Cid> {
         self.items.iter().map(|i| i.reference.clone()).collect()
@@ -251,6 +433,39 @@ impl Anchor {
     ///
     /// Returns [`GraphError`] if the object is not an anchor or a required
     /// field is absent.
+    ///
+    /// A missing `stewards` reads as none, and a missing `threshold` as 1.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Anchor, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let steward = Cid::of(b"a steward", HashAlg::DEFAULT);
+    /// let genesis = Cid::of(b"a lineage's first claim", HashAlg::DEFAULT);
+    /// let anchor = |fields: Vec<(&str, Value)>| {
+    ///     let mut builder = Object::builder("anchor", &steward.to_string()).created("2026-09-12T10:00:00Z");
+    ///     for (key, value) in fields {
+    ///         builder = builder.field(key, value);
+    ///     }
+    ///     builder.build()
+    /// };
+    ///
+    /// let bytes = anchor(vec![("lineage", text(&genesis.to_string())), ("current", text(&genesis.to_string()))])?;
+    /// let read = Anchor::from_object(Cid::of(&bytes, HashAlg::DEFAULT), Object::parse(&bytes)?.peek())?;
+    /// assert!(read.stewards().is_empty());
+    /// assert_eq!(read.threshold(), 1);
+    ///
+    /// // An anchor must say what it currently recommends.
+    /// let bytes = anchor(vec![("lineage", text(&genesis.to_string()))])?;
+    /// assert!(matches!(
+    ///     Anchor::from_object(Cid::of(&bytes, HashAlg::DEFAULT), Object::parse(&bytes)?.peek()),
+    ///     Err(GraphError::BadField { field: "current", .. })
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn from_object(cid: Cid, object: &Object) -> Result<Self, GraphError> {
         if object.kind() != "anchor" {
             return Err(GraphError::WrongKind {
@@ -284,30 +499,150 @@ impl Anchor {
     }
 
     /// This anchor's identifier.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Anchor;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let genesis = Cid::of(b"a lineage's first claim", HashAlg::DEFAULT);
+    /// let head = Cid::of(b"its latest revision", HashAlg::DEFAULT);
+    /// let stewards = [Cid::of(b"steward 1", HashAlg::DEFAULT), Cid::of(b"steward 2", HashAlg::DEFAULT)];
+    /// let bytes = Object::builder("anchor", &stewards[0].to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("lineage", text(&genesis.to_string()))
+    ///     .field("current", text(&head.to_string()))
+    ///     .field("stewards", Value::Array(stewards.iter().map(|s| text(&s.to_string())).collect()))
+    ///     .field("threshold", Value::Uint(2))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    /// let anchor = Anchor::from_object(cid.clone(), Object::parse(&bytes)?.peek())?;
+    ///
+    /// assert_eq!(anchor.cid(), &cid);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn cid(&self) -> &Cid {
         &self.cid
     }
 
     /// The lineage it names, by genesis identifier.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Anchor;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let genesis = Cid::of(b"a lineage's first claim", HashAlg::DEFAULT);
+    /// let head = Cid::of(b"its latest revision", HashAlg::DEFAULT);
+    /// let stewards = [Cid::of(b"steward 1", HashAlg::DEFAULT), Cid::of(b"steward 2", HashAlg::DEFAULT)];
+    /// let bytes = Object::builder("anchor", &stewards[0].to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("lineage", text(&genesis.to_string()))
+    ///     .field("current", text(&head.to_string()))
+    ///     .field("stewards", Value::Array(stewards.iter().map(|s| text(&s.to_string())).collect()))
+    ///     .field("threshold", Value::Uint(2))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    /// let anchor = Anchor::from_object(cid.clone(), Object::parse(&bytes)?.peek())?;
+    ///
+    /// assert_eq!(anchor.lineage(), &genesis);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn lineage(&self) -> &Cid {
         &self.lineage
     }
 
     /// The object it currently recommends.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Anchor;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let genesis = Cid::of(b"a lineage's first claim", HashAlg::DEFAULT);
+    /// let head = Cid::of(b"its latest revision", HashAlg::DEFAULT);
+    /// let stewards = [Cid::of(b"steward 1", HashAlg::DEFAULT), Cid::of(b"steward 2", HashAlg::DEFAULT)];
+    /// let bytes = Object::builder("anchor", &stewards[0].to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("lineage", text(&genesis.to_string()))
+    ///     .field("current", text(&head.to_string()))
+    ///     .field("stewards", Value::Array(stewards.iter().map(|s| text(&s.to_string())).collect()))
+    ///     .field("threshold", Value::Uint(2))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    /// let anchor = Anchor::from_object(cid.clone(), Object::parse(&bytes)?.peek())?;
+    ///
+    /// assert_eq!(anchor.current(), &head);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn current(&self) -> &Cid {
         &self.current
     }
 
     /// The steward circle.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Anchor;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let genesis = Cid::of(b"a lineage's first claim", HashAlg::DEFAULT);
+    /// let head = Cid::of(b"its latest revision", HashAlg::DEFAULT);
+    /// let stewards = [Cid::of(b"steward 1", HashAlg::DEFAULT), Cid::of(b"steward 2", HashAlg::DEFAULT)];
+    /// let bytes = Object::builder("anchor", &stewards[0].to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("lineage", text(&genesis.to_string()))
+    ///     .field("current", text(&head.to_string()))
+    ///     .field("stewards", Value::Array(stewards.iter().map(|s| text(&s.to_string())).collect()))
+    ///     .field("threshold", Value::Uint(2))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    /// let anchor = Anchor::from_object(cid.clone(), Object::parse(&bytes)?.peek())?;
+    ///
+    /// assert_eq!(anchor.stewards(), stewards);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn stewards(&self) -> &[Cid] {
         &self.stewards
     }
 
     /// How many steward signatures an update requires.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::Anchor;
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let genesis = Cid::of(b"a lineage's first claim", HashAlg::DEFAULT);
+    /// let head = Cid::of(b"its latest revision", HashAlg::DEFAULT);
+    /// let stewards = [Cid::of(b"steward 1", HashAlg::DEFAULT), Cid::of(b"steward 2", HashAlg::DEFAULT)];
+    /// let bytes = Object::builder("anchor", &stewards[0].to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("lineage", text(&genesis.to_string()))
+    ///     .field("current", text(&head.to_string()))
+    ///     .field("stewards", Value::Array(stewards.iter().map(|s| text(&s.to_string())).collect()))
+    ///     .field("threshold", Value::Uint(2))
+    ///     .build()?;
+    /// let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    /// let anchor = Anchor::from_object(cid.clone(), Object::parse(&bytes)?.peek())?;
+    ///
+    /// assert_eq!(anchor.threshold(), 2);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn threshold(&self) -> u64 {
         self.threshold
@@ -321,6 +656,53 @@ impl Anchor {
     /// # Errors
     ///
     /// Returns [`GraphError::AnchorOutsideLineage`] if it is not.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::{Anchor, Graph, GraphError};
+    ///
+    /// /// Insert an object of `kind` by one author, with these body fields.
+    /// fn insert(graph: &mut Graph, kind: &str, fields: Vec<(&str, Value)>) -> Result<Cid, Box<dyn std::error::Error>> {
+    ///     let author = Cid::of(b"an author's key", HashAlg::DEFAULT).to_string();
+    ///     let mut builder = Object::builder(kind, &author).created("2026-09-12T10:00:00Z");
+    ///     for (key, value) in fields {
+    ///         builder = builder.field(key, value);
+    ///     }
+    ///     let bytes = builder.build()?;
+    ///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    ///     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+    ///     Ok(cid)
+    /// }
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let prose = |content: &str| vec![("class", text("normative")), ("lang", text("en")), ("content", text(content))];
+    ///
+    /// let mut graph = Graph::new();
+    /// let genesis = insert(&mut graph, "claim.prose", prose("Publish protocols."))?;
+    /// let revision = insert(&mut graph, "claim.prose", prose("Publish protocols before enrolment."))?;
+    /// insert(&mut graph, "claim.relation", vec![
+    ///     ("kind", text("supersedes")),
+    ///     ("from", text(&revision.to_string())),
+    ///     ("to", text(&genesis.to_string())),
+    /// ])?;
+    /// let elsewhere = insert(&mut graph, "claim.prose", prose("Publish results within a year."))?;
+    ///
+    /// let anchor = |current: &Cid| -> Result<Anchor, Box<dyn std::error::Error>> {
+    ///     let bytes = Object::builder("anchor", &Cid::of(b"a steward", HashAlg::DEFAULT).to_string())
+    ///         .created("2026-09-12T11:00:00Z")
+    ///         .field("lineage", text(&genesis.to_string()))
+    ///         .field("current", text(&current.to_string()))
+    ///         .build()?;
+    ///     Ok(Anchor::from_object(Cid::of(&bytes, HashAlg::DEFAULT), Object::parse(&bytes)?.peek())?)
+    /// };
+    /// assert_eq!(anchor(&revision)?.check_against(&graph), Ok(()));
+    /// assert!(matches!(
+    ///     anchor(&elsewhere)?.check_against(&graph),
+    ///     Err(GraphError::AnchorOutsideLineage { .. })
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn check_against(&self, graph: &Graph) -> Result<(), GraphError> {
         let view = graph.lineage(&self.lineage, Lineage::Full);
         if view.members.iter().any(|m| m == &self.current) {

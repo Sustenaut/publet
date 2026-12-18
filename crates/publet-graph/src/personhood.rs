@@ -137,6 +137,45 @@ pub struct Attestation {
 
 impl Attestation {
     /// Read an attestation from a verified annotation object.
+    ///
+    /// Returns `None` for any other annotation, and for one missing a
+    /// field other than `proof`, which reads as empty when absent. An
+    /// `anonymity` flag that is absent or not `true` reads as `false`.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::personhood::{Attestation, Nullifier};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let subject = Cid::of(b"the key attested", HashAlg::DEFAULT);
+    /// let issuers = Cid::of(b"an issuer set", HashAlg::DEFAULT);
+    /// let anonymity = BTreeMap::from([("unlinkable_across_scopes".to_owned(), Value::Bool(true))]);
+    /// let value = BTreeMap::from([
+    ///     ("scheme".to_owned(), text("some-zk-scheme")),
+    ///     ("issuer_set".to_owned(), text(&issuers.to_string())),
+    ///     ("scope".to_owned(), text("a forum")),
+    ///     ("nullifier".to_owned(), Value::Bytes(vec![1, 2, 3])),
+    ///     ("proof".to_owned(), Value::Bytes(vec![9; 8])),
+    ///     ("anonymity".to_owned(), Value::Map(anonymity)),
+    /// ]);
+    /// let bytes = Object::builder("claim.annotation", &subject.to_string())
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("kind", text("personhood"))
+    ///     .field("target", text(&subject.to_string()))
+    ///     .field("value", Value::Map(value))
+    ///     .build()?;
+    /// let verified = Object::parse(&bytes)?.verify(&Cid::of(&bytes, HashAlg::DEFAULT))?;
+    ///
+    /// let attestation = Attestation::from_object(verified.object()).expect("an attestation");
+    /// assert_eq!(attestation.issuer_set, issuers);
+    /// assert_eq!(attestation.nullifier, Nullifier(vec![1, 2, 3]));
+    /// assert!(attestation.anonymity.unlinkable_across_scopes);
+    /// assert!(!attestation.anonymity.issuer_can_link);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn from_object(object: &Object) -> Option<Self> {
         let body = object.body();
@@ -193,23 +232,129 @@ impl std::fmt::Debug for Registry {
 
 impl Registry {
     /// An empty registry.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::personhood::Registry;
+    ///
+    /// let registry = Registry::new();
+    /// assert!(registry.schemes().is_empty());
+    /// assert!(!registry.meets_scheme_minimum());
+    /// ```
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Add a scheme.
+    /// Add a scheme. One with the identifier of a scheme already carried
+    /// replaces it.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::Cid;
+    /// use publet_graph::personhood::{Anonymity, Nullifier, Registry, Scheme, SchemeError};
+    ///
+    /// // A stand-in for a real proof-system verifier: it accepts any
+    /// // non-empty proof, and its nullifier is the proof.
+    /// struct Stub(&'static str);
+    ///
+    /// impl Scheme for Stub {
+    ///     fn id(&self) -> &str {
+    ///         self.0
+    ///     }
+    ///     fn anonymity(&self) -> Anonymity {
+    ///         Anonymity { unlinkable_across_scopes: true, issuer_can_link: false, revocation_leaks_linkage: false }
+    ///     }
+    ///     fn verify(&self, proof: &[u8], issuer_set: &Cid, _scope: &str) -> Result<Nullifier, SchemeError> {
+    ///         if proof.is_empty() {
+    ///             return Err(SchemeError::BadProof { issuer_set: issuer_set.to_string() });
+    ///         }
+    ///         Ok(Nullifier(proof.to_vec()))
+    ///     }
+    /// }
+    ///
+    /// let mut registry = Registry::new();
+    /// registry.register(Box::new(Stub("scheme-a")));
+    /// registry.register(Box::new(Stub("scheme-a")));
+    /// assert_eq!(registry.schemes(), ["scheme-a"]);
+    /// ```
     pub fn register(&mut self, scheme: Box<dyn Scheme>) {
         self.schemes.insert(scheme.id().to_owned(), scheme);
     }
 
     /// The schemes carried, in identifier order.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::Cid;
+    /// use publet_graph::personhood::{Anonymity, Nullifier, Registry, Scheme, SchemeError};
+    ///
+    /// // A stand-in for a real proof-system verifier: it accepts any
+    /// // non-empty proof, and its nullifier is the proof.
+    /// struct Stub(&'static str);
+    ///
+    /// impl Scheme for Stub {
+    ///     fn id(&self) -> &str {
+    ///         self.0
+    ///     }
+    ///     fn anonymity(&self) -> Anonymity {
+    ///         Anonymity { unlinkable_across_scopes: true, issuer_can_link: false, revocation_leaks_linkage: false }
+    ///     }
+    ///     fn verify(&self, proof: &[u8], issuer_set: &Cid, _scope: &str) -> Result<Nullifier, SchemeError> {
+    ///         if proof.is_empty() {
+    ///             return Err(SchemeError::BadProof { issuer_set: issuer_set.to_string() });
+    ///         }
+    ///         Ok(Nullifier(proof.to_vec()))
+    ///     }
+    /// }
+    ///
+    /// let mut registry = Registry::new();
+    /// registry.register(Box::new(Stub("scheme-b")));
+    /// registry.register(Box::new(Stub("scheme-a")));
+    /// assert_eq!(registry.schemes(), ["scheme-a", "scheme-b"]);
+    /// ```
     #[must_use]
     pub fn schemes(&self) -> Vec<&str> {
         self.schemes.keys().map(String::as_str).collect()
     }
 
-    /// Whether this implementation carries enough schemes to be conformant.
+    /// Whether this implementation carries enough schemes to be conformant:
+    /// Section 10.3 requires at least two.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::Cid;
+    /// use publet_graph::personhood::{Anonymity, Nullifier, Registry, Scheme, SchemeError};
+    ///
+    /// // A stand-in for a real proof-system verifier: it accepts any
+    /// // non-empty proof, and its nullifier is the proof.
+    /// struct Stub(&'static str);
+    ///
+    /// impl Scheme for Stub {
+    ///     fn id(&self) -> &str {
+    ///         self.0
+    ///     }
+    ///     fn anonymity(&self) -> Anonymity {
+    ///         Anonymity { unlinkable_across_scopes: true, issuer_can_link: false, revocation_leaks_linkage: false }
+    ///     }
+    ///     fn verify(&self, proof: &[u8], issuer_set: &Cid, _scope: &str) -> Result<Nullifier, SchemeError> {
+    ///         if proof.is_empty() {
+    ///             return Err(SchemeError::BadProof { issuer_set: issuer_set.to_string() });
+    ///         }
+    ///         Ok(Nullifier(proof.to_vec()))
+    ///     }
+    /// }
+    ///
+    /// let mut registry = Registry::new();
+    /// registry.register(Box::new(Stub("scheme-a")));
+    /// assert!(!registry.meets_scheme_minimum());
+    /// registry.register(Box::new(Stub("scheme-b")));
+    /// assert!(registry.meets_scheme_minimum());
+    /// ```
     #[must_use]
     pub fn meets_scheme_minimum(&self) -> bool {
         self.schemes.len() >= 2
@@ -222,6 +367,57 @@ impl Registry {
     /// Returns [`SchemeError`] if the scheme is unknown, the proof does not
     /// verify, or the nullifier has already been seen in this scope by a
     /// different key.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg};
+    /// use publet_graph::personhood::{Anonymity, Attestation, Nullifier, Registry, Scheme, SchemeError};
+    ///
+    /// // A stand-in for a real proof-system verifier: it accepts any
+    /// // non-empty proof, and its nullifier is the proof.
+    /// struct Stub(&'static str);
+    ///
+    /// impl Scheme for Stub {
+    ///     fn id(&self) -> &str {
+    ///         self.0
+    ///     }
+    ///     fn anonymity(&self) -> Anonymity {
+    ///         Anonymity { unlinkable_across_scopes: true, issuer_can_link: false, revocation_leaks_linkage: false }
+    ///     }
+    ///     fn verify(&self, proof: &[u8], issuer_set: &Cid, _scope: &str) -> Result<Nullifier, SchemeError> {
+    ///         if proof.is_empty() {
+    ///             return Err(SchemeError::BadProof { issuer_set: issuer_set.to_string() });
+    ///         }
+    ///         Ok(Nullifier(proof.to_vec()))
+    ///     }
+    /// }
+    ///
+    /// let mut registry = Registry::new();
+    /// registry.register(Box::new(Stub("scheme-a")));
+    /// let attestation = |subject: &[u8], scheme: &'static str| Attestation {
+    ///     subject: Cid::of(subject, HashAlg::DEFAULT),
+    ///     scheme: scheme.to_owned(),
+    ///     issuer_set: Cid::of(b"an issuer set", HashAlg::DEFAULT),
+    ///     scope: "a forum".to_owned(),
+    ///     nullifier: Nullifier(b"one person".to_vec()),
+    ///     proof: b"one person".to_vec(),
+    ///     anonymity: Stub(scheme).anonymity(),
+    /// };
+    ///
+    /// assert_eq!(registry.verify(&attestation(b"key 1", "scheme-a"))?, "scheme-a");
+    /// // The same person with a second key in the same scope.
+    /// assert!(matches!(
+    ///     registry.verify(&attestation(b"key 2", "scheme-a")),
+    ///     Err(SchemeError::NullifierReused { .. })
+    /// ));
+    /// // A scheme the registry does not carry.
+    /// assert!(matches!(
+    ///     registry.verify(&attestation(b"key 1", "scheme-z")),
+    ///     Err(SchemeError::UnknownScheme { .. })
+    /// ));
+    /// # Ok::<(), SchemeError>(())
+    /// ```
     pub fn verify(&mut self, attestation: &Attestation) -> Result<&str, SchemeError> {
         let scheme =
             self.schemes

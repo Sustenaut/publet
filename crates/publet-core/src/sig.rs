@@ -224,7 +224,10 @@ pub fn signing_message(purpose: &str, target_bytes: &[u8]) -> Result<Vec<u8>, Si
 /// - [`SigError::MalformedSignature`] if `signature` is not the length of a
 ///   signature of `alg`: 4,627 bytes for ML-DSA-87, 64 for Ed25519.
 /// - [`SigError::BadSignature`] if the signature does not verify over
-///   [`signing_message`]`(found_purpose, target_bytes)`.
+///   [`signing_message`]`(found_purpose, target_bytes)`. For Ed25519 the
+///   check is ed25519-dalek's `verify_strict`, as pubsign's is: a
+///   signature by a small-order key, or with a non-canonical `R`, is
+///   refused even where RFC 8032's cofactored check would accept it.
 ///
 /// # Example
 ///
@@ -295,12 +298,16 @@ pub fn verify(
 ///
 /// # Errors
 ///
-/// - [`SigError::Request`] for `SigAlg::Ed25519` (pubsign's "signs nothing
-///   new"), for an
-///   empty `purpose`, or if pubsign refuses the seed.
+/// For `SigAlg::Ed25519`, always [`SigError::Request`] (pubsign's
+/// verify-only rule, "signs nothing new"), whatever the other arguments.
+///
+/// For ML-DSA-87, the first of these checks to fail, in this order:
+///
+/// - [`SigError::PurposeContainsNul`] if `purpose` contains `0x00`.
 /// - [`SigError::MalformedSecretKey`] if `secret_key` is not a 32-byte
 ///   seed.
-/// - [`SigError::PurposeContainsNul`] if `purpose` contains `0x00`.
+/// - [`SigError::Request`] if `purpose` is empty or pubsign refuses the
+///   seed.
 ///
 /// # Example
 ///
@@ -399,8 +406,9 @@ pub fn sign_legacy_ed25519(
 ///
 /// # Errors
 ///
-/// Returns [`SigError::MalformedSecretKey`] if `secret_key` is not a 32-byte
-/// Ed25519 seed.
+/// - [`SigError::MalformedSecretKey`] if `secret_key` is not a 32-byte
+///   seed, for either algorithm.
+/// - [`SigError::Request`] if pubsign refuses an ML-DSA-87 seed.
 ///
 /// # Example
 ///
@@ -540,11 +548,17 @@ pub fn prepare(
 ///
 /// # Errors
 ///
-/// Fails only if `target` is not the target the request was prepared for
-/// ([`SigError::Request`]), the request is not well formed
-/// ([`SigError::Request`] or [`SigError::MalformedKey`]), the signature is
-/// not an ML-DSA-87 signature's length ([`SigError::MalformedSignature`]),
-/// or it does not verify ([`SigError::BadSignature`]).
+/// Fails only if one of these checks fails, in this order:
+///
+/// - [`SigError::Request`] if `target` is not the target the request was
+///   prepared for.
+/// - [`SigError::PurposeContainsNul`] if the request's purpose contains
+///   `0x00`.
+/// - [`SigError::Request`] or [`SigError::MalformedKey`] if the request is
+///   not well formed.
+/// - [`SigError::MalformedSignature`] if the signature is not an ML-DSA-87
+///   signature's length.
+/// - [`SigError::BadSignature`] if it does not verify.
 pub fn attach(
     request: &pubsign::SignRequest,
     target: &crate::Cid,
