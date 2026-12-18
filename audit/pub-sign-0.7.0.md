@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: a7f9028040bffa408bab7b883fc637dea0844d0e
+commit: e48cde4a51ac937a4e058475a34fd9fe630339fb
 last-release: pub-sign-v0.6.2
 ---
 
@@ -95,7 +95,7 @@ What the machine found:
 <!-- rule 4.1 review -->
 ### §4.1 Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a cargo-fuzz target in `fuzz/`
 
-Verdict: Met. It reads object bytes, through `Object::parse` (fuzzed by `object_parse`), and a key and signature as hexadecimal text through its own `from_hex` (`bin/pub-sign/src/main.rs:119`), which no target fuzzes. Signatures are checked by `publet_core`, which `signature_verify` fuzzes for Ed25519 and pubsign fuzzes for ML-DSA-87. `from_hex` is a few lines over `u8::from_str_radix`, and the key is the person's own, so it is worth a target only if keys ever come from elsewhere.
+Verdict: Met. It reads object bytes, through `Object::parse` (fuzzed by `object_parse`), and a key and signature as hexadecimal text through its own `from_hex` (`bin/pub-sign/src/main.rs:119`), which no target fuzzes. Signatures are checked by `publet_core`, which `signature_verify` fuzzes for Ed25519 and pubsign fuzzes for ML-DSA-87. `from_hex` is a few lines over `u8::from_str_radix`, and the key is the person's own, so it is worth a target only if keys ever come from elsewhere. Judged again after a7f9028: `signature_verify` now also checks ML-DSA-87 signatures and calls `attach`, so the signatures pub-sign checks through `publet_core::verify` are fuzzed with both algorithms. The verdict stands.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: still met. `from_hex` is unchanged, now at `bin/pub-sign/src/main.rs:121`. The program reads nothing new from outside. `fuzz/fuzz_targets/signature_verify.rs` calls `publet_core::verify` and is unchanged, so it now fuzzes the `verify_strict` path.
 
@@ -121,7 +121,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 7.1 review -->
 ### §7.1 `SECURITY.md`
 
-Verdict: Met. The repository's `SECURITY.md` gives private reporting, what is checked and when (cargo deny, cargo vet and OSV-Scanner in ci.yml on pull requests, pushes and a schedule), that `unsafe` is forbidden, what is fuzzed, what is not yet (`publet_net::wire::unpack`), and the four bugs fuzzing found.
+Verdict: Met. The repository's `SECURITY.md` gives private reporting, what is checked and when (cargo deny, cargo vet and OSV-Scanner in ci.yml on pull requests, pushes and a schedule), that `unsafe` is forbidden, what is fuzzed, what is not yet (`publet_net::wire::unpack`), and the four bugs fuzzing found. Judged again after a7f9028: SECURITY.md now says signature checking is fuzzed with both algorithms and lists five fuzzing finds, the `cid_parse` spare character among them, which is true (`fuzz/regressions/cid_parse/spare-character`). The verdict stands.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -235,7 +235,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 10.1 review -->
 ### §10.1 Writing
 
-Verdict: Falls short (finding added above), as at publet-cli 0.6.1: README paragraphs join two ideas with a semicolon (the lines the machine lists). The program's own text (module docs and its help in `PROGRAM`) is plain, one idea per sentence.
+Verdict: Falls short (finding added above), as at publet-cli 0.6.1: README paragraphs join two ideas with a semicolon (the lines the machine lists). The program's own text (module docs and its help in `PROGRAM`) is plain, one idea per sentence. Judged again after a7f9028: the sentences SECURITY.md gained are plain; the one joining two ideas with a semicolon ("pubsign ... fuzzes the algorithm itself; publet's target reaches ...") is of the kind this finding already names. The verdict stands.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: unchanged. The README is unchanged. The one new comment in `run_sign` is plain. The finding stands.
 
@@ -313,11 +313,11 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "a7f9028040bffa408bab7b883fc637dea0844d0e",
+ "commit": "e48cde4a51ac937a4e058475a34fd9fe630339fb",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",
-   "SECURITY.md": "158737bb62f885f34869501efc790c7e583c56ab65734dcb38395a8ba1c6b118"
+   "SECURITY.md": "f4e465d713b2cb86462e63c268caaa31e51ccaa5d30cac662c596b54e357bc27"
   },
   "each:features": {
    "tests/features/advisories.feature": "442c256146866134cdbc448d06fb0b6de15bc09745d34ea5c967e3e563fd43fa",
@@ -365,7 +365,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "4.1": {
    "parts": {
-    "fuzz": "d3ad078535fd47de9339dc3c73187210d5199960087b9a0dc7096f05c04e03c5"
+    "fuzz": "5613ef7dfb7a72b8105b4b050a888d3aee2d1362a0716c63a6fa97f2a075ca81"
    },
    "status": "judged",
    "text": "651367403b232fa539376a23d8b55530ec08c2039e9b20be9611c13a82102e3b"
@@ -383,7 +383,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "parts": {
     "manifest:dependencies": "d17fecb2487b6239e0da0757168bc39e91c3551c1c3c235f9d653aa6fd22ba45",
     "release-json:security": "8b7b87c3ea669beb3895860ed84d48f324a453a225a93e0953ef5ab072b2a97e",
-    "security": "bba0dcf44e7d90405ecf77e1286ef0503ef67e6f0fbe764f14c95e0493a75d40",
+    "security": "75e26cd3aba7aebcd02ca8cc87ceb745057e10b209dc48b4775213b069ffa3e2",
     "workflows": "9c20592302b0918b45ef8f2193c1ee7c78278d073dd581054751411050b50274"
    },
    "status": "carried",
