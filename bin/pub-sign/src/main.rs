@@ -39,6 +39,7 @@ use std::process::ExitCode;
 use publet_args::{Code, Opt, Program};
 use publet_core::{Cid, HashAlg, SigAlg, sign, signing_message, verify, verifying_key};
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-sign",
     version: env!("CARGO_PKG_VERSION"),

@@ -22,6 +22,7 @@ use publet_eval::{
 };
 use publet_graph::load;
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-index",
     version: env!("CARGO_PKG_VERSION"),

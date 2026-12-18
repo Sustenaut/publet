@@ -6,6 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://github.com/Sustenaut/publet#readme"
+keywords = ["publet", "content-addressing", "cli"]
+categories = ["command-line-utilities"]
+include = ["/src/**/*.rs"]
 
 [[bin]]
 name = "pub-ann"

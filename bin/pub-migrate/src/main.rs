@@ -63,6 +63,7 @@ use publet_core::{Cid, HashAlg};
 /// and which are therefore re-authored rather than migrated.
 const REAUTHORED: [&str; 2] = ["domain", "generation"];
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-migrate",
     version: env!("CARGO_PKG_VERSION"),
