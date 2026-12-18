@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "Crate docs in the standard's shape (overview, examples, why this crate, related crates, MSRV, versioning), an example on every public item, a README with usage and an example run as a doctest, and proptest checks that no command line panics the parser; proptest is a dev-dependency only"
+}
