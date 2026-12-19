@@ -32,14 +32,15 @@ use publet_graph::Graph;
 let author = Cid::of(b"the author's key object", HashAlg::DEFAULT).to_string();
 let bytes = Object::builder("claim.prose", &author)
     .created("2026-10-05T00:00:00Z")
-    .field("content", Value::Text("Water boils at 100 °C at sea level.".into()))
-    .field("class", Value::Text("empirical".into()))
+    .field("content", Value::Text("A litre is a cubic decimetre.".into()))
+    .field("class", Value::Text("definitional".into()))
+    .field("lang", Value::Text("en".into()))
     .build()?;
 let cid = Cid::of(&bytes, HashAlg::DEFAULT);
 
 let mut graph = Graph::new();
-graph.insert(cid.clone(), Object::parse(&bytes)?.verify(&cid)?.into_inner())?;
-assert_eq!(graph.object(&cid).map(|o| o.kind()), Some("claim.prose"));
+graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+assert_eq!(graph.object(&cid).map(Object::kind), Some("claim.prose"));
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
