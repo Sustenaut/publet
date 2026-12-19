@@ -295,9 +295,9 @@ pub fn verify(
 ///
 /// Ed25519 is legacy: verify-only for new work. `sign` still makes an
 /// Ed25519 signature, exactly as 0.3.0 did, so that no caller on `^0.3`
-/// breaks; make one with [`sign_legacy_ed25519`] instead, which says what
-/// it does and refuses an empty purpose. From 0.4.0, once the release
-/// corpora sign with ML-DSA-87, `sign` refuses Ed25519.
+/// breaks. Make one with [`sign_legacy_ed25519`] instead: it says what it
+/// does, and it refuses an empty purpose. From 0.4.0, once the release
+/// corpora sign with ML-DSA-87, `sign` will refuse Ed25519.
 ///
 /// # Errors
 ///
@@ -367,9 +367,11 @@ pub fn sign(
 ///
 /// # Errors
 ///
+/// The first of these checks to fail, in this order:
+///
+/// - [`SigError::PurposeContainsNul`] if `purpose` contains `0x00`.
 /// - [`SigError::MalformedSecretKey`] if `secret_key` is not a 32-byte
 ///   seed.
-/// - [`SigError::PurposeContainsNul`] if `purpose` contains `0x00`.
 /// - [`SigError::Request`] if `purpose` is empty, as [`sign`] refuses it
 ///   for ML-DSA-87 (and, for Ed25519, does not yet).
 ///
