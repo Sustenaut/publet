@@ -69,33 +69,19 @@ release-pr: ## Cut a release: publish the package publet and open a release PR
 
 # The crates released on their own: what each would publish, packaged and
 # compiled exactly as crates.io would receive it.
-PUBLISHED := publet-core publet-algorithms
-PUBLISHED_CRATES := $(PUBLISHED)
-# Libraries released on their own (release.json) whose documentation and
-# supply chain are checked like the published crates', but which are not
-# yet packaged here or built on the published crates' minimum Rust version:
-# publet-graph states the workspace's, and its dry run needs the publet-core
-# it is released with on crates.io first.
-DOCUMENTED := publet-graph
+PUBLISHED := publet-core publet-algorithms publet-graph publet-lint
 # pubrules.mk writes and checks SUPPLY-CHAIN.md for these.
-SUPPLY_CHAIN_CRATES = $(PUBLISHED) $(DOCUMENTED)
-
-doc-coverage: doc-coverage-documented
-doc-coverage-check: doc-coverage-check-documented
-
-doc-coverage-documented: $(VENV) ## Regenerate TESTING.md for DOCUMENTED
-	.venv/bin/pubrules doc-coverage $(DOCUMENTED)
-
-doc-coverage-check-documented: $(VENV) ## Fail if DOCUMENTED's TESTING.md is stale or a public function has no example
-	.venv/bin/pubrules doc-coverage --check $(DOCUMENTED)
+SUPPLY_CHAIN_CRATES = $(PUBLISHED)
 
 # The published crates' minimum Rust version, as their manifests declare it.
 # CI passes the lowest rust-version any package states, which is this.
 MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"/\1/p' crates/publet-core/Cargo.toml)
 
 guard-msrv: ## Fail if the published crates declare different minimum Rust versions
-	@test "$(MSRV)" = "$$(sed -n 's/^rust-version = "\(.*\)"/\1/p' crates/publet-algorithms/Cargo.toml)" \
-	  || { echo "publet-core and publet-algorithms declare different minimum Rust versions"; exit 1; }
+	@for crate in $(PUBLISHED); do \
+	  test "$(MSRV)" = "$$(sed -n 's/^rust-version = "\(.*\)"/\1/p' crates/$$crate/Cargo.toml)" \
+	    || { echo "$$crate does not declare publet-core's minimum Rust version, $(MSRV)"; exit 1; }; \
+	done
 
 check: sync-check fmt-check lint guard-floats guard-deps guard-eval guard-rules guard-msrv test doc functional spec-coverage script-tests vectors-check publish-check doc-coverage-check supply-chain-check vet deny ## Everything CI runs
 

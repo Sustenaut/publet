@@ -20,6 +20,8 @@ Fixes go into the next release of each package:
 | `publet-cli` (the `pub` command and the plumbing tools) | the latest | `vX.Y.Z` |
 | `publet-core` | the latest | `publet-core-vX.Y.Z` |
 | `publet-algorithms` | the latest | `publet-algorithms-vX.Y.Z` |
+| `publet-graph` | the latest 0.6.x | `publet-graph-vX.Y.Z` |
+| `publet-lint` | the latest 0.6.x | `publet-lint-vX.Y.Z` |
 
 Below 1.0 there are no backports. A security fix is released as the next
 version of the package that needs it.
@@ -47,8 +49,10 @@ next day.
 **In each published crate:** `SUPPLY-CHAIN.md` lists every dependency, says
 whether it runs code at build time, and says how its code is vouched for. It
 ships in the crate package, so it describes exactly what you install. See
-[publet-core](https://github.com/Sustenaut/publet/blob/main/crates/publet-core/SUPPLY-CHAIN.md) and
-[publet-algorithms](https://github.com/Sustenaut/publet/blob/main/crates/publet-algorithms/SUPPLY-CHAIN.md).
+[publet-core](https://github.com/Sustenaut/publet/blob/main/crates/publet-core/SUPPLY-CHAIN.md),
+[publet-algorithms](https://github.com/Sustenaut/publet/blob/main/crates/publet-algorithms/SUPPLY-CHAIN.md),
+[publet-graph](https://github.com/Sustenaut/publet/blob/main/crates/publet-graph/SUPPLY-CHAIN.md) and
+[publet-lint](https://github.com/Sustenaut/publet/blob/main/crates/publet-lint/SUPPLY-CHAIN.md).
 
 **In every release:** the checks above run again before the release is cut,
 and the release is not cut if one fails. What ran is recorded as a `security`
@@ -71,7 +75,7 @@ for ML-DSA-87, fuzzes the algorithm itself; publet's target reaches the
 purpose check, the signed message and the target check around it. Two readers of
 untrusted input have no fuzz target yet: the wire format `pub sync` and
 `pub-sync` read from a peer (`publet_net::wire::unpack`), and the attestation
-reader (`publet_graph::Attested::read`). Each run first replays
+reader (`publet_graph::attest::Attested::read`). Each run first replays
 every input that once found a bug (`fuzz/regressions/`). Fuzzing found
 five bugs, all fixed with regression tests: four before the first
 crates.io release, and one in 0.3.0:
