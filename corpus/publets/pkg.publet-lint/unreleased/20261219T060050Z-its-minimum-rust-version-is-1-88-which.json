@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "Its minimum Rust version is 1.88, which it builds on, so publet-graph's minimum of 1.88 holds"
+}

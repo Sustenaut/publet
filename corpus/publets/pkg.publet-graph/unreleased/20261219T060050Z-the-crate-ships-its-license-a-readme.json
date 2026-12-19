@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The crate ships its LICENSE, a README, SECURITY.md, SUPPLY-CHAIN.md and TESTING.md, and its minimum Rust version is 1.88, tested in CI, where it was the workspace's 1.98"
+}

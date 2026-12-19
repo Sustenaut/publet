@@ -42,3 +42,30 @@ pub use singular::{Fact, PathError, segment};
 pub use view::{Annotation, Class, Key, Principal, ProseClaim, Relation, RelationKind};
 
 pub mod load;
+
+/// Longer documents: testing, the supply chain and security.
+///
+/// These modules hold no code. Each is a document, kept in the repository as
+/// Markdown and rendered here so it is versioned with the crate.
+// Prose documents, one of them generated: clippy's backtick rule for API
+// docs does not fit them.
+#[allow(clippy::doc_markdown)]
+pub mod _documentation {
+    /// How every public item is tested: the examples in its documentation, and
+    /// the tests that say they cover it.
+    #[doc = include_str!("../TESTING.md")]
+    pub mod testing {}
+
+    /// Every crate this one depends on, and how its code is vouched for.
+    #[doc = include_str!("../SUPPLY-CHAIN.md")]
+    pub mod supply_chain {}
+
+    /// How to report a vulnerability, and what is checked before each release.
+    #[doc = include_str!("../SECURITY.md")]
+    pub mod security {}
+}
+
+/// The README's examples, run as tests without being rendered twice.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
