@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "sign's refusal of Ed25519 is put off to 0.4.0, so sign still signs it as 0.3.0 did; sign_legacy_ed25519 lists its errors in the order it checks them"
+}
