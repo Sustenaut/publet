@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
 auditor: rust-crate-quality
-commit: e48cde4a51ac937a4e058475a34fd9fe630339fb
+commit: 78a78e1a044f1ff96679d1e418aedbeebe4115dc
 last-release: publet-core-v0.3.0
 ---
 
@@ -443,11 +443,11 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "e48cde4a51ac937a4e058475a34fd9fe630339fb",
+ "commit": "78a78e1a044f1ff96679d1e418aedbeebe4115dc",
  "files": {
   "each:docs": {
    "SECURITY.md": "f4e465d713b2cb86462e63c268caaa31e51ccaa5d30cac662c596b54e357bc27",
-   "crates/publet-core/README.md": "2ccab6b2dcba0204961a50c04f9260099c69961b93460ac514750176a7a483e8",
+   "crates/publet-core/README.md": "49917d92e8407482750c495b32feb663b6de24a6d155d61a897b9655a13cad80",
    "crates/publet-core/SECURITY.md": "f4e465d713b2cb86462e63c268caaa31e51ccaa5d30cac662c596b54e357bc27"
   },
   "each:features": {
@@ -463,7 +463,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "crates/publet-core/src/error.rs": "5370ea5b5a373e4bce701f6ae99b99f90cb29e309bfdda04cd8dbdcdfda4777b",
    "crates/publet-core/src/lib.rs": "abbacd73f24f0481ad4587167f8958e5c8684b36b5ae37a827dffac5fdbe10c5",
    "crates/publet-core/src/object.rs": "7f7f0b11f7334076da08743bef0cb3148d5948eb31dde6a0295ceb19313c00c0",
-   "crates/publet-core/src/sig.rs": "5a3781e824f6f303378c7451a39c07b92e4a71e584355d8ca1552847547dd172"
+   "crates/publet-core/src/sig.rs": "a2d2815a88506df33d4f1dc891af04f796c700e7c8eef32d2eeb23d4da64f53a"
   }
  },
  "package": "publet-core",
@@ -579,7 +579,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "c3c2aa73ab97b6ce55370a16312f85cdfecf8328c7f56a0857a98b752c7bb210",
-    "readme": "2ccab6b2dcba0204961a50c04f9260099c69961b93460ac514750176a7a483e8"
+    "readme": "49917d92e8407482750c495b32feb663b6de24a6d155d61a897b9655a13cad80"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
