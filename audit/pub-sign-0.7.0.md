@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: 29933f09bbc8694648a2f51d34d5b263f94718fd
+commit: 3a6df5e719e23859a226ce8cbbb5049f51ec020a
 last-release: pub-sign-v0.6.2
 ---
 
@@ -18,7 +18,7 @@ Prepared by `pubrules audit prepare` at `3d617be` plus uncommitted changes, agai
 
 Every rule a machine can decide is decided below, each finding with its file and line. 15 rule(s) that need judgement are under "Needs review", each with its mark and what the machine found for it. `pubrules audit --check` refuses this report while any mark remains: a person judges each rule, writes the verdict in the rule's block in place of the mark (keeping its `<!-- rule -->` lines, so the next release can carry it), moves what they find into the sections above with `blocking` counted again. `pubrules audit draft --package pub-sign` drafts those verdicts for that review. This file should be committed with the release's changes.
 
-Judged again after 3d617be, for the Ed25519 follow-ups (`7ed2142`, recorded in `ac4799b`): the 12 rules whose scope changed are judged again below, each with a note. The follow-ups change what `pub-sign` does for two inputs, but its change row says they do not. That finding blocked the release; the change rows now record both changes (`changed` and `security`), so nothing blocks.
+Judged again after 3d617be, for the Ed25519 follow-ups (`63ab820`, recorded in `da69b1a`): the 12 rules whose scope changed are judged again below, each with a note. The follow-ups change what `pub-sign` does for two inputs, but its change row says they do not. That finding blocked the release; the change rows now record both changes (`changed` and `security`), so nothing blocks.
 
 ## Blocks a release
 
@@ -123,7 +123,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Met. The repository's `SECURITY.md` gives private reporting, what is checked and when (cargo deny, cargo vet and OSV-Scanner in ci.yml on pull requests, pushes and a schedule), that `unsafe` is forbidden, what is fuzzed, what is not yet (`publet_net::wire::unpack`), and the four bugs fuzzing found. Judged again after a7f9028: SECURITY.md now says signature checking is fuzzed with both algorithms and lists five fuzzing finds, the `cid_parse` spare character among them, which is true (`fuzz/regressions/cid_parse/spare-character`). The verdict stands.
 
-Judged again after `a501814`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
+Judged again after `8311ee0`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -239,7 +239,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Falls short (finding added above), as at publet-cli 0.6.1: README paragraphs join two ideas with a semicolon (the lines the machine lists). The program's own text (module docs and its help in `PROGRAM`) is plain, one idea per sentence. Judged again after a7f9028: the sentences SECURITY.md gained are plain; the one joining two ideas with a semicolon ("pubsign ... fuzzes the algorithm itself; publet's target reaches ...") is of the kind this finding already names. The verdict stands.
 
-Judged again after `a501814`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
+Judged again after `8311ee0`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: unchanged. The README is unchanged. The one new comment in `run_sign` is plain. The finding stands.
 
@@ -298,7 +298,7 @@ What the machine found:
 | `make supply-chain-check` (whole repository) | pass |
 | `make deny` (whole repository) | pass |
 | `make vet` (whole repository) | pass |
-| Re-judgement at `HEAD` (`ac4799b`): `cargo build -p pub-sign`, and `pub-sign` at `3d617be` built from `git archive` | both build |
+| Re-judgement at `HEAD` (`da69b1a`): `cargo build -p pub-sign`, and `pub-sign` at `3d617be` built from `git archive` | both build |
 | `pub-sign --legacy --sign --purpose ""` at `3d617be` / `HEAD` | exit 0, a signature / exit 1, "purpose is empty" |
 | `pub-sign --verify --alg=ed25519` with a small-order key and signature, at `3d617be` / `HEAD` | exit 0, "ok p" / exit 1 |
 | `diff` of `--help` and of `--describe`, `3d617be` against `HEAD` | identical |
@@ -317,7 +317,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "29933f09bbc8694648a2f51d34d5b263f94718fd",
+ "commit": "3a6df5e719e23859a226ce8cbbb5049f51ec020a",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",
@@ -342,7 +342,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "8a04ddedb81764bbcb0c84f5317c15a4ce4fbc7e0172103c99bdfd1e18529c49"
+    "tests": "fc0c183962e568e2331c1c3a0f45e92fccef2e222b76c15bed7fd041d2c93ebd"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -357,7 +357,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "de602b621975225ce108f16075ceaba8cefc28f08125acdc115e36aa3479ebbb",
-    "tests": "8a04ddedb81764bbcb0c84f5317c15a4ce4fbc7e0172103c99bdfd1e18529c49"
+    "tests": "fc0c183962e568e2331c1c3a0f45e92fccef2e222b76c15bed7fd041d2c93ebd"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"

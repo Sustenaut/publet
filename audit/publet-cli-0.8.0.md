@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: 29933f09bbc8694648a2f51d34d5b263f94718fd
+commit: 3a6df5e719e23859a226ce8cbbb5049f51ec020a
 last-release: v0.7.0
 ---
 
@@ -18,7 +18,7 @@ Prepared by `pubrules audit prepare` at `3d617be` plus uncommitted changes, agai
 
 Every rule a machine can decide is decided below, each finding with its file and line. 14 rule(s) that need judgement are under "Needs review", each with its mark and what the machine found for it; 1 more carry their verdict from 0.6.1, whose report judged them, since nothing they depend on has changed. `pubrules audit --check` refuses this report while any mark remains: a person judges each rule, writes the verdict in the rule's block in place of the mark (keeping its `<!-- rule -->` lines, so the next release can carry it), moves what they find into the sections above with `blocking` counted again. `pubrules audit draft --package publet-cli` drafts those verdicts for that review. This file should be committed with the release's changes.
 
-Judged again after 3d617be, for the Ed25519 follow-ups (7ed2142, change rows in ac4799b): the 9 rules whose scope that diff touched (§3.1, §3.2, §3.3, §3.4, §4.1, §9.2, §9.4, §9.7, §10.1) carry a note saying so. The diff answers 0.6.0 finding 13 for `pub read` and `pub bundle` in a workspace, but not for their `--dir` forms or the other commands that count signatures, and two of its docs are false. 4 findings blocked; three are fixed before release and the open part of the fourth, the parent-record check, is finding 16, for a person (see Sections met).
+Judged again after 3d617be, for the Ed25519 follow-ups (63ab820, change rows in da69b1a): the 9 rules whose scope that diff touched (§3.1, §3.2, §3.3, §3.4, §4.1, §9.2, §9.4, §9.7, §10.1) carry a note saying so. The diff answers 0.6.0 finding 13 for `pub read` and `pub bundle` in a workspace, but not for their `--dir` forms or the other commands that count signatures, and two of its docs are false. 4 findings blocked; three are fixed before release and the open part of the fourth, the parent-record check, is finding 16, for a person (see Sections met).
 
 ## Blocks a release
 
@@ -49,7 +49,7 @@ None. Of the four findings that blocked when this report was judged again, three
 
 Verdict: Met, as at 0.6.1. publet-cli has no vectors of its own; the workspace's `vectors/` are checked by `make vectors-check`, which passes, and its base64 encoder keeps its RFC 4648 §10 test (`base64_is_rfc_4648s`). This release adds no encoder or format.
 
-Judged again after 3d617be, for the Ed25519 follow-ups: still met. The diff adds two Gherkin scenarios and their steps, not vectors. Where vectors change, they are publet-core's RFC 8032 cases, now signed through `sign_legacy_ed25519`. `make vectors-check` passes again at ac4799b and leaves `testdata/` unchanged.
+Judged again after 3d617be, for the Ed25519 follow-ups: still met. The diff adds two Gherkin scenarios and their steps, not vectors. Where vectors change, they are publet-core's RFC 8032 cases, now signed through `sign_legacy_ed25519`. `make vectors-check` passes again at da69b1a and leaves `testdata/` unchanged.
 
 The standard, section 3. Tests, and showing how each item is tested: **Test vectors from independent sources** live in `testdata/` as JSON: RFCs, other implementations, published test suites. Every case names its source. They are read by `tests/vectors.rs`, and regenerated and compared in CI (`make vectors-check`).
 
@@ -61,7 +61,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 3.2 review -->
 ### §3.2 Property tests
 
-Verdict: Worth considering, unchanged from 0.6.1 (the §3.2 finding above): proptest is not a dev-dependency of publet-cli. The command-line parsing this release moved into publet-args has property tests there (no panic on any words through `Program::front`). Judged again for publet-core 0.3.1 after 78a78e1: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
+Verdict: Worth considering, unchanged from 0.6.1 (the §3.2 finding above): proptest is not a dev-dependency of publet-cli. The command-line parsing this release moved into publet-args has property tests there (no panic on any words through `Program::front`). Judged again for publet-core 0.3.1 after 76b79f9: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: unchanged (finding 13). The new logic is `sign_value`'s branch on `SigAlg::is_legacy` and one call to `publet_graph::after_legacy_cutoff`. The date parser, the only part with many inputs, lives in publet-graph, and publet-graph's `the_legacy_cutoff_applies_only_to_a_reader_with_no_attester` tests it at the boundary (2027-03-31 and 2027-04-01) and on an unreadable date.
 
@@ -88,7 +88,7 @@ What the machine found:
 <!-- rule 3.4 review -->
 ### §3.4 Every test says what it covers
 
-Verdict: Met (optional for a program, §9.7). No `// covers:` comments in `porcelain/`. The new scenarios in `command_line.feature` were read: `pub raed` checks exit 2 and the did-you-mean line, `pub read --help` checks help on stdout and exit 0, and the common-surface outlines run `pub` with the 26 programs. Judged again for publet-core 0.3.1 after 78a78e1: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
+Verdict: Met (optional for a program, §9.7). No `// covers:` comments in `porcelain/`. The new scenarios in `command_line.feature` were read: `pub raed` checks exit 2 and the did-you-mean line, `pub read --help` checks help on stdout and exit 0, and the common-surface outlines run `pub` with the 26 programs. Judged again for publet-core 0.3.1 after 76b79f9: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: still met. The diff adds no `// covers:` comment in `porcelain/`. The two new scenarios were read and do what their names say. "Stops counting after 2027-03-31" reads the claim with `PUB_CREATED` at 2027-03-31 (`legacy (not yet attested)`) and at 2027-04-01 (`no: a legacy signature ...`). "An attested legacy signature counts after 2027-03-31 too" succeeds the key, attests, and reads from a checkout that trusts the new key on 2027-04-01 (`yes, by its author`). Both pass (`pytest -k attest`, 13 passed).
 
@@ -105,7 +105,7 @@ What the machine found:
 <!-- rule 4.1 review -->
 ### §4.1 Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a cargo-fuzz target in `fuzz/`
 
-Verdict: Falls short, carried from 0.6.1 finding 12 (`publet_net::wire::unpack`, `ProseClaim::from_object`, the `published.json` list, `Attested::read`). This release adds no reader of outside input: the new parsing is of the command line, which the person running `pub` types, through `Program::front` in publet-args, which a property test feeds arbitrary words. Judged again for publet-core 0.3.1 after 78a78e1: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
+Verdict: Falls short, carried from 0.6.1 finding 12 (`publet_net::wire::unpack`, `ProseClaim::from_object`, the `published.json` list, `Attested::read`). This release adds no reader of outside input: the new parsing is of the command line, which the person running `pub` types, through `Program::front` in publet-args, which a property test feeds arbitrary words. Judged again for publet-core 0.3.1 after 76b79f9: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: unchanged (finding 9). The diff reads one new input, `PUB_CREATED`, as the reader's date. That is the user's own environment, not outside input, and `after_legacy_cutoff` neither indexes nor panics on any string: it slices with `str::get` and treats an unreadable date as after the cutoff. Signing changes route, not parsing.
 
@@ -135,7 +135,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Met, no longer falling short: this audit's commit fixes 0.6.1 finding 13. `SECURITY.md` now names every fuzz target (`defines_parse` included), says signature fuzzing here is Ed25519 and that pubsign fuzzes ML-DSA-87, and names both unfuzzed readers (`publet_net::wire::unpack` and `Attested::read`).
 
-Judged again after `a501814`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
+Judged again after `8311ee0`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -168,7 +168,7 @@ What the machine found:
 <!-- rule 9.2 review -->
 ### §9.2 Module docs still matter
 
-Verdict: Blocks, by blocker 4 (see the note below). At 3d617be it was met: every file in `porcelain/src/` opens with `//!` docs, and `PROGRAM` and `COMMANDS` in `main.rs` are documented. The undocumented private items are worth considering (the §9.2 finding above), as at 0.6.1. Judged again for publet-core 0.3.1 after 78a78e1: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
+Verdict: Blocks, by blocker 4 (see the note below). At 3d617be it was met: every file in `porcelain/src/` opens with `//!` docs, and `PROGRAM` and `COMMANDS` in `main.rs` are documented. The undocumented private items are worth considering (the §9.2 finding above), as at 0.6.1. Judged again for publet-core 0.3.1 after 76b79f9: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: falls short where it was met, because one new doc is false (blocker 4). `sign_value` is documented, and `attest::apply`'s doc states the cutoff rule it now applies. But `sign_value`'s doc says `pub build` and `pub publish` sign with `warn_if_legacy`'s warning, and they print none. `warn_if_legacy`'s own doc (`porcelain/src/sign.rs:1175-1176`) gives the old refusal condition (finding 11). The diff adds no undocumented item.
 
@@ -203,7 +203,7 @@ What the machine found:
 <!-- rule 9.4 review -->
 ### §9.4 Its behaviour is tested end to end
 
-Verdict: Falls short, carried from 0.6.1 (no scenario runs `pub sync`, `pub witness`, `pub document` or `pub --help` was the gap; `pub --help` is now run). Traced by running all 750 scenarios through wrappers that log each program run: 448 scenarios run `pub`. This release's behaviour is covered end to end by `command_line.feature` (help, `--version`, `--describe`, unknown option and command over `pub` and the 26 programs), `require.feature` (exit 2 and the new unknown-command text) and `porcelain.feature`'s usage step. Judged again for publet-core 0.3.1 after 78a78e1: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
+Verdict: Falls short, carried from 0.6.1 (no scenario runs `pub sync`, `pub witness`, `pub document` or `pub --help` was the gap; `pub --help` is now run). Traced by running all 750 scenarios through wrappers that log each program run: 448 scenarios run `pub`. This release's behaviour is covered end to end by `command_line.feature` (help, `--version`, `--describe`, unknown option and command over `pub` and the 26 programs), `require.feature` (exit 2 and the new unknown-command text) and `porcelain.feature`'s usage step. Judged again for publet-core 0.3.1 after 76b79f9: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: still falls short (finding 10), with one more gap worth considering (finding 15). The new scenarios run the built `pub read` on both sides of the cutoff, with and without an attester, and pass. Rotation, `pub build` and `pub publish` with a legacy key, which now sign through `sign_value`'s legacy branch, run in `attest.feature`'s Given and in `kms_keys.feature`. 150 scenarios matching attest, make_public, kms, sign, rotate, succeed, bundle, read or legacy pass. No scenario reads after the cutoff through `pub bundle` or `--dir`, and the `--dir` paths are where it does not hold (blocker 1).
 
@@ -230,7 +230,7 @@ What the machine found:
 <!-- rule 9.7 review -->
 ### §9.7 `// covers:` comments
 
-Verdict: Met: optional for a program; none in `porcelain/`. See §3.4. Judged again for publet-core 0.3.1 after 78a78e1: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
+Verdict: Met: optional for a program; none in `porcelain/`. See §3.4. Judged again for publet-core 0.3.1 after 76b79f9: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: still met: the diff adds none. See §3.4.
 
@@ -244,9 +244,9 @@ What the machine found:
 <!-- rule 10.1 review -->
 ### §10.1 Writing
 
-Verdict: Falls short, carried from 0.6.1 (finding added above): README paragraphs that join two ideas with a semicolon, the lines the machine lists. The new README paragraph on common options is plain. Judged again for publet-core 0.3.1 after 78a78e1: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
+Verdict: Falls short, carried from 0.6.1 (finding added above): README paragraphs that join two ideas with a semicolon, the lines the machine lists. The new README paragraph on common options is plain. Judged again for publet-core 0.3.1 after 76b79f9: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
 
-Judged again after `a501814`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
+Judged again after `8311ee0`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: falls short as before (finding 11), and two claims are now false (blockers 3 and 4). `README.md:550` says that with no attester, `pub read` and `pub bundle` "still count" a legacy signature, with no date. `README.md:525` says a legacy workspace "warns on every signature", but `pub publish` signs without warning. `sign.rs`'s new doc repeats that claim. The `pub read` text now cites Section 15 and the date in place of "the Section 18.8 cutoff", which fixes one of 0.6.0's three wrong citations. `attest.rs:1` and `sign.rs:1176` still cite 18.8. The README's `PUB_CREATED` paragraph does not say it sets the reader's date (finding 12).
 
@@ -310,7 +310,7 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 - **§5, metadata:** description, licence, repository, documentation, keywords, categories, `include` and `rust-version` are set.
 - **§5, include:** every pattern is anchored with `/`.
 - **§5, publish-check:** pubrules.mk's `publish-check` builds in `target/publish-check`.
-- **0.6.0 finding 13 (the reader's side of the 2027-03-31 cutoff), for `pub read` and `pub bundle` in a workspace:** resolved at 7ed2142. `attest::apply` sets `Graph::set_legacy_cutoff_passed` when the workspace trusts no attester. With `PUB_CREATED` at 2027-04-01, `pub read` prints `no: a legacy signature no attestation this workspace trusts covers`, and the bundle writes `unattested`. With an attester, coverage alone decides, on 2027-04-01 too. Both are run and pass in `attest.feature`. The `--dir` forms and the other readers are not resolved (blockers 1 and 2).
+- **0.6.0 finding 13 (the reader's side of the 2027-03-31 cutoff), for `pub read` and `pub bundle` in a workspace:** resolved at 63ab820. `attest::apply` sets `Graph::set_legacy_cutoff_passed` when the workspace trusts no attester. With `PUB_CREATED` at 2027-04-01, `pub read` prints `no: a legacy signature no attestation this workspace trusts covers`, and the bundle writes `unattested`. With an attester, coverage alone decides, on 2027-04-01 too. Both are run and pass in `attest.feature`. The `--dir` forms and the other readers are not resolved (blockers 1 and 2).
 - **Not applicable to a command-line tool (binary only):** §1.1, §1.2, §1.3, §1.4, §1.5, §1.6, §1.7, §1.8, §1.9, §2.1, §2.2, §2.3, §2.4, §2.5, §2.6, §2.7, §5.4.
 
 ## Checks run
@@ -327,7 +327,7 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 | `make supply-chain-check` (whole repository) | pass |
 | `make deny` (whole repository) | pass |
 | `make vet` (whole repository) | pass |
-| At ac4799b, for the re-judgement: `cargo build --workspace --bins` | pass |
+| At da69b1a, for the re-judgement: `cargo build --workspace --bins` | pass |
 | `cargo test -p publet-cli` | 48 passed |
 | `cargo clippy -p publet-cli --all-targets` | pass |
 | `cargo test -p publet-graph --test graph cutoff` | 1 passed |
@@ -339,7 +339,7 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 ## Checks not run
 
 - **`make fuzz-smoke` and `make functional`:** CI runs them on the release pull request.
-- **At ac4799b, the full `make functional`, `make check` and a fresh `pubrules audit prepare`:** not run, because other agents share the checkout. `pub why` counting a legacy signature after the cutoff (blocker 2) was found by reading the code, not by a run.
+- **At da69b1a, the full `make functional`, `make check` and a fresh `pubrules audit prepare`:** not run, because other agents share the checkout. `pub why` counting a legacy signature after the cutoff (blocker 2) was found by reading the code, not by a run.
 
 ## Scopes
 
@@ -347,7 +347,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "29933f09bbc8694648a2f51d34d5b263f94718fd",
+ "commit": "3a6df5e719e23859a226ce8cbbb5049f51ec020a",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",
@@ -394,7 +394,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "8a04ddedb81764bbcb0c84f5317c15a4ce4fbc7e0172103c99bdfd1e18529c49"
+    "tests": "fc0c183962e568e2331c1c3a0f45e92fccef2e222b76c15bed7fd041d2c93ebd"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -409,7 +409,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "db9329acead744a739ba19ec0968888659d2a7c336db867dd5d90a714dfde593",
-    "tests": "8a04ddedb81764bbcb0c84f5317c15a4ce4fbc7e0172103c99bdfd1e18529c49"
+    "tests": "fc0c183962e568e2331c1c3a0f45e92fccef2e222b76c15bed7fd041d2c93ebd"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
