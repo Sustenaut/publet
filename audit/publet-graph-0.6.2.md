@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
 auditor: rust-crate-quality
-commit: c16f5937543e67a3663e4752021706b81d4961b5
+commit: f6e18ed594752b6c68914abe9f0c875ed53fd231
 last-release: none
 ---
 
@@ -21,7 +21,7 @@ When first judged, three findings blocked: the repository's make targets did not
 
 Judged again after `5803d0e`. Since `0c841ae`, two commits (`519f43e`, `5803d0e`) made publet-graph a published crate. `Cargo.toml` states `rust-version` 1.88, `documentation`, `keywords`, `categories`, an anchored `include` list and docs.rs metadata. `LICENSE` and `SECURITY.md` are symlinks to the repository's. A README carries an example that runs as a doctest (`ReadmeDoctests`, `src/lib.rs:68-71`). A `_documentation` module renders `TESTING.md`, `SUPPLY-CHAIN.md` and `SECURITY.md`. The Makefile's `PUBLISHED` now names publet-graph, so `publish-check`, `msrv`, `doc-coverage-check` and `supply-chain-check` cover it, and `guard-msrv` checks it and publet-lint. No other file under `src/` or `tests/` changed (`git diff 0c841ae..HEAD --stat`). Every judged rule was read again for the change. Findings 13 to 21 are fixed by it (see Sections met), and finding 27 in part.
 
-Finding 36 blocked the release when judged: the new README said docs.rs had "every public item with an example", untrue of 57 of 209 items. It is fixed in `c16f593`, with finding 37 (see Sections met). One finding is worth considering (38). This file should be committed with the release's changes.
+Finding 36 blocked the release when judged: the new README said docs.rs had "every public item with an example", untrue of 57 of 209 items. It is fixed in `c16f593`, with finding 37 (see Sections met). Finding 27 (§7.1) is fixed too. One finding is worth considering (38). This file should be committed with the release's changes.
 
 ## Blocks a release
 
@@ -52,7 +52,6 @@ Findings 1 to 3 and 36 blocked when judged and are fixed before release: see Sec
 24. **§3.2 There are no property tests** (`crates/publet-graph/Cargo.toml`: there are no dev-dependencies). The crate states invariants that suit property tests: objects "can arrive in any order" (`graph.rs:113-117`, `Graph::validate`); `depends_closure` never contains its start; equivalence classes are symmetric; `after_legacy_cutoff` handles any string (finding 3 would have been caught). This was the machine's "Worth considering" finding 24. It is judged to fall short, since the crate states these invariants and tests none of them over many inputs.
 25. **§3.4 Only 4 of 76 tests say what they cover.** The four claims are true. `tests/graph.rs:1053` and `:1129` call `rotated_from`, `continues_key` and `supersedes_is_felicitous`. `:1196` asserts on all four items it names at the boundary dates. `src/singular.rs:736` tests `segment`. The other 72 tests (`tests/graph.rs`, `tests/assumption.rs`, `tests/personhood.rs`, and unit tests in `attest.rs`, `data.rs` and `quantity.rs`) carry no `// covers:`. So the regenerated `TESTING.md` lists tests against only 8 of 209 items.
 26. **§4.1 Two readers of untrusted input have no fuzz target.** `attest::Attested::read` (`src/attest.rs:224`) reads an index and its chunks from a corpus. `SECURITY.md:73-74` admits it has no target. The typing of every object a corpus supplies also has none. That covers `Graph::insert` and `load::from_objects` and `load::from_dir`, through `ProseClaim`, `Relation`, `Annotation`, `Key`, `Document` and `Anchor::from_object`, and `Data`, `View`, `Solves` and `Computes::from_value`. Only `Definition::from_value` is reached by a target (`fuzz/fuzz_targets/defines_parse.rs`).
-27. **§7.1 `SECURITY.md` does not cover publet-graph.** It says how to report (private advisories), what is checked and when, and what fuzzing found. But the "Supported versions" table (`SECURITY.md:18-22`) lists `publet-cli`, `publet-core` and `publet-algorithms` only, and publet-graph is now released on its own. `SECURITY.md:74` names `publet_graph::Attested::read`, a path that does not exist: it is `publet_graph::attest::Attested::read`. `SECURITY.md:47-51` says each published crate ships a `SUPPLY-CHAIN.md` and links publet-core's and publet-algorithms', not publet-graph's. A supported-versions row for publet-graph is a policy, for a person to confirm. Judged again after `5803d0e`: the package now ships `SECURITY.md` (a symlink, in `cargo package --list`), which resolves the part of this finding that pointed at finding 21. The rest stands.
 28. **§10.1 Writing.** The machine's `README.md` hits are in the repository README, not in this crate's docs. The crate's own docs also join two ideas with a semicolon in many places, for example:
     - `src/graph.rs:1744`: "Forking is permitted and cannot be prevented; what the protocol can…"
     - `src/graph.rs:1847`, `:1898` and `:2018`;
@@ -245,7 +244,7 @@ What the machine found:
 <!-- rule 7.1 review -->
 ### §7.1 `SECURITY.md`
 
-Verdict: Falls short: finding 27, and finding 2 for the `SUPPLY-CHAIN.md` that `SECURITY.md:47-51` promises. It says how to report privately (`SECURITY.md:5-8`). It says what CI checks, when, and in each release (`:27-71`), and the machine matched each check to `ci.yml`. It lists the five bugs fuzzing found (`:75-88`). But it has no supported-versions row for publet-graph, it misnames the attestation reader's path, and it does not ship in this crate.
+Verdict: Met (was falls short; finding 27 fixed in `f6e18ed`). `SECURITY.md`'s supported-versions table now has a row for publet-graph (the latest 0.6.x, tags `publet-graph-vX.Y.Z`), as David decided on 2026-12-19; its supply-chain paragraph links publet-graph's `SUPPLY-CHAIN.md`; and it names `publet_graph::attest::Attested::read`, the path that exists. Before: Falls short: finding 27, and finding 2 for the `SUPPLY-CHAIN.md` that `SECURITY.md:47-51` promises. It says how to report privately (`SECURITY.md:5-8`). It says what CI checks, when, and in each release (`:27-71`), and the machine matched each check to `ci.yml`. It lists the five bugs fuzzing found (`:75-88`). But it has no supported-versions row for publet-graph, it misnames the attestation reader's path, and it does not ship in this crate.
 
 Judged again after `5803d0e`: still falls short, finding 27. The package now ships `SECURITY.md` and renders it as `_documentation::security`. `crates/publet-graph/SUPPLY-CHAIN.md` exists and `make supply-chain-check` covers it, so finding 2's part is fixed. The supported-versions row and the misnamed `Attested::read` path remain.
 
@@ -300,6 +299,9 @@ What the machine found:
 
 ## Sections met
 
+- **Fixed before release (was finding 27), in `f6e18ed`.** `SECURITY.md`'s supported-versions table now has a row for publet-graph (the latest 0.6.x, tags `publet-graph-vX.Y.Z`), as David decided on 2026-12-19; its supply-chain paragraph links publet-graph's `SUPPLY-CHAIN.md`; and it names `publet_graph::attest::Attested::read`, the path that exists.
+  What the finding said:
+  27. **§7.1 `SECURITY.md` does not cover publet-graph.** It says how to report (private advisories), what is checked and when, and what fuzzing found. But the "Supported versions" table (`SECURITY.md:18-22`) lists `publet-cli`, `publet-core` and `publet-algorithms` only, and publet-graph is now released on its own. `SECURITY.md:74` names `publet_graph::Attested::read`, a path that does not exist: it is `publet_graph::attest::Attested::read`. `SECURITY.md:47-51` says each published crate ships a `SUPPLY-CHAIN.md` and links publet-core's and publet-algorithms', not publet-graph's. A supported-versions row for publet-graph is a policy, for a person to confirm. Judged again after `5803d0e`: the package now ships `SECURITY.md` (a symlink, in `cargo package --list`), which resolves the part of this finding that pointed at finding 21. The rest stands.
 - **Fixed before release (were findings 36, blocking, and 37), in `c16f593`.** The README now says docs.rs has "every public item, with an example for each public function", and its Usage names `publet-core = "0.3"`, whose types the example uses. The README doctest passes; `make -k check msrv` passes at `c16f593`. publet-lint is now in `PUBLISHED` too, so it is packaged and built on 1.88 on its own.
   What the findings said:
   36. **A false claim in the new README** (`crates/publet-graph/README.md:14-15`). It says: "[docs.rs/publet-graph](https://docs.rs/publet-graph): every public item with an example". `TESTING.md` lists 209 public items, and 57 of them have no example: the types and constants, such as `Anchor`, `Annotation` and `Assumption`. Every public *function* has one (152 of 152), which is what RS-DOC-04 asks. **Fix (documentation only):** say what is true, for example "every public item, and an example for each public function, and [`TESTING.md`](TESTING.md) for how each is tested."
@@ -383,12 +385,12 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "c16f5937543e67a3663e4752021706b81d4961b5",
+ "commit": "f6e18ed594752b6c68914abe9f0c875ed53fd231",
  "files": {
   "each:docs": {
-   "SECURITY.md": "f4e465d713b2cb86462e63c268caaa31e51ccaa5d30cac662c596b54e357bc27",
+   "SECURITY.md": "286d92290c55dbe23838ed0d0c43a50c35217e2e2ef953e60cc78195c69efed5",
    "crates/publet-graph/README.md": "84395669de579b8b71e33af98768bca59d15358367e9abe2c65cebad8a957e93",
-   "crates/publet-graph/SECURITY.md": "f4e465d713b2cb86462e63c268caaa31e51ccaa5d30cac662c596b54e357bc27"
+   "crates/publet-graph/SECURITY.md": "286d92290c55dbe23838ed0d0c43a50c35217e2e2ef953e60cc78195c69efed5"
   },
   "each:features": {
    "tests/features/advisories.feature": "442c256146866134cdbc448d06fb0b6de15bc09745d34ea5c967e3e563fd43fa",
@@ -492,7 +494,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "parts": {
     "manifest:dependencies": "b53f9e472c09aedcd84bd53ce61a246e01572d743fffa2cb6df01bd915098d3b",
     "release-json:security": "8b7b87c3ea669beb3895860ed84d48f324a453a225a93e0953ef5ab072b2a97e",
-    "security": "75e26cd3aba7aebcd02ca8cc87ceb745057e10b209dc48b4775213b069ffa3e2",
+    "security": "c1879c066f2f543d2089591506dec8925cd5af12cc7c565c4918b27028567e0f",
     "workflows": "9c20592302b0918b45ef8f2193c1ee7c78278d073dd581054751411050b50274"
    },
    "status": "judged",
