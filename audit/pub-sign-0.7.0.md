@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: f10737167c4c0b87cf6ef23774570295958a0d12
+commit: da17c3d
 last-release: pub-sign-v0.6.2
 ---
 
@@ -123,7 +123,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Met. The repository's `SECURITY.md` gives private reporting, what is checked and when (cargo deny, cargo vet and OSV-Scanner in ci.yml on pull requests, pushes and a schedule), that `unsafe` is forbidden, what is fuzzed, what is not yet (`publet_net::wire::unpack`), and the four bugs fuzzing found. Judged again after a7f9028: SECURITY.md now says signature checking is fuzzed with both algorithms and lists five fuzzing finds, the `cid_parse` spare character among them, which is true (`fuzz/regressions/cid_parse/spare-character`). The verdict stands.
 
-Judged again after `75a5aea`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
+Judged again after `a501814`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -239,7 +239,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Falls short (finding added above), as at publet-cli 0.6.1: README paragraphs join two ideas with a semicolon (the lines the machine lists). The program's own text (module docs and its help in `PROGRAM`) is plain, one idea per sentence. Judged again after a7f9028: the sentences SECURITY.md gained are plain; the one joining two ideas with a semicolon ("pubsign ... fuzzes the algorithm itself; publet's target reaches ...") is of the kind this finding already names. The verdict stands.
 
-Judged again after `75a5aea`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
+Judged again after `a501814`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: unchanged. The README is unchanged. The one new comment in `run_sign` is plain. The finding stands.
 
@@ -317,7 +317,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "f10737167c4c0b87cf6ef23774570295958a0d12",
+ "commit": "da17c3d",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",

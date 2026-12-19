@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: f10737167c4c0b87cf6ef23774570295958a0d12
+commit: da17c3d
 last-release: v0.7.0
 ---
 
@@ -135,7 +135,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Met, no longer falling short: this audit's commit fixes 0.6.1 finding 13. `SECURITY.md` now names every fuzz target (`defines_parse` included), says signature fuzzing here is Ed25519 and that pubsign fuzzes ML-DSA-87, and names both unfuzzed readers (`publet_net::wire::unpack` and `Attested::read`).
 
-Judged again after `75a5aea`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
+Judged again after `a501814`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -246,7 +246,7 @@ What the machine found:
 
 Verdict: Falls short, carried from 0.6.1 (finding added above): README paragraphs that join two ideas with a semicolon, the lines the machine lists. The new README paragraph on common options is plain. Judged again for publet-core 0.3.1 after 78a78e1: `porcelain/src/sign.rs` changed only in `sign_value`'s doc, which now says `publet_core::sign` refuses Ed25519 from publet-core 0.4.0 (in 0.3.1 it still signs); no code, test or fuzz target changed. The verdict stands.
 
-Judged again after `75a5aea`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
+Judged again after `a501814`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
 
 Judged again after 3d617be, for the Ed25519 follow-ups: falls short as before (finding 11), and two claims are now false (blockers 3 and 4). `README.md:550` says that with no attester, `pub read` and `pub bundle` "still count" a legacy signature, with no date. `README.md:525` says a legacy workspace "warns on every signature", but `pub publish` signs without warning. `sign.rs`'s new doc repeats that claim. The `pub read` text now cites Section 15 and the date in place of "the Section 18.8 cutoff", which fixes one of 0.6.0's three wrong citations. `attest.rs:1` and `sign.rs:1176` still cite 18.8. The README's `PUB_CREATED` paragraph does not say it sets the reader's date (finding 12).
 
@@ -347,7 +347,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "f10737167c4c0b87cf6ef23774570295958a0d12",
+ "commit": "da17c3d",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",
