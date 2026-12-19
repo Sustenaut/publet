@@ -3,8 +3,8 @@ name = "publet-lint"
 description = "Structural authoring tests for a publet's content (Section 5.7)."
 version = "0.6.2"
 edition.workspace = true
-# The oldest Rust this crate builds on: publet-graph's, which builds on it
-# and is tested on it in CI (`make msrv`).
+# The oldest Rust this crate builds on, tested in CI (`make msrv`): the
+# published crates' one minimum, publet-core's.
 rust-version = "1.88"
 license.workspace = true
 repository.workspace = true

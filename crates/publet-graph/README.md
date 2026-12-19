@@ -11,14 +11,17 @@ Licensed under Apache-2.0.
 
 ### Documentation
 
-[docs.rs/publet-graph](https://docs.rs/publet-graph): every public item
-with an example, and [`TESTING.md`](TESTING.md) for how each is tested.
+[docs.rs/publet-graph](https://docs.rs/publet-graph): every public item,
+with an example for each public function, and [`TESTING.md`](TESTING.md)
+for how each is tested.
 
 ### Usage
 
 ```toml
 [dependencies]
 publet-graph = "0.6"
+# The objects it holds are publet-core's.
+publet-core = "0.3"
 ```
 
 ### Example
