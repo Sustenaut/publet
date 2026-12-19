@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: 78a78e1a044f1ff96679d1e418aedbeebe4115dc
+commit: 0c841aea57503dda5aa68cb823a9db0daa0ddf30
 last-release: v0.7.0
 ---
 
@@ -343,7 +343,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "78a78e1a044f1ff96679d1e418aedbeebe4115dc",
+ "commit": "3b2c16f0267de4f07d37b1baefa0c9507902fa0f",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",
