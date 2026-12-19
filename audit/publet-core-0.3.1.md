@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
 auditor: rust-crate-quality
-commit: ec0ddf9307ca41faf432e29bb4868cd04109913b
+commit: 3a6df5e719e23859a226ce8cbbb5049f51ec020a
 last-release: publet-core-v0.3.0
 ---
 
@@ -447,7 +447,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "ec0ddf9307ca41faf432e29bb4868cd04109913b",
+ "commit": "3a6df5e719e23859a226ce8cbbb5049f51ec020a",
  "files": {
   "each:docs": {
    "SECURITY.md": "286d92290c55dbe23838ed0d0c43a50c35217e2e2ef953e60cc78195c69efed5",
@@ -548,7 +548,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "8b8e7a77cce1134b212b431897f360306f9bf27f8882102695f0cbefdee5c597",
-    "tests": "2c5cece050b6c7869c03cf71ea6718617411747868cfa363367b882c73c08f13"
+    "tests": "b381679b70f34b1f47b52c60e4f44f65ff43eba0bc54e310aa3f00e6161b5f12"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -563,7 +563,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "e603ef082ffef3e718fe7f0a48edd557aba194dc6481fb9200ee519261a286a8",
-    "tests": "2c5cece050b6c7869c03cf71ea6718617411747868cfa363367b882c73c08f13"
+    "tests": "b381679b70f34b1f47b52c60e4f44f65ff43eba0bc54e310aa3f00e6161b5f12"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
