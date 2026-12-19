@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-core 0.3.0 is released as publet-core-v0.3.0 from commit 998ca4a2d3a276312a985e61cdee57cfde8a6a9f.",
+      "content": "publet-core 0.3.1 is released as publet-core-v0.3.1 from commit ca92a2a07e54dc21defb43568b27397f5592b81a.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "publet-core",
-            "0.3.0",
+            "0.3.1",
             "",
             "",
-            "publet-core-v0.3.0",
-            "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
+            "publet-core-v0.3.1",
+            "ca92a2a07e54dc21defb43568b27397f5592b81a"
           ]
         ]
       },
-      "scope": "the published release publet-core-v0.3.0 of publet-core",
+      "scope": "the published release publet-core-v0.3.1 of publet-core",
       "sources": [
         {
           "ref": "publet-core",
-          "revision": "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
+          "revision": "ca92a2a07e54dc21defb43568b27397f5592b81a"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-core 0.3.0 was released on 2026-12-16 from commit 998ca4a2d3a276312a985e61cdee57cfde8a6a9f with these changes.",
+      "content": "publet-core 0.3.1 was released on 2026-12-19 from commit ca92a2a07e54dc21defb43568b27397f5592b81a with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,37 @@
         ],
         "rows": [
           [
-            "changed",
-            "ML-DSA-87 signs new work and SHA-384 names new objects: SigAlg::MlDsa87 (mldsa87) and HashAlg::Sha2_384 (sha2-384), with SigAlg::DEFAULT and HashAlg::DEFAULT naming them and is_legacy() marking ed25519 and sha2-256, which still verify. prepare and attach let a key held elsewhere (a KMS) sign ML-DSA-87's mu for an object without seeing it: prepare returns pubsign's SignRequest for the object's CID and purpose, and attach accepts a signature only once it verifies against the object. accepted() counts a legacy Ed25519 signature only when attested, never by date. ML-DSA-87 comes from pubsign, re-exported as publet_core::pubsign. The minimum Rust version rises to 1.88, pubsign's"
+            "added",
+            "sign_legacy_ed25519, named for the legacy signatures still made: a legacy key's own rotation signature, a corpus still on an Ed25519 key, and the RFC 8032 test vectors; it refuses an empty purpose, as ML-DSA-87 signing does. sign still signs with Ed25519 exactly as 0.3.0 did, and will refuse it from 0.4.0, once the release corpora sign with ML-DSA-87: move Ed25519 signing to sign_legacy_ed25519"
           ],
           [
-            "fixed",
-            "The docs say ML-DSA-87 signing is hedged, so signing twice gives two signatures, and verify names ML-DSA-87's key and signature lengths; the README gives Rust 1.88 and the current version"
+            "security",
+            "verify checks Ed25519 with verify_strict, as pubsign does, so the two never disagree on a legacy signature; all 3,485 legacy signatures in the committed corpora pass it"
+          ],
+          [
+            "internal",
+            "sign, verify, verifying_key and attach say exactly which error comes first; the signature fuzz target covers ML-DSA-87 and attach; SECURITY.md lists the cid_parse find"
+          ],
+          [
+            "internal",
+            "sign's refusal of Ed25519 is put off to 0.4.0, so sign still signs it as 0.3.0 did; sign_legacy_ed25519 lists its errors in the order it checks them"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-core-v0.3.0 of publet-core",
+      "scope": "the published release publet-core-v0.3.1 of publet-core",
       "sources": [
         {
           "ref": "publet-core",
-          "revision": "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
+          "revision": "ca92a2a07e54dc21defb43568b27397f5592b81a"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-core 0.3.0 passed these security checks before release on 2026-12-16.",
+      "content": "publet-core 0.3.1 passed these security checks before release on 2026-12-19.",
       "data": {
         "columns": [
           {
@@ -117,22 +125,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.59.0",
+            "pubrules 0.65.1",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.59.0",
-            "audit/publet-core-0.3.0.md: publet-core 0.3.0 audited on 2026-12-16 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.65.1",
+            "audit/publet-core-0.3.1.md: publet-core 0.3.1 audited on 2026-12-19 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "e6a4960f44887d97ef7978baf51dbfcb12c89ef2 (2026-12-15)"
+            "c5d0516f42507460e57f18636b3dccc07e4344cb (2026-12-19)"
           ],
           [
             "fact",
@@ -146,16 +154,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-core-v0.3.0 of publet-core",
+      "scope": "the published release publet-core-v0.3.1 of publet-core",
       "sources": [
         {
           "ref": "publet-core",
-          "revision": "998ca4a2d3a276312a985e61cdee57cfde8a6a9f"
+          "revision": "ca92a2a07e54dc21defb43568b27397f5592b81a"
         }
       ]
     }
   },
-  "created": "2026-12-16T00:00:00Z",
+  "created": "2026-12-19T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

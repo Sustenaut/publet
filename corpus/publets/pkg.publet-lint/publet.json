@@ -1,0 +1,188 @@
+{
+  "claims": {
+    "identity": {
+      "class": "archival",
+      "content": "publet-lint 0.6.2 is released as publet-lint-v0.6.2 from commit ca92a2a07e54dc21defb43568b27397f5592b81a.",
+      "data": {
+        "columns": [
+          {
+            "name": "name"
+          },
+          {
+            "name": "version"
+          },
+          {
+            "name": "check"
+          },
+          {
+            "name": "expect"
+          },
+          {
+            "name": "tag"
+          },
+          {
+            "name": "commit"
+          }
+        ],
+        "rows": [
+          [
+            "publet-lint",
+            "0.6.2",
+            "",
+            "",
+            "publet-lint-v0.6.2",
+            "ca92a2a07e54dc21defb43568b27397f5592b81a"
+          ]
+        ]
+      },
+      "scope": "the published release publet-lint-v0.6.2 of publet-lint",
+      "sources": [
+        {
+          "ref": "publet-lint",
+          "revision": "ca92a2a07e54dc21defb43568b27397f5592b81a"
+        }
+      ]
+    },
+    "release": {
+      "class": "archival",
+      "content": "publet-lint 0.6.2 was released on 2026-12-19 from commit ca92a2a07e54dc21defb43568b27397f5592b81a with these changes.",
+      "data": {
+        "columns": [
+          {
+            "name": "category"
+          },
+          {
+            "name": "change"
+          }
+        ],
+        "rows": [
+          [
+            "internal",
+            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
+          ],
+          [
+            "fixed",
+            "Its minimum Rust version is 1.88, which it builds on, so publet-graph's minimum of 1.88 holds"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-lint-v0.6.2 of publet-lint",
+      "sources": [
+        {
+          "ref": "publet-lint",
+          "revision": "ca92a2a07e54dc21defb43568b27397f5592b81a"
+        }
+      ]
+    },
+    "security": {
+      "class": "archival",
+      "content": "publet-lint 0.6.2 passed these security checks before release on 2026-12-19.",
+      "data": {
+        "columns": [
+          {
+            "name": "kind"
+          },
+          {
+            "name": "name"
+          },
+          {
+            "name": "command"
+          },
+          {
+            "name": "tool"
+          },
+          {
+            "name": "result"
+          }
+        ],
+        "rows": [
+          [
+            "check",
+            "advisories, licences, bans and sources",
+            "cargo deny --locked check --hide-inclusion-graph",
+            "cargo-deny 0.20.2",
+            "advisories ok, bans ok, licenses ok, sources ok"
+          ],
+          [
+            "check",
+            "supply-chain audits",
+            "cargo vet --locked",
+            "cargo-vet 0.10.2",
+            "Vetting Succeeded (81 fully audited, 6 partially audited, 145 exempted)"
+          ],
+          [
+            "check",
+            "supply-chain reports current",
+            ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
+            "pubrules 0.65.1",
+            "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
+          ],
+          [
+            "check",
+            "quality audit current",
+            ".venv/bin/pubrules audit --check",
+            "pubrules 0.65.1",
+            "audit/publet-lint-0.6.2.md: publet-lint 0.6.2 audited on 2026-12-19 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+          ],
+          [
+            "fact",
+            "RustSec advisory database revision",
+            "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
+            "",
+            "c5d0516f42507460e57f18636b3dccc07e4344cb (2026-12-19)"
+          ],
+          [
+            "fact",
+            "audits imported from",
+            "grep -o '^\\[imports\\.[a-z-]*' supply-chain/config.toml | cut -d. -f2 | paste -sd, - | sed 's/,/, /g'",
+            "",
+            "bytecode-alliance, embark-studios, google, isrg, mozilla, pubunit, zcash"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-lint-v0.6.2 of publet-lint",
+      "sources": [
+        {
+          "ref": "publet-lint",
+          "revision": "ca92a2a07e54dc21defb43568b27397f5592b81a"
+        }
+      ]
+    }
+  },
+  "created": "2026-12-19T00:00:00Z",
+  "sections": [
+    {
+      "heading": "Identity",
+      "items": [
+        {
+          "ref": "#identity"
+        }
+      ]
+    },
+    {
+      "heading": "Release",
+      "items": [
+        {
+          "ref": "#release"
+        }
+      ]
+    },
+    {
+      "heading": "Security",
+      "items": [
+        {
+          "ref": "#security"
+        }
+      ]
+    }
+  ],
+  "slug": "pkg.publet-lint",
+  "tag": "PKG-PUBLIN-12-2026",
+  "title": "publet-lint"
+}
