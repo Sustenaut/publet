@@ -69,6 +69,50 @@ impl Attestation {
     /// Returns [`AttestError::Mismatch`] if an object's bytes are not the
     /// ones its identifier names, and [`AttestError::Object`] if an object
     /// cannot be built.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value, sign_legacy_ed25519};
+    /// use publet_graph::attest::{AttestError, Attestation};
+    ///
+    /// let author = Cid::of(b"a corpus key", HashAlg::DEFAULT).to_string();
+    /// let claim = |content: &str| {
+    ///     Object::builder("claim.prose", &author)
+    ///         .created("2026-09-12T10:00:00Z")
+    ///         .field("content", Value::Text(content.into()))
+    ///         .build()
+    /// };
+    /// // Named by sha2-256, the legacy hash: it needs attesting.
+    /// let old = claim("an old claim")?;
+    /// let old_cid = Cid::of(&old, HashAlg::Sha2_256);
+    /// // Named by sha2-384: it does not.
+    /// let new = claim("a new claim")?;
+    /// let new_cid = Cid::of(&new, HashAlg::Sha2_384);
+    /// // An Ed25519 signature needs attesting however it is named.
+    /// // A real seed comes from a random source, never a constant.
+    /// let sig = Object::builder("sig", &author)
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("target", Value::Text(old_cid.to_string()))
+    ///     .field("alg", Value::Text("ed25519".into()))
+    ///     .field("purpose", Value::Text("authored".into()))
+    ///     .field("value", Value::Bytes(sign_legacy_ed25519(&[7; 32], "authored", &old)?))
+    ///     .build()?;
+    /// let sig_cid = Cid::of(&sig, HashAlg::Sha2_384);
+    ///
+    /// let objects = [(&old_cid, old.as_slice()), (&new_cid, new.as_slice()), (&sig_cid, sig.as_slice())];
+    /// let attestation = Attestation::build("demo", &author, "2026-12-15T00:00:00Z", objects)?;
+    /// assert_eq!(attestation.entries, 2);
+    /// assert_eq!(attestation.chunks.len(), 1);
+    ///
+    /// // Bytes that are not the ones their identifier names are refused.
+    /// let wrong = [(&old_cid, new.as_slice())];
+    /// assert!(matches!(
+    ///     Attestation::build("demo", &author, "2026-12-15T00:00:00Z", wrong),
+    ///     Err(AttestError::Mismatch(_))
+    /// ));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn build<'a>(
         corpus: &str,
         author: &str,
@@ -153,6 +197,30 @@ impl Attested {
     /// index, chunks out of order or not
     /// of the fixed size, entries out of order or repeated, or an entry that
     /// is not a legacy identifier and a 48-byte digest.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::attest::{AttestError, Attestation, Attested};
+    ///
+    /// let author = Cid::of(b"a corpus key", HashAlg::DEFAULT).to_string();
+    /// let claim = Object::builder("claim.prose", &author)
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("content", Value::Text("an old claim".into()))
+    ///     .build()?;
+    /// let legacy = Cid::of(&claim, HashAlg::Sha2_256);
+    /// let built = Attestation::build("demo", &author, "2026-12-15T00:00:00Z", [(&legacy, claim.as_slice())])?;
+    /// let index = Object::parse(&built.index.1)?.verify(&built.index.0)?.into_inner();
+    /// let attested = Attested::read(&index, |cid| {
+    ///     built.chunks.iter().find(|(c, _)| c == cid).map(|(_, bytes)| bytes.clone())
+    /// })?;
+    /// assert!(attested.covers(&legacy, &claim));
+    ///
+    /// // A chunk the reader does not hold.
+    /// assert!(matches!(Attested::read(&index, |_| None), Err(AttestError::MissingChunk(_))));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn read(
         index: &Object,
         mut chunk: impl FnMut(&Cid) -> Option<Vec<u8>>,
@@ -232,6 +300,29 @@ impl Attested {
     /// Whether this attestation covers the object `cid` with exactly these
     /// bytes: `cid` is listed, and the `sha2-384` digest of `bytes` is the
     /// one listed for it.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::attest::{Attestation, Attested};
+    ///
+    /// let author = Cid::of(b"a corpus key", HashAlg::DEFAULT).to_string();
+    /// let claim = Object::builder("claim.prose", &author)
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("content", Value::Text("an old claim".into()))
+    ///     .build()?;
+    /// let legacy = Cid::of(&claim, HashAlg::Sha2_256);
+    /// let built = Attestation::build("demo", &author, "2026-12-15T00:00:00Z", [(&legacy, claim.as_slice())])?;
+    /// let index = Object::parse(&built.index.1)?.verify(&built.index.0)?.into_inner();
+    /// let attested = Attested::read(&index, |cid| {
+    ///     built.chunks.iter().find(|(c, _)| c == cid).map(|(_, bytes)| bytes.clone())
+    /// })?;
+    /// assert!(attested.covers(&legacy, &claim));
+    /// // Other bytes under the same identifier are not covered.
+    /// assert!(!attested.covers(&legacy, b"other bytes"));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn covers(&self, cid: &Cid, bytes: &[u8]) -> bool {
         self.digests
@@ -240,12 +331,54 @@ impl Attested {
     }
 
     /// How many legacy objects this attestation covers.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::attest::{Attestation, Attested};
+    ///
+    /// let author = Cid::of(b"a corpus key", HashAlg::DEFAULT).to_string();
+    /// let claim = Object::builder("claim.prose", &author)
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("content", Value::Text("an old claim".into()))
+    ///     .build()?;
+    /// let legacy = Cid::of(&claim, HashAlg::Sha2_256);
+    /// let built = Attestation::build("demo", &author, "2026-12-15T00:00:00Z", [(&legacy, claim.as_slice())])?;
+    /// let index = Object::parse(&built.index.1)?.verify(&built.index.0)?.into_inner();
+    /// let attested = Attested::read(&index, |cid| {
+    ///     built.chunks.iter().find(|(c, _)| c == cid).map(|(_, bytes)| bytes.clone())
+    /// })?;
+    /// assert_eq!(attested.len(), 1);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn len(&self) -> usize {
         self.digests.len()
     }
 
     /// Whether it covers none.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::attest::{Attestation, Attested};
+    ///
+    /// // A corpus with no legacy objects: the attestation lists nothing.
+    /// let author = Cid::of(b"a corpus key", HashAlg::DEFAULT).to_string();
+    /// let claim = Object::builder("claim.prose", &author)
+    ///     .created("2026-09-12T10:00:00Z")
+    ///     .field("content", Value::Text("a new claim".into()))
+    ///     .build()?;
+    /// let current = Cid::of(&claim, HashAlg::Sha2_384);
+    /// let built = Attestation::build("demo", &author, "2026-12-15T00:00:00Z", [(&current, claim.as_slice())])?;
+    /// assert!(built.chunks.is_empty());
+    ///
+    /// let index = Object::parse(&built.index.1)?.verify(&built.index.0)?.into_inner();
+    /// assert!(Attested::read(&index, |_| None)?.is_empty());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.digests.is_empty()
@@ -254,6 +387,36 @@ impl Attested {
     /// Add what `other` covers. Two attestations that list one identifier
     /// with different digests cannot both be right: the identifier is then
     /// covered by neither.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_graph::attest::{Attestation, Attested};
+    ///
+    /// let author = Cid::of(b"a corpus key", HashAlg::DEFAULT).to_string();
+    /// // Attest one legacy claim, as its own corpus would.
+    /// let attest = |content: &str| -> Result<(Cid, Vec<u8>, Attested), Box<dyn std::error::Error>> {
+    ///     let claim = Object::builder("claim.prose", &author)
+    ///         .created("2026-09-12T10:00:00Z")
+    ///         .field("content", Value::Text(content.into()))
+    ///         .build()?;
+    ///     let legacy = Cid::of(&claim, HashAlg::Sha2_256);
+    ///     let built = Attestation::build("demo", &author, "2026-12-15T00:00:00Z", [(&legacy, claim.as_slice())])?;
+    ///     let index = Object::parse(&built.index.1)?.verify(&built.index.0)?.into_inner();
+    ///     let attested = Attested::read(&index, |cid| {
+    ///         built.chunks.iter().find(|(c, _)| c == cid).map(|(_, bytes)| bytes.clone())
+    ///     })?;
+    ///     Ok((legacy, claim, attested))
+    /// };
+    /// let (a, a_bytes, mut attested) = attest("a parent's claim")?;
+    /// let (b, b_bytes, other) = attest("a child's claim")?;
+    ///
+    /// attested.merge(other);
+    /// assert_eq!(attested.len(), 2);
+    /// assert!(attested.covers(&a, &a_bytes) && attested.covers(&b, &b_bytes));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn merge(&mut self, other: Self) {
         for (old, digest) in other.digests {
             match self.digests.get(&old) {
@@ -270,6 +433,35 @@ impl Attested {
 }
 
 /// Whether `bytes` are a `sig` object made with a legacy algorithm.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, SigAlg, cbor::Value, sign, sign_legacy_ed25519};
+/// use publet_graph::attest::legacy_signature;
+///
+/// let key = Cid::of(b"a signing key", HashAlg::DEFAULT).to_string();
+/// let target = b"an object's bytes";
+/// let sig = |alg: SigAlg, value: Vec<u8>| {
+///     Object::builder("sig", &key)
+///         .created("2026-09-12T10:00:00Z")
+///         .field("target", Value::Text(Cid::of(target, HashAlg::DEFAULT).to_string()))
+///         .field("alg", Value::Text(alg.id().into()))
+///         .field("purpose", Value::Text("authored".into()))
+///         .field("value", Value::Bytes(value))
+///         .build()
+/// };
+/// // A real seed comes from a random source, never a constant.
+/// let seed = [7; 32];
+/// let ed25519 = sig(SigAlg::Ed25519, sign_legacy_ed25519(&seed, "authored", target)?)?;
+/// let mldsa87 = sig(SigAlg::DEFAULT, sign(SigAlg::DEFAULT, &seed, "authored", target)?)?;
+///
+/// assert!(legacy_signature(&ed25519));
+/// assert!(!legacy_signature(&mldsa87));
+/// // Bytes that are not a `sig` object at all.
+/// assert!(!legacy_signature(target));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn legacy_signature(bytes: &[u8]) -> bool {
     Object::parse(bytes).is_ok_and(|o| {

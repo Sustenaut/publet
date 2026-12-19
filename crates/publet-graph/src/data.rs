@@ -43,6 +43,29 @@ pub const ABOUT: &str = "about";
 impl Column {
     /// Every claim the column cites: its unit definitions, kind, and
     /// measure. Each must also be in the claim's `depends`.
+    ///
+    /// Each comes with the field that cites it.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    /// use publet_core::{Cid, HashAlg};
+    /// use publet_graph::Column;
+    ///
+    /// let ping = Cid::of(b"a claim defining the ping", HashAlg::DEFAULT);
+    /// let area = Cid::of(b"a claim defining area", HashAlg::DEFAULT);
+    /// let column = Column {
+    ///     name: "floor".to_owned(),
+    ///     unit: Some("ping".to_owned()),
+    ///     unit_defs: BTreeMap::from([("ping".to_owned(), ping.clone())]),
+    ///     kind: Some(area.clone()),
+    ///     ..Column::default()
+    /// };
+    ///
+    /// let cited: Vec<_> = column.cited().collect();
+    /// assert_eq!(cited, [("data.columns.unit_defs", &ping), ("data.columns.kind", &area)]);
+    /// ```
     pub fn cited(&self) -> impl Iterator<Item = (&'static str, &Cid)> {
         self.unit_defs
             .values()
@@ -103,6 +126,39 @@ impl Data {
     /// Returns [`GraphError::BadField`] if the value is neither shape, a
     /// column name is empty or repeated, a row's width differs from the
     /// number of columns, or a cell is not text, an integer, or null.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::cbor::Value;
+    /// use publet_graph::{Cell, Data, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let table = |rows: Vec<Value>| {
+    ///     map(vec![
+    ///         ("columns", Value::Array(vec![
+    ///             map(vec![("name", text("item"))]),
+    ///             map(vec![("name", text("spend")), ("unit", text("EUR"))]),
+    ///         ])),
+    ///         ("rows", Value::Array(rows)),
+    ///     ])
+    /// };
+    ///
+    /// let data = Data::from_value(&table(vec![Value::Array(vec![text("rent"), Value::Uint(1200)])]))?;
+    /// let Data::Table { columns, rows } = data else { panic!("a table") };
+    /// assert_eq!(columns[1].unit.as_deref(), Some("EUR"));
+    /// assert_eq!(rows[0][1], Cell::Uint(1200));
+    ///
+    /// // A row narrower than the columns is refused.
+    /// assert!(matches!(
+    ///     Data::from_value(&table(vec![Value::Array(vec![text("rent")])])),
+    ///     Err(GraphError::BadField { field: "data.rows", .. })
+    /// ));
+    /// # Ok::<(), GraphError>(())
+    /// ```
     pub fn from_value(value: &Value) -> Result<Self, GraphError> {
         let Value::Map(map) = value else {
             return Err(bad("data", "a map"));
@@ -119,7 +175,34 @@ impl Data {
         ))
     }
 
-    /// The blob this data names, if it is a file.
+    /// The blob this data names, if it is a file, with its size in bytes.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, cbor::Value};
+    /// use publet_graph::{Data, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let blob = Cid::of(b"%PDF-1.7 ...", HashAlg::DEFAULT);
+    /// let file = Data::from_value(&map(vec![
+    ///     ("media", text("application/pdf")),
+    ///     ("ref", text(&blob.to_string())),
+    ///     ("size", Value::Uint(1024)),
+    /// ]))?;
+    /// assert_eq!(file.blob(), Some((&blob, 1024)));
+    ///
+    /// // A table names no blob.
+    /// let table = Data::from_value(&map(vec![
+    ///     ("columns", Value::Array(vec![map(vec![("name", text("item"))])])),
+    ///     ("rows", Value::Array(vec![])),
+    /// ]))?;
+    /// assert_eq!(table.blob(), None);
+    /// # Ok::<(), GraphError>(())
+    /// ```
     #[must_use]
     pub fn blob(&self) -> Option<(&Cid, u64)> {
         match self {
@@ -130,6 +213,33 @@ impl Data {
 
     /// Which singular each row is about, by row, for a table with an
     /// [`ABOUT`] column (Section 5.9.6). A null cell is about nothing named.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, cbor::Value};
+    /// use publet_graph::{ABOUT, Data, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let flat = Cid::of(b"a singular: one flat", HashAlg::DEFAULT);
+    /// let data = Data::from_value(&map(vec![
+    ///     ("columns", Value::Array(vec![
+    ///         map(vec![("name", text(ABOUT))]),
+    ///         map(vec![("name", text("floor")), ("unit", text("m2"))]),
+    ///     ])),
+    ///     ("rows", Value::Array(vec![
+    ///         Value::Array(vec![text(&flat.to_string()), Value::Uint(80)]),
+    ///         Value::Array(vec![Value::Null, Value::Uint(75)]),
+    ///     ])),
+    /// ]))?;
+    ///
+    /// // Row 0 is about the flat; row 1 is about nothing named.
+    /// assert_eq!(data.about(), [(0, flat)]);
+    /// # Ok::<(), GraphError>(())
+    /// ```
     #[must_use]
     pub fn about(&self) -> Vec<(usize, Cid)> {
         let Self::Table { columns, rows } = self else {
@@ -363,7 +473,39 @@ pub struct Source {
 /// # Errors
 ///
 /// Returns [`GraphError::BadField`] if a source entry lacks `kind` or
-/// `ref`, or names a claim that is not a CID.
+/// `ref`, or names a claim or blob that is not a CID.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::cbor::Value;
+/// use publet_graph::{GraphError, sources};
+///
+/// let text = |s: &str| Value::Text(s.to_owned());
+/// let map = |pairs: Vec<(&str, Value)>| {
+///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+/// };
+/// let evidence = Value::Array(vec![
+///     map(vec![
+///         ("role", text("source")),
+///         ("kind", text("external")),
+///         ("ref", text("https://example.org/budget.git")),
+///         ("revision", text("4f2a9c1")),
+///     ]),
+///     // Evidence in another role is not a source.
+///     map(vec![("role", text("method")), ("kind", text("external")), ("ref", text("https://example.org/method"))]),
+/// ]);
+///
+/// let found = sources(Some(&evidence))?;
+/// assert_eq!(found.len(), 1);
+/// assert_eq!(found[0].revision.as_deref(), Some("4f2a9c1"));
+/// assert!(sources(None)?.is_empty());
+///
+/// // A `claim` source must name the claim by its CID.
+/// let bad = Value::Array(vec![map(vec![("role", text("source")), ("kind", text("claim")), ("ref", text("that one"))])]);
+/// assert!(matches!(sources(Some(&bad)), Err(GraphError::BadField { field: "evidence.ref", .. })));
+/// # Ok::<(), GraphError>(())
+/// ```
 pub fn sources(evidence: Option<&Value>) -> Result<Vec<Source>, GraphError> {
     let Some(Value::Array(entries)) = evidence else {
         return Ok(Vec::new());
@@ -420,6 +562,28 @@ impl View {
     ///
     /// Returns [`GraphError::BadField`] if it is not a map naming a
     /// renderer, or if `options` is present and not a map.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::cbor::Value;
+    /// use publet_graph::{GraphError, View};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let view = View::from_value(&map(vec![
+    ///     ("renderer", text("bar-chart")),
+    ///     ("options", map(vec![("x", text("year"))])),
+    /// ]))?;
+    /// assert_eq!(view.renderer, "bar-chart");
+    /// assert_eq!(view.options.get("x"), Some(&text("year")));
+    ///
+    /// // A view must name its renderer.
+    /// assert!(View::from_value(&map(vec![("renderer", text(""))])).is_err());
+    /// # Ok::<(), GraphError>(())
+    /// ```
     pub fn from_value(value: &Value) -> Result<Self, GraphError> {
         let renderer = value
             .get("renderer")

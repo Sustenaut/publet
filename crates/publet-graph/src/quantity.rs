@@ -108,6 +108,28 @@ pub struct Family {
 
 impl Family {
     /// Every class it defines: its members, then its auxiliaries.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_graph::{ConceptForm, Family, Member};
+    ///
+    /// let class = |pdc: &str, name: &str| Member {
+    ///     pdc: pdc.to_owned(),
+    ///     name: name.to_owned(),
+    ///     boundary: None,
+    ///     form: ConceptForm::Subject,
+    ///     children: false,
+    /// };
+    /// let family = Family {
+    ///     parent: Some("6".to_owned()),
+    ///     grouping: 0,
+    ///     members: vec![class("61", "Medicine"), class("62", "Engineering")],
+    ///     auxiliaries: vec![class("6-1", "Properties of applied sciences")],
+    /// };
+    /// let codes: Vec<&str> = family.classes().map(|m| m.pdc.as_str()).collect();
+    /// assert_eq!(codes, ["61", "62", "6-1"]);
+    /// ```
     pub fn classes(&self) -> impl Iterator<Item = &Member> {
         self.members.iter().chain(&self.auxiliaries)
     }
@@ -150,7 +172,32 @@ pub struct Edition {
 }
 
 impl Edition {
-    /// Every family it lists, the top one first.
+    /// Every family it lists, the top one first, then each section's in
+    /// [`EDITION_SECTIONS`] order, by parent code within a section.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    /// use publet_core::{Cid, HashAlg};
+    /// use publet_graph::{Edition, Tally};
+    ///
+    /// let family = |code: &str| Cid::of(code.as_bytes(), HashAlg::DEFAULT);
+    /// let edition = Edition {
+    ///     top: family("top"),
+    ///     sections: [
+    ///         BTreeMap::from([("6".to_owned(), family("6"))]),
+    ///         BTreeMap::new(),
+    ///         BTreeMap::from([("6-0".to_owned(), family("6-0"))]),
+    ///     ],
+    ///     groups: BTreeMap::new(),
+    ///     groupings: BTreeMap::new(),
+    ///     counts: [Tally::default(); 3],
+    ///     total: Tally::default(),
+    /// };
+    /// let listed: Vec<&Cid> = edition.families().collect();
+    /// assert_eq!(listed, [&family("top"), &family("6"), &family("6-0")]);
+    /// ```
     pub fn families(&self) -> impl Iterator<Item = &Cid> {
         std::iter::once(&self.top).chain(self.sections.iter().flat_map(BTreeMap::values))
     }
@@ -269,6 +316,40 @@ impl Solves {
     /// Returns [`GraphError::BadField`] if `concept` is not a PDC code, a
     /// role is not an identifier or repeats, or an optional input's
     /// `default` is not a CID.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, cbor::Value};
+    /// use publet_graph::{GraphError, Solves};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let gravity = Cid::of(b"a claim: standard gravity is 9.80665 m/s2", HashAlg::DEFAULT);
+    /// let solves = Solves::from_value(&map(vec![
+    ///     ("concept", text("531.5")),
+    ///     ("target", text("weight")),
+    ///     ("requires", Value::Array(vec![text("mass")])),
+    ///     ("optional", Value::Array(vec![map(vec![
+    ///         ("role", text("g")),
+    ///         ("default", text(&gravity.to_string())),
+    ///     ])])),
+    /// ]))?;
+    /// assert_eq!(solves.target, "weight");
+    /// assert_eq!(solves.requires, ["mass"]);
+    /// assert_eq!(solves.optional, [("g".to_owned(), gravity)]);
+    ///
+    /// // A role named twice is refused.
+    /// let twice = map(vec![
+    ///     ("concept", text("531.5")),
+    ///     ("target", text("weight")),
+    ///     ("requires", Value::Array(vec![text("weight")])),
+    /// ]);
+    /// assert!(matches!(Solves::from_value(&twice), Err(GraphError::BadField { field: "computes.solves", .. })));
+    /// # Ok::<(), GraphError>(())
+    /// ```
     pub fn from_value(value: &Value) -> Result<Self, GraphError> {
         let Value::Map(_) = value else {
             return Err(bad("computes.solves", "a map"));
@@ -318,7 +399,32 @@ impl Solves {
         })
     }
 
-    /// Every role it names, the target first.
+    /// Every role it names: the target, then the required roles, then the
+    /// optional ones.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, cbor::Value};
+    /// use publet_graph::{GraphError, Solves};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let gravity = Cid::of(b"a claim: standard gravity is 9.80665 m/s2", HashAlg::DEFAULT);
+    /// let solves = Solves::from_value(&map(vec![
+    ///     ("concept", text("531.5")),
+    ///     ("target", text("weight")),
+    ///     ("requires", Value::Array(vec![text("mass")])),
+    ///     ("optional", Value::Array(vec![map(vec![
+    ///         ("role", text("g")),
+    ///         ("default", text(&gravity.to_string())),
+    ///     ])])),
+    /// ]))?;
+    /// assert_eq!(solves.roles().collect::<Vec<_>>(), ["weight", "mass", "g"]);
+    /// # Ok::<(), GraphError>(())
+    /// ```
     pub fn roles(&self) -> impl Iterator<Item = &str> {
         std::iter::once(self.target.as_str())
             .chain(self.requires.iter().map(String::as_str))
@@ -341,6 +447,36 @@ impl Definition {
     /// concept's PDC code. This is `term(D)` for Section 9.2, except for
     /// what [`Definition::terms`] says otherwise: a singular's name, a
     /// family's parent code, and an edition's sort are returned for a reader.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::cbor::Value;
+    /// use publet_graph::{Definition, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let ping = Definition::from_value(&map(vec![
+    ///     ("sort", text("unit")),
+    ///     ("symbol", text("[ping]")),
+    ///     ("value", text("3.3058")),
+    ///     ("unit", text("m2")),
+    /// ]))?;
+    /// assert_eq!(ping.term(), "[ping]");
+    ///
+    /// let class = |pdc: &str, name: &str| map(vec![("pdc", text(pdc)), ("name", text(name))]);
+    /// let family = Definition::from_value(&map(vec![
+    ///     ("sort", text("family")),
+    ///     ("parent", text("6")),
+    ///     ("grouping", Value::Uint(0)),
+    ///     ("members", Value::Array(vec![class("61", "Medicine"), class("62", "Engineering")])),
+    /// ]))?;
+    /// // A family goes by its parent's code, for a reader.
+    /// assert_eq!(family.term(), "6");
+    /// # Ok::<(), GraphError>(())
+    /// ```
     #[must_use]
     pub fn term(&self) -> &str {
         match self {
@@ -358,6 +494,34 @@ impl Definition {
     /// `term(D)` for Section 9.2: one term for most definitions, one per
     /// code for a family, and none for a singular, which defines a thing,
     /// or an edition, which lists definitions.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::cbor::Value;
+    /// use publet_graph::{Definition, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let class = |pdc: &str, name: &str| map(vec![("pdc", text(pdc)), ("name", text(name))]);
+    /// let family = Definition::from_value(&map(vec![
+    ///     ("sort", text("family")),
+    ///     ("parent", text("6")),
+    ///     ("grouping", Value::Uint(0)),
+    ///     ("members", Value::Array(vec![class("61", "Medicine"), class("62", "Engineering")])),
+    /// ]))?;
+    /// assert_eq!(family.terms(), ["61", "62"]);
+    ///
+    /// let basement = Definition::from_value(&map(vec![
+    ///     ("sort", text("singular")),
+    ///     ("name", text("the north basement")),
+    ///     ("class", text("728.1")),
+    /// ]))?;
+    /// assert!(basement.terms().is_empty());
+    /// # Ok::<(), GraphError>(())
+    /// ```
     #[must_use]
     pub fn terms(&self) -> Vec<&str> {
         match self {
@@ -370,6 +534,34 @@ impl Definition {
     /// The concepts this definition defines, as (code, name, form): a
     /// concept itself, or each of a family's classes. A field naming a code
     /// finds its concept through this, whichever claim defines it.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::cbor::Value;
+    /// use publet_graph::{ConceptForm, Definition, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let medicine = Definition::from_value(&map(vec![
+    ///     ("sort", text("concept")),
+    ///     ("pdc", text("61")),
+    ///     ("name", text("Medicine")),
+    /// ]))?;
+    /// assert_eq!(medicine.concepts(), [("61", "Medicine", &ConceptForm::Subject)]);
+    ///
+    /// // A unit is not a concept.
+    /// let ping = Definition::from_value(&map(vec![
+    ///     ("sort", text("unit")),
+    ///     ("symbol", text("[ping]")),
+    ///     ("value", text("3.3058")),
+    ///     ("unit", text("m2")),
+    /// ]))?;
+    /// assert!(ping.concepts().is_empty());
+    /// # Ok::<(), GraphError>(())
+    /// ```
     #[must_use]
     pub fn concepts(&self) -> Vec<(&str, &str, &ConceptForm)> {
         match self {
@@ -386,7 +578,33 @@ impl Definition {
 
     /// The claims this definition cites, each with the field citing it: a
     /// quantity concept's kind, and the kinds a relation concept's slots
-    /// bind. Each must also be in `depends` (Section 5.9.1).
+    /// bind, and the singular a singular is part of. Each must also be in
+    /// `depends` (Section 5.9.1).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, cbor::Value};
+    /// use publet_graph::{Definition, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let area = Cid::of(b"a kind definition: area", HashAlg::DEFAULT);
+    /// let floor_area = Definition::from_value(&map(vec![
+    ///     ("sort", text("concept")),
+    ///     ("pdc", text("728.011")),
+    ///     ("name", text("Floor area")),
+    ///     ("kind", text(&area.to_string())),
+    ///     ("boundary", map(vec![
+    ///         ("includes", Value::Array(vec![text("Every storey's floor, inside the outer walls.")])),
+    ///         ("excludes", Value::Array(vec![text("Balconies.")])),
+    ///     ])),
+    /// ]))?;
+    /// assert_eq!(floor_area.cited(), [("defines.kind", &area)]);
+    /// # Ok::<(), GraphError>(())
+    /// ```
     #[must_use]
     pub fn cited(&self) -> Vec<(&'static str, &Cid)> {
         match self {
@@ -401,6 +619,26 @@ impl Definition {
     }
 
     /// The `sort` this definition has on the wire.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::cbor::Value;
+    /// use publet_graph::{Definition, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let ping = Definition::from_value(&map(vec![
+    ///     ("sort", text("unit")),
+    ///     ("symbol", text("[ping]")),
+    ///     ("value", text("3.3058")),
+    ///     ("unit", text("m2")),
+    /// ]))?;
+    /// assert_eq!(ping.sort(), "unit");
+    /// # Ok::<(), GraphError>(())
+    /// ```
     #[must_use]
     pub fn sort(&self) -> &'static str {
         match self {
@@ -428,6 +666,33 @@ impl Definition {
     /// or a singular has no name or class, a `part_of` that is not a CID,
     /// or a `location` whose `h3` is not an H3 cell identifier, or a family
     /// or an edition breaks a rule that can be checked on it alone.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::cbor::Value;
+    /// use publet_graph::{Definition, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let ping = Definition::from_value(&map(vec![
+    ///     ("sort", text("unit")),
+    ///     ("symbol", text("[ping]")),
+    ///     ("value", text("3.3058")),
+    ///     ("unit", text("m2")),
+    /// ]))?;
+    /// assert_eq!(
+    ///     ping,
+    ///     Definition::Unit { symbol: "[ping]".into(), value: "3.3058".into(), unit: "m2".into() }
+    /// );
+    ///
+    /// // A unit the system lacks is written as a bracketed atom.
+    /// let bare = map(vec![("sort", text("unit")), ("symbol", text("ping")), ("value", text("3.3058")), ("unit", text("m2"))]);
+    /// assert!(matches!(Definition::from_value(&bare), Err(GraphError::BadField { field: "defines.symbol", .. })));
+    /// # Ok::<(), GraphError>(())
+    /// ```
     pub fn from_value(value: &Value) -> Result<Self, GraphError> {
         let Value::Map(_) = value else {
             return Err(bad("defines", "a map with a `sort`"));
@@ -571,6 +836,33 @@ impl Computes {
     /// is not a relation concept's code, a target role, and input roles
     /// that are identifiers, distinct from each other and from the target,
     /// with each optional input's default a claim.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, cbor::Value};
+    /// use publet_graph::{Computes, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let kind = |name: &str| Cid::of(name.as_bytes(), HashAlg::DEFAULT);
+    /// let slot = |name: &str| map(vec![("name", text(name)), ("kind", text(&kind(name).to_string()))]);
+    /// let computes = Computes::from_value(&map(vec![
+    ///     ("inputs", Value::Array(vec![slot("mass")])),
+    ///     ("outputs", Value::Array(vec![slot("weight")])),
+    ///     ("rounding", text("half-even")),
+    /// ]))?;
+    /// assert_eq!(computes.inputs, [("mass".to_owned(), kind("mass"))]);
+    /// assert_eq!(computes.rounding.as_deref(), Some("half-even"));
+    /// assert_eq!(computes.solves, None);
+    ///
+    /// // An input named twice is refused.
+    /// let twice = map(vec![("inputs", Value::Array(vec![slot("mass"), slot("mass")]))]);
+    /// assert!(matches!(Computes::from_value(&twice), Err(GraphError::BadField { field: "computes.inputs", .. })));
+    /// # Ok::<(), GraphError>(())
+    /// ```
     pub fn from_value(value: &Value) -> Result<Self, GraphError> {
         let Value::Map(_) = value else {
             return Err(bad("computes", "a map"));
@@ -594,6 +886,30 @@ impl Computes {
 
     /// The claims stating the defaults of the optional inputs it solves
     /// with (Section 5.9.5).
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, cbor::Value};
+    /// use publet_graph::{Computes, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let gravity = Cid::of(b"a claim: standard gravity is 9.80665 m/s2", HashAlg::DEFAULT);
+    /// let computes = Computes::from_value(&map(vec![("solves", map(vec![
+    ///     ("concept", text("531.5")),
+    ///     ("target", text("weight")),
+    ///     ("requires", Value::Array(vec![text("mass")])),
+    ///     ("optional", Value::Array(vec![map(vec![
+    ///         ("role", text("g")),
+    ///         ("default", text(&gravity.to_string())),
+    ///     ])])),
+    /// ]))]))?;
+    /// assert_eq!(computes.defaults().collect::<Vec<_>>(), [&gravity]);
+    /// # Ok::<(), GraphError>(())
+    /// ```
     pub fn defaults(&self) -> impl Iterator<Item = &Cid> {
         self.solves
             .iter()
@@ -601,6 +917,27 @@ impl Computes {
     }
 
     /// Every kind the calculation names, inputs first.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, cbor::Value};
+    /// use publet_graph::{Computes, GraphError};
+    ///
+    /// let text = |s: &str| Value::Text(s.to_owned());
+    /// let map = |pairs: Vec<(&str, Value)>| {
+    ///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+    /// };
+    /// let kind = |name: &str| Cid::of(name.as_bytes(), HashAlg::DEFAULT);
+    /// let slot = |name: &str| map(vec![("name", text(name)), ("kind", text(&kind(name).to_string()))]);
+    /// let computes = Computes::from_value(&map(vec![
+    ///     ("inputs", Value::Array(vec![slot("mass"), slot("acceleration")])),
+    ///     ("outputs", Value::Array(vec![slot("force")])),
+    /// ]))?;
+    /// let kinds: Vec<&Cid> = computes.kinds().collect();
+    /// assert_eq!(kinds, [&kind("mass"), &kind("acceleration"), &kind("force")]);
+    /// # Ok::<(), GraphError>(())
+    /// ```
     pub fn kinds(&self) -> impl Iterator<Item = &Cid> {
         self.inputs
             .iter()

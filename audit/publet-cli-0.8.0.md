@@ -5,13 +5,13 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: a7f9028040bffa408bab7b883fc637dea0844d0e
+commit: e48cde4a51ac937a4e058475a34fd9fe630339fb
 last-release: v0.7.0
 ---
 
 # Quality audit: publet-cli 0.8.0
 
-**Moved from 0.7.0 to 0.8.0.** publet-cli 0.7.0 was released by publet#163 while these changes were judged, so they release as 0.8.0, after `v0.7.0`. What changed since `v0.7.0` is exactly the Ed25519 follow-ups this report judged again (the notes "Judged again after 3d617be"); the verdicts below were made on that diff and stand. `make publish-check` for publet-cli now fails on `publet_core::sign_legacy_ed25519`, which publet-core 0.4.0 adds and crates.io does not have yet: it passes once publet-core 0.4.0 is published, which the release order (publet-core first, the workspace pinning 0.4.0) provides. Publish publet-core 0.4.0 before publet-cli 0.8.0. This is recorded under Sections met, not as a blocker.
+**Moved from 0.7.0 to 0.8.0.** publet-cli 0.7.0 was released by publet#163 while these changes were judged, so they release as 0.8.0, after `v0.7.0`. What changed since `v0.7.0` is exactly the Ed25519 follow-ups this report judged again (the notes "Judged again after 3d617be"); the verdicts below were made on that diff and stand. `make publish-check` for publet-cli now fails on `publet_core::sign_legacy_ed25519`, which publet-core 0.4.0 adds and crates.io does not have yet: it passes once publet-core 0.4.0 is published, which the release order (publet-core first, the workspace pinning 0.4.0) provides. Publish publet-core 0.4.0 and publet-graph 0.6.2 (whose `after_legacy_cutoff` and `set_legacy_cutoff_passed` it calls) before publet-cli 0.8.0. This is recorded under Sections met, not as a blocker.
 
 
 Prepared by `pubrules audit prepare` at `3d617be` plus uncommitted changes, against the Rust crate standard named above. publet-cli is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package publet-cli`), after `v0.6.1`.
@@ -34,7 +34,7 @@ None. Of the four findings that blocked when this report was judged again, three
 10. **§9.4 end-to-end tests**. carried from 0.6.1: no scenario runs `pub sync`, `pub witness` or `pub document`.
 11. **§10.1 Writing** (`README.md`). carried from 0.6.1: README paragraphs join two ideas with a semicolon (the lines under §10.1 below). Also `warn_if_legacy`'s doc (`porcelain/src/sign.rs:1175-1176`) still says a legacy key "is refused only once attestation (Section 18.8) is in place". Attestation is in place. `sign_value`'s doc, 20 lines above, now names a different condition: the move of the release corpora to ML-DSA-87.
 
-16. **Section 15 cutoff, for a person: the parent-record check counts a legacy signature after 2027-03-31** (`porcelain/src/corpus.rs:416`, `check_parent_signatures`). It builds its own signature graph from a parent's `objects/` and has no workspace attestation policy to hand. Applying the cutoff alone there would, after 2027-03-31, refuse every parent whose generation records only a legacy key signed, even one a trusted attester covers. Whether a parent check is a reader under Section 15, and if so passing it the workspace's trusted attesters, is a decision for a person before 2027-03-31. Was the second half of finding 2 when judged again.
+16. **Section 15 cutoff, for a person: the parent-record check counts a legacy signature after 2027-03-31** (`porcelain/src/corpus.rs:416`, `check_parent_signatures`). It builds its own signature graph from a parent's `objects/` and has no workspace attestation policy to hand. Applying the cutoff alone there would, after 2027-03-31, refuse every parent whose generation records only a legacy key signed, even one a trusted attester covers. Whether a parent check is a reader under Section 15, and if so passing it the workspace's trusted attesters, is a decision for a person before 2027-03-31; tracked as publet#165. Was the second half of finding 2 when judged again.
 
 ## Worth considering
 
@@ -290,7 +290,7 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 
 ## Sections met
 
-- **RS-PKG-01, `make publish-check`: met once publet-core 0.4.0 is published.** The prepare for this version found `cargo publish --dry-run -p publet-cli` failing with `error[E0432]: unresolved import publet_core::sign_legacy_ed25519`: the dry run builds against publet-core from crates.io, where 0.3.0 lacks it. The release cuts publet-core 0.4.0 first and pins it in the workspace; publish publet-core 0.4.0 to crates.io before publet-cli.
+- **RS-PKG-01, `make publish-check`: met once publet-core 0.4.0 and publet-graph 0.6.2 are published.** The prepare for this version found `cargo publish --dry-run -p publet-cli` failing with `error[E0432]: unresolved import publet_core::sign_legacy_ed25519`: the dry run builds against publet-core from crates.io, where 0.3.0 lacks it. The release cuts publet-core 0.4.0 first and pins it in the workspace; publish publet-core 0.4.0 to crates.io before publet-cli. The same holds for publet-graph 0.6.2: publet-cli calls `publet_graph::after_legacy_cutoff` and `Graph::set_legacy_cutoff_passed`, which only 0.6.2 has, so publish publet-graph 0.6.2 before publet-cli 0.8.0 too (its audit is `audit/publet-graph-0.6.2.md`).
 - **Fixed before release (were findings 1-4, blocking, when judged again for the Ed25519 follow-ups).**
   - 1: `pub read --dir` and `pub bundle --dir` now apply the cutoff (`crate::attest::apply_cutoff`, for a read that names no attester). New scenario "A directory read alone stops counting a legacy signature after 2027-03-31" reads on 2027-03-31 and on 2027-04-01.
   - 2: `pub why` now applies the workspace's attestation policy and the cutoff (`crate::attest::apply` in `why.rs`), so evidence and its rotations (`continues_key`, through `signed_by`) count a legacy signature as `pub read` does. The parent-record check is finding 16, a decision for a person.
@@ -343,11 +343,11 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "a7f9028040bffa408bab7b883fc637dea0844d0e",
+ "commit": "e48cde4a51ac937a4e058475a34fd9fe630339fb",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",
-   "SECURITY.md": "158737bb62f885f34869501efc790c7e583c56ab65734dcb38395a8ba1c6b118"
+   "SECURITY.md": "f4e465d713b2cb86462e63c268caaa31e51ccaa5d30cac662c596b54e357bc27"
   },
   "each:features": {
    "tests/features/advisories.feature": "442c256146866134cdbc448d06fb0b6de15bc09745d34ea5c967e3e563fd43fa",
@@ -417,7 +417,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "4.1": {
    "parts": {
-    "fuzz": "d3ad078535fd47de9339dc3c73187210d5199960087b9a0dc7096f05c04e03c5"
+    "fuzz": "5613ef7dfb7a72b8105b4b050a888d3aee2d1362a0716c63a6fa97f2a075ca81"
    },
    "status": "judged",
    "text": "651367403b232fa539376a23d8b55530ec08c2039e9b20be9611c13a82102e3b"
@@ -435,7 +435,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "parts": {
     "manifest:dependencies": "a503c3e8f9338842ddb3b05721db1094919970fd744652775a84bbac8157e942",
     "release-json:security": "8b7b87c3ea669beb3895860ed84d48f324a453a225a93e0953ef5ab072b2a97e",
-    "security": "bba0dcf44e7d90405ecf77e1286ef0503ef67e6f0fbe764f14c95e0493a75d40",
+    "security": "75e26cd3aba7aebcd02ca8cc87ceb745057e10b209dc48b4775213b069ffa3e2",
     "workflows": "9c20592302b0918b45ef8f2193c1ee7c78278d073dd581054751411050b50274"
    },
    "status": "carried",

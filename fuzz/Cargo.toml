@@ -17,6 +17,7 @@ cargo-fuzz = true
 libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 publet-core = { path = "../crates/publet-core" }
+pubsign = "0.1.1"
 publet-algorithms = { path = "../crates/publet-algorithms" }
 publet-graph = { path = "../crates/publet-graph" }
 

@@ -65,19 +65,23 @@ missing or unsigned.
 **Fuzzing:** these parts of the code that read untrusted input are fuzzed
 on every change (`fuzz/`): the canonical CBOR decoder, object parsing,
 identifier parsing, a definition's `defines` (families and editions), Merkle
-log proof checking, and Ed25519 signature checking. ML-DSA-87 signature
-checking is fuzzed in pubsign, which publet calls for it. Two readers of
+log proof checking, and signature checking by both algorithms, with
+attaching a signature to a prepared request. pubsign, which publet calls
+for ML-DSA-87, fuzzes the algorithm itself; publet's target reaches the
+purpose check, the signed message and the target check around it. Two readers of
 untrusted input have no fuzz target yet: the wire format `pub sync` and
 `pub-sync` read from a peer (`publet_net::wire::unpack`), and the attestation
 reader (`publet_graph::Attested::read`). Each run first replays
 every input that once found a bug (`fuzz/regressions/`). Fuzzing found
-four bugs before the first crates.io release, all fixed with regression
-tests:
+five bugs, all fixed with regression tests: four before the first
+crates.io release, and one in 0.3.0:
 
 - `null` written in a two-byte form was accepted, so an object could have
   two encodings, and two identifiers.
 - Base32 padding bits in an identifier were not checked, so one identifier
   could be spelled many ways.
+- A SHA-384 identifier with one spare base32 character of zeros after
+  its digest was accepted: a second spelling of the same identifier.
 - A Merkle proof claiming a log of more than 2^63 entries made the verifier
   loop forever.
 - A consistency proof between sizes above 2^63 made the verifier panic
