@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
 auditor: rust-crate-quality
-commit: 0c841aea57503dda5aa68cb823a9db0daa0ddf30
+commit: f10737167c4c0b87cf6ef23774570295958a0d12
 last-release: publet-core-v0.3.0
 ---
 
@@ -293,6 +293,8 @@ What the machine found:
 
 Verdict: Met. Finding 7 fell short when judged for 0.4.0 and is fixed: SECURITY.md says five bugs and lists the `cid_parse` find (`SECURITY.md:76-84`, which `crates/publet-core/SECURITY.md` matches). It gives private reporting through the Security tab, and what is checked and when, which matches `.github/workflows/ci.yml`. The fuzzing paragraph, changed since 0.3.0, is true. Its targets include `defines_parse`, and `signature_verify` checks both algorithms. SECURITY.md says nothing about `sign`, so `f7ee009` leaves it true. There is no target for `publet_net::wire::unpack` or `publet_graph::Attested::read`.
 
+Judged again after `75a5aea`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
+
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
 What the machine found:
@@ -313,6 +315,8 @@ What the machine found:
 ### §10.1 Writing
 
 Verdict: Worth considering, finding 10. Otherwise met. The new prose is plain, and it names its sources: Section 10.5 of the specification is "Rotation, Revocation, Timestamping", FIPS 204, RFC 8032 and pubsign's verify-only rule. Judged again for 0.3.1 after `f7ee009`. `sign`'s docs say that it still makes Ed25519 signatures exactly as 0.3.0 did, which a run against 0.3.0 confirms. They say that `sign_legacy_ed25519` refuses an empty purpose, which its example checks. "Deterministic" appears only on `sign_legacy_ed25519`, where it is true and its example checks it. `sign`'s refusal of Ed25519 is described as coming in 0.4.0, not as done, but one sentence puts it in the present tense (finding 10). No doc says that `sign` refuses Ed25519 now.
+
+Judged again after `75a5aea`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
 
 The standard, section 10. Writing: Plain, specific sentences. Say what something does and why. No marketing, no "simply" or "just", no claims nobody checked. - One idea per sentence. If a sentence needs a semicolon to carry two, split it. - Name things exactly: the type, the function, the RFC section. - Never describe something that is planned as done.
 
@@ -443,12 +447,12 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "3b2c16f0267de4f07d37b1baefa0c9507902fa0f",
+ "commit": "f10737167c4c0b87cf6ef23774570295958a0d12",
  "files": {
   "each:docs": {
-   "SECURITY.md": "f4e465d713b2cb86462e63c268caaa31e51ccaa5d30cac662c596b54e357bc27",
+   "SECURITY.md": "286d92290c55dbe23838ed0d0c43a50c35217e2e2ef953e60cc78195c69efed5",
    "crates/publet-core/README.md": "49917d92e8407482750c495b32feb663b6de24a6d155d61a897b9655a13cad80",
-   "crates/publet-core/SECURITY.md": "f4e465d713b2cb86462e63c268caaa31e51ccaa5d30cac662c596b54e357bc27"
+   "crates/publet-core/SECURITY.md": "286d92290c55dbe23838ed0d0c43a50c35217e2e2ef953e60cc78195c69efed5"
   },
   "each:features": {
    "tests/features/advisories.feature": "442c256146866134cdbc448d06fb0b6de15bc09745d34ea5c967e3e563fd43fa",
@@ -588,7 +592,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "parts": {
     "manifest:dependencies": "34f2fc1b4a9f659be5ed073f6d5289f2103f498b45171f0e4a785b1d80b97cf9",
     "release-json:security": "8b7b87c3ea669beb3895860ed84d48f324a453a225a93e0953ef5ab072b2a97e",
-    "security": "75e26cd3aba7aebcd02ca8cc87ceb745057e10b209dc48b4775213b069ffa3e2",
+    "security": "c1879c066f2f543d2089591506dec8925cd5af12cc7c565c4918b27028567e0f",
     "workflows": "9c20592302b0918b45ef8f2193c1ee7c78278d073dd581054751411050b50274"
    },
    "status": "judged",
