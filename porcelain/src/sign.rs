@@ -647,7 +647,8 @@ fn sig_object(
 /// `purpose`.
 ///
 /// A legacy Ed25519 key still signs here, explicitly, through
-/// [`publet_core::sign_legacy_ed25519`], which `publet_core::sign` refuses:
+/// [`publet_core::sign_legacy_ed25519`] (`publet_core::sign` refuses
+/// Ed25519 from publet-core 0.4.0):
 ///
 /// - **for the rotation to its successor** (Section 10.5, `pub key
 ///   succeed`), which needs the old key's own signature. That stays.

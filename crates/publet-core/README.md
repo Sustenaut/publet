@@ -16,7 +16,7 @@ item is tested, and how each dependency is vouched for.
 
 ```toml
 [dependencies]
-publet-core = "0.4"
+publet-core = "0.3"
 ```
 
 ### Example
