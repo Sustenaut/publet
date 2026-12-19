@@ -5,13 +5,13 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-18
 auditor: rust-crate-quality
-commit: e48cde4a51ac937a4e058475a34fd9fe630339fb
+commit: 0c841aea57503dda5aa68cb823a9db0daa0ddf30
 last-release: pub-sign-v0.6.2
 ---
 
 # Quality audit: pub-sign 0.7.0
 
-**Moved from 0.6.2 to 0.7.0.** pub-sign 0.6.2 was released by publet#163 while these changes were judged, so they release as 0.7.0, after `pub-sign-v0.6.2`. What changed since `pub-sign-v0.6.2` is exactly the Ed25519 follow-ups this report judged again (the notes "Judged again after 3d617be"); the verdicts below were made on that diff and stand. `make publish-check` for pub-sign now fails on `publet_core::sign_legacy_ed25519`, which publet-core 0.4.0 adds and crates.io does not have yet: it passes once publet-core 0.4.0 is published, which the release order (publet-core first, the workspace pinning 0.4.0) provides. Publish publet-core 0.4.0 before pub-sign 0.7.0. This is recorded under Sections met, not as a blocker.
+**Moved from 0.6.2 to 0.7.0.** pub-sign 0.6.2 was released by publet#163 while these changes were judged, so they release as 0.7.0, after `pub-sign-v0.6.2`. What changed since `pub-sign-v0.6.2` is exactly the Ed25519 follow-ups this report judged again (the notes "Judged again after 3d617be"); the verdicts below were made on that diff and stand. `make publish-check` for pub-sign now fails on `publet_core::sign_legacy_ed25519`, which publet-core 0.3.1 adds and crates.io does not have yet: it passes once publet-core 0.3.1 is published, which the release order (publet-core first, the workspace pinning 0.4.0) provides. Publish publet-core 0.3.1 before pub-sign 0.7.0. This is recorded under Sections met, not as a blocker.
 
 
 Prepared by `pubrules audit prepare` at `3d617be` plus uncommitted changes, against the Rust crate standard named above. pub-sign is a command-line tool (binary only): section 9 applies. 0.6.2 is the version to release (`pubrel next --package pub-sign`), after no earlier release.
@@ -267,7 +267,7 @@ What the machine found:
 
 ## Sections met
 
-- **RS-PKG-01, `make publish-check`: met once publet-core 0.4.0 is published.** The prepare for this version found `cargo publish --dry-run -p pub-sign` failing with `error[E0432]: unresolved import publet_core::sign_legacy_ed25519`: the dry run builds against publet-core from crates.io, where 0.3.0 lacks it. The release cuts publet-core 0.4.0 first and pins it in the workspace; publish publet-core 0.4.0 to crates.io before pub-sign.
+- **RS-PKG-01, `make publish-check`: met once publet-core 0.3.1 is published.** The prepare for this version found `cargo publish --dry-run -p pub-sign` failing with `error[E0432]: unresolved import publet_core::sign_legacy_ed25519`: the dry run builds against publet-core from crates.io, where 0.3.0 lacks it. The release cuts publet-core 0.3.1 first and pins it in the workspace; publish publet-core 0.3.1 to crates.io before pub-sign.
 - **Fixed before release (was finding 1, blocking, §9.3).** The `internal` row is replaced by two: `changed`, "--legacy --sign refuses an empty --purpose and exits 1, as signing with ML-DSA-87 already did", and `security`, "--verify --alg=ed25519 checks with verify_strict, as pubsign does, so a signature by a small-order key, which verified before, now fails with exit 1". What the finding said:
   1. **§9.3 versioned interface: a change to it recorded as `internal`, with a false claim** (`corpus/publets/pkg.pub-sign/unreleased/20261218T151203Z-legacy-signs-through-publet-core-s-sign.json`). The row says "what it does is unchanged". The standard asks that a change to a tool's exit codes or output be recorded as `changed` or `removed`. The CHANGELOG generated from this row would state something false. Two inputs now give a different result. Both were run against `pub-sign` built at `3d617be` and at `HEAD`:
      - `pub-sign --legacy --sign --purpose "" --key HEX` signed and exited 0 at `3d617be`. It now prints "sign request: bad request: purpose is empty" on stderr and exits 1 (`sign_legacy_ed25519` in `crates/publet-core/src/sig.rs`).
@@ -313,7 +313,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "e48cde4a51ac937a4e058475a34fd9fe630339fb",
+ "commit": "3b2c16f0267de4f07d37b1baefa0c9507902fa0f",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",

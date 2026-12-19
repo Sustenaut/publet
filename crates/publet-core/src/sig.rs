@@ -286,20 +286,26 @@ pub fn verify(
     }
 }
 
-/// Produce a detached signature over `target_bytes` for `purpose`, with a
-/// current algorithm.
+/// Produce a detached signature over `target_bytes` for `purpose`.
 ///
 /// ML-DSA-87 signing is hedged (FIPS 204): it mixes fresh randomness into
 /// each signature, so signing the same key, purpose and target twice gives
 /// two different signatures, both valid. Compare signatures by verifying
-/// them, never by their bytes. Ed25519 is verify-only for new work, and is
-/// refused here; [`sign_legacy_ed25519`] makes one where one must still be
-/// made.
+/// them, never by their bytes.
+///
+/// Ed25519 is legacy: verify-only for new work. `sign` still makes an
+/// Ed25519 signature, exactly as 0.3.0 did, so that no caller on `^0.3`
+/// breaks. Make one with [`sign_legacy_ed25519`] instead: it says what it
+/// does, and it refuses an empty purpose. From 0.4.0, once the release
+/// corpora sign with ML-DSA-87, `sign` will refuse Ed25519.
 ///
 /// # Errors
 ///
-/// For `SigAlg::Ed25519`, always [`SigError::Request`] (pubsign's
-/// verify-only rule, "signs nothing new"), whatever the other arguments.
+/// For `SigAlg::Ed25519`, the first of these checks to fail, in this order:
+///
+/// - [`SigError::PurposeContainsNul`] if `purpose` contains `0x00`.
+/// - [`SigError::MalformedSecretKey`] if `secret_key` is not a 32-byte
+///   seed.
 ///
 /// For ML-DSA-87, the first of these checks to fail, in this order:
 ///
@@ -320,8 +326,8 @@ pub fn verify(
 /// assert_eq!(signature.len(), 4627);
 /// // Hedged: signing again gives a different signature, also valid.
 /// assert_ne!(sign(SigAlg::DEFAULT, &seed, "authored", b"object")?, signature);
-/// // Legacy Ed25519 is verify-only.
-/// assert!(matches!(sign(SigAlg::Ed25519, &seed, "authored", b"object"), Err(SigError::Request(_))));
+/// // An empty purpose is refused.
+/// assert!(matches!(sign(SigAlg::DEFAULT, &seed, "", b"object"), Err(SigError::Request(_))));
 /// # Ok::<(), publet_core::SigError>(())
 /// ```
 pub fn sign(
@@ -330,17 +336,20 @@ pub fn sign(
     purpose: &str,
     target_bytes: &[u8],
 ) -> Result<Vec<u8>, SigError> {
+    let message = signing_message(purpose, target_bytes)?;
     match alg {
-        // Legacy: verify-only for new work, as pubsign says of it.
-        SigAlg::Ed25519 => Err(pubsign::Algorithm::Ed25519
-            .require_signing()
-            .err()
-            .map_or_else(
-                || SigError::Request("ed25519 signs nothing new".to_owned()),
-                SigError::from,
-            )),
+        // Legacy, signed as in 0.3.0 (an empty purpose included) until
+        // 0.4.0 refuses it: new code calls `sign_legacy_ed25519`.
+        SigAlg::Ed25519 => {
+            let key_bytes: [u8; 32] = secret_key
+                .try_into()
+                .map_err(|_| SigError::MalformedSecretKey)?;
+            Ok(SigningKey::from_bytes(&key_bytes)
+                .sign(&message)
+                .to_bytes()
+                .to_vec())
+        }
         SigAlg::MlDsa87 => {
-            let message = signing_message(purpose, target_bytes)?;
             let signer = pubsign::LocalSigner::from_seed("publet", secret_key)?;
             Ok(pubsign::sign(&signer, "publet", purpose, &message)?.signature)
         }
@@ -348,7 +357,7 @@ pub fn sign(
 }
 
 /// Produce a legacy Ed25519 signature over `target_bytes` for `purpose`,
-/// which [`sign`] refuses.
+/// which [`sign`] will refuse from 0.4.0.
 ///
 /// Ed25519 is verify-only for new work. This exists, named for what it
 /// does, for the few places that still must make one: an Ed25519 key's own
@@ -358,11 +367,13 @@ pub fn sign(
 ///
 /// # Errors
 ///
+/// The first of these checks to fail, in this order:
+///
+/// - [`SigError::PurposeContainsNul`] if `purpose` contains `0x00`.
 /// - [`SigError::MalformedSecretKey`] if `secret_key` is not a 32-byte
 ///   seed.
-/// - [`SigError::PurposeContainsNul`] if `purpose` contains `0x00`.
 /// - [`SigError::Request`] if `purpose` is empty, as [`sign`] refuses it
-///   for ML-DSA-87.
+///   for ML-DSA-87 (and, for Ed25519, does not yet).
 ///
 /// # Example
 ///
@@ -375,8 +386,11 @@ pub fn sign(
 /// assert_eq!(signature.len(), 64);
 /// // Deterministic: the same key, purpose and bytes give the same signature.
 /// assert_eq!(sign_legacy_ed25519(&seed, "rotation", b"new key")?, signature);
-/// // `sign` refuses to make one.
-/// assert!(sign(SigAlg::Ed25519, &seed, "rotation", b"new key").is_err());
+/// // `sign` still makes the same one, until 0.4.0 refuses it.
+/// assert_eq!(sign(SigAlg::Ed25519, &seed, "rotation", b"new key")?, signature);
+/// // Only the named signer refuses an empty purpose.
+/// assert!(sign_legacy_ed25519(&seed, "", b"new key").is_err());
+/// assert!(sign(SigAlg::Ed25519, &seed, "", b"new key").is_ok());
 /// # Ok::<(), publet_core::SigError>(())
 /// ```
 pub fn sign_legacy_ed25519(
@@ -734,13 +748,18 @@ mod tests {
     }
 
     // covers: sign, sign_legacy_ed25519
-    // Neither algorithm signs for no purpose, and both say so alike.
+    // ML-DSA-87 and the named legacy signer refuse to sign for no purpose,
+    // alike; `sign` with Ed25519 still signs for one, as 0.3.0 did.
     #[test]
-    fn sign_refuses_an_empty_purpose_with_either_algorithm() {
+    fn an_empty_purpose_is_refused_by_ml_dsa_87_and_the_legacy_signer() {
         let mldsa = sign(SigAlg::MlDsa87, &[5u8; 32], "", b"target").unwrap_err();
         let ed = sign_legacy_ed25519(&[5u8; 32], "", b"target").unwrap_err();
         assert_eq!(ed, SigError::Request(EMPTY_PURPOSE.to_owned()));
         assert_eq!(mldsa, ed);
+        assert_eq!(
+            sign(SigAlg::Ed25519, &[5u8; 32], "", b"target").map(|s| s.len()),
+            Ok(64)
+        );
     }
 
     // covers: verify
@@ -770,16 +789,19 @@ mod tests {
     }
 
     // covers: sign, sign_legacy_ed25519
-    // Ed25519 is verify-only for new work: `sign` refuses it whatever the
-    // key, and only the explicitly named legacy signer makes one.
+    // Until 0.4.0, `sign` makes the same Ed25519 signature as 0.3.0 did,
+    // and as the named legacy signer does; it verifies.
     #[test]
-    fn sign_refuses_ed25519_and_only_the_legacy_signer_makes_one() {
-        let refused = sign(SigAlg::Ed25519, &[5u8; 32], "endorse", b"target").unwrap_err();
-        assert!(
-            matches!(&refused, SigError::Request(why) if why.contains("signs nothing new")),
-            "{refused}"
-        );
+    fn sign_still_makes_the_legacy_signers_ed25519_signature() {
         let made = sign_legacy_ed25519(&[5u8; 32], "endorse", b"target").unwrap();
+        assert_eq!(
+            sign(SigAlg::Ed25519, &[5u8; 32], "endorse", b"target"),
+            Ok(made.clone())
+        );
+        assert_eq!(
+            sign(SigAlg::Ed25519, b"short", "endorse", b"target"),
+            Err(SigError::MalformedSecretKey)
+        );
         let public = verifying_key(SigAlg::Ed25519, &[5u8; 32]).unwrap();
         assert!(
             verify(

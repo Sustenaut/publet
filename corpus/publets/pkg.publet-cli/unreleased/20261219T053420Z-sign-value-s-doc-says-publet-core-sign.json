@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "sign_value's doc says publet_core::sign refuses Ed25519 from publet-core 0.4.0"
+}
