@@ -17,6 +17,24 @@ Feature: A corpus attests its legacy objects, and a reader decides whom to trust
     Then it prints "legacy (not yet attested)"
     And reading it as JSON gives the signature "legacy"
 
+  Scenario: A reader that names no attester stops counting a legacy signature after 2027-03-31
+    When I read the publet's claim in the corpus on 2027-03-31
+    Then it prints "legacy (not yet attested)"
+    When I read the publet's claim in the corpus on 2027-04-01
+    Then it prints "no: a legacy signature no attestation this workspace trusts covers"
+
+  Scenario: A directory read alone stops counting a legacy signature after 2027-03-31
+    When I read the publet's claim from the corpus's objects directory on 2027-03-31
+    Then it prints "legacy (not yet attested)"
+    When I read the publet's claim from the corpus's objects directory on 2027-04-01
+    Then it prints "no: a legacy signature no attestation this workspace trusts covers"
+
+  Scenario: An attested legacy signature counts after 2027-03-31 too
+    Given the corpus moves to an ML-DSA-87 key and attests its objects
+    And a reader checkout of the corpus that trusts the corpus's new key
+    When I read the publet's claim in the reader checkout on 2027-04-01
+    Then it prints "yes, by its author"
+
   Scenario: An attested legacy signature counts for a reader that trusts the attester
     Given the corpus moves to an ML-DSA-87 key and attests its objects
     And a reader checkout of the corpus that trusts the corpus's new key

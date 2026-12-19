@@ -55,7 +55,10 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
             objects.push((cid, bytes));
         }
     }
-    let graph = load::from_objects(objects).map_err(|e| e.to_string())?;
+    let mut graph = load::from_objects(objects).map_err(|e| e.to_string())?;
+    // Evidence counts a legacy signature only as this workspace's
+    // attestation policy and the Section 15 cutoff allow.
+    crate::attest::apply(&ws, &store, &mut graph)?;
 
     let class = class_of(&graph, &target)
         .ok_or_else(|| format!("{target} is not a claim in your replica"))?;

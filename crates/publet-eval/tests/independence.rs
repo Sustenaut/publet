@@ -31,7 +31,7 @@ fn graph(objects: &[(Cid, Vec<u8>)]) -> Graph {
         let Some(seed) = SEEDS.iter().find(|s| human_key(s).0 == author) else {
             continue;
         };
-        let value = publet_core::sign(SigAlg::Ed25519, &secret(seed), PURPOSE, bytes).unwrap();
+        let value = publet_core::sign_legacy_ed25519(&secret(seed), PURPOSE, bytes).unwrap();
         all.push(object(
             "sig",
             &author.to_string(),

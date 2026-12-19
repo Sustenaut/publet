@@ -91,6 +91,32 @@ pub struct Graph {
     /// applies Section 18.8: then a legacy signature counts only if it, its
     /// key and its target are covered. `None` applies no policy.
     attested: Option<crate::attest::Attested>,
+    /// Whether the reader reads after [`LEGACY_CUTOFF`]. It matters only
+    /// when the reader trusts no attester: then a legacy signature counts
+    /// until the cutoff, and not after. When it trusts one, coverage alone
+    /// decides, whatever the date.
+    legacy_cutoff_passed: bool,
+}
+
+/// The last day a reader that trusts no attester may still count a legacy
+/// signature (Section 15): after it, only an attested one counts.
+pub const LEGACY_CUTOFF: &str = "2027-03-31";
+
+/// Whether `today` (`YYYY-MM-DD`, or an RFC 3339 instant, whose date is
+/// read) is after [`LEGACY_CUTOFF`]. A date that cannot be read counts as
+/// after: better a legacy signature not counted than one counted for ever.
+#[must_use]
+pub fn after_legacy_cutoff(today: &str) -> bool {
+    let date = today.get(..10).unwrap_or(today);
+    let well_formed = date.len() == 10
+        && date.bytes().enumerate().all(|(i, b)| {
+            if i == 4 || i == 7 {
+                b == b'-'
+            } else {
+                b.is_ascii_digit()
+            }
+        });
+    !well_formed || date > LEGACY_CUTOFF
 }
 
 /// How a signature that verifies stands under the reader's policy.
@@ -98,7 +124,8 @@ pub struct Graph {
 enum Standing {
     /// It counts: a current algorithm, or a legacy one attested.
     Counts,
-    /// A legacy one, and the reader names no attester: it counts for now.
+    /// A legacy one, and the reader names no attester: it counts until
+    /// [`LEGACY_CUTOFF`].
     Legacy,
     /// A legacy one no trusted attestation covers: it does not count.
     No,
@@ -122,10 +149,11 @@ pub enum SignatureStatus {
     /// against.
     NotApplicable,
     /// A legacy signature by its author verifies, and no attestation the
-    /// reader trusts covers it, so it does not count (Section 18.8).
+    /// reader trusts covers it -- or the reader trusts no attester and reads
+    /// after [`LEGACY_CUTOFF`] -- so it does not count (Section 15).
     Unattested,
     /// A legacy signature by its author verifies, and the reader names no
-    /// attester, so it still counts, until the Section 18.8 cutoff.
+    /// attester, so it still counts, until [`LEGACY_CUTOFF`].
     Legacy,
 }
 
@@ -672,6 +700,14 @@ impl Graph {
         self.attested = attested;
     }
 
+    /// Say whether the reader reads after [`LEGACY_CUTOFF`] (see
+    /// [`after_legacy_cutoff`]). It changes nothing for a reader with
+    /// attestations ([`Graph::set_attested`]): coverage alone decides then.
+    /// Without, a legacy signature counts until the cutoff and not after.
+    pub fn set_legacy_cutoff_passed(&mut self, passed: bool) {
+        self.legacy_cutoff_passed = passed;
+    }
+
     /// Whether a signature that verifies counts, under the reader's policy.
     fn counts(&self, sig: &Object, target: &Object) -> bool {
         self.standing(sig, target) != Standing::No
@@ -690,7 +726,12 @@ impl Graph {
             return Standing::Counts;
         }
         let Some(attested) = &self.attested else {
-            return Standing::Legacy;
+            // No attester: the date decides, and only here (Section 15).
+            return if self.legacy_cutoff_passed {
+                Standing::No
+            } else {
+                Standing::Legacy
+            };
         };
         let covered = [sig, key, target].iter().all(|o| {
             // Held under a legacy name: covered, or it does not count.

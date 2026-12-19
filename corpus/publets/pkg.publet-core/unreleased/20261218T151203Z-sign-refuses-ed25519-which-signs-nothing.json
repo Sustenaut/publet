@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "sign refuses Ed25519, which signs nothing new (pubsign's verify-only rule); a legacy Ed25519 signature is made only through sign_legacy_ed25519"
+}

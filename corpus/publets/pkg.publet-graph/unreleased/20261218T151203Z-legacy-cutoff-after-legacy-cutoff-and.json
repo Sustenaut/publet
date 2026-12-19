@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "LEGACY_CUTOFF, after_legacy_cutoff and Graph::set_legacy_cutoff_passed: a reader that trusts no attester counts a legacy signature until 2027-03-31 and not after; with an attester, coverage alone decides, whatever the date"
+}

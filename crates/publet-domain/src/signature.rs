@@ -242,13 +242,9 @@ mod tests {
     }
 
     fn sign(by: &Key, target: &(Cid, Vec<u8>), message: Option<&[u8]>) -> (Cid, Vec<u8>) {
-        let value = publet_core::sign(
-            SigAlg::Ed25519,
-            &by.seed,
-            PURPOSE,
-            message.unwrap_or(&target.1),
-        )
-        .unwrap();
+        let value =
+            publet_core::sign_legacy_ed25519(&by.seed, PURPOSE, message.unwrap_or(&target.1))
+                .unwrap();
         let bytes = Object::builder("sig", &by.cid.to_string())
             .created(CREATED)
             .field("target", Value::Text(target.0.to_string()))

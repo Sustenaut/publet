@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "--legacy --sign refuses an empty --purpose and exits 1, as signing with ML-DSA-87 already did"
+}

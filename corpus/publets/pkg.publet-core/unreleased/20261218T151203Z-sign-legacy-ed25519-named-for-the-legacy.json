@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "sign_legacy_ed25519, named for the legacy signatures still made: a legacy key's own rotation signature, a corpus still on an Ed25519 key, and the RFC 8032 test vectors"
+}

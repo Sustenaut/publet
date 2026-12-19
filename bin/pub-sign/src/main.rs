@@ -37,7 +37,9 @@ use std::io::Read as _;
 use std::process::ExitCode;
 
 use publet_args::{Code, Opt, Program};
-use publet_core::{Cid, HashAlg, SigAlg, sign, signing_message, verify, verifying_key};
+use publet_core::{
+    Cid, HashAlg, SigAlg, sign, sign_legacy_ed25519, signing_message, verify, verifying_key,
+};
 
 /// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
@@ -173,7 +175,14 @@ fn run_sign(alg: SigAlg, purpose: &str, key: Option<String>, target: &[u8]) -> E
         eprintln!("--key must be hexadecimal");
         return Code::Usage.into();
     };
-    match sign(alg, &key, purpose, target) {
+    // `--legacy` is checked before this: an Ed25519 signature is made only
+    // when asked for by name.
+    let made = if alg.is_legacy() {
+        sign_legacy_ed25519(&key, purpose, target)
+    } else {
+        sign(alg, &key, purpose, target)
+    };
+    match made {
         Ok(signature) => {
             println!("{}", to_hex(&signature));
             ExitCode::SUCCESS

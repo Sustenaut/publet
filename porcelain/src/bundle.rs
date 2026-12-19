@@ -57,7 +57,10 @@ struct Options {
 pub(crate) fn run(args: &[String]) -> Result<(), String> {
     let options = parse(args)?;
     let graph = if let Some(dir) = &options.dir {
-        publet_graph::load::from_dir(dir).map_err(|e| e.to_string())?
+        let mut graph = publet_graph::load::from_dir(dir).map_err(|e| e.to_string())?;
+        // A directory read alone names no attester (Section 15).
+        crate::attest::apply_cutoff(&mut graph);
+        graph
     } else {
         let here = std::env::current_dir().map_err(|e| e.to_string())?;
         let ws = Workspace::open(&here)?;

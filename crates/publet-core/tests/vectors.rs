@@ -12,7 +12,7 @@
     clippy::panic
 )]
 
-use publet_core::{Cid, HashAlg, SigAlg, cbor, sign, verify, verifying_key};
+use publet_core::{Cid, HashAlg, SigAlg, cbor, sign_legacy_ed25519, verify, verifying_key};
 use serde_json::Value;
 
 fn load(name: &str) -> Value {
@@ -109,7 +109,7 @@ fn public_keys_match_rfc_8032() {
     }
 }
 
-// covers: sign, verify, verifying_key
+// covers: sign_legacy_ed25519, verify, verifying_key
 #[test]
 fn signatures_match_an_independent_implementation() {
     let file = load("signatures.json");
@@ -117,7 +117,7 @@ fn signatures_match_an_independent_implementation() {
         let (seed, purpose) = (hex(text(case, "seed")), text(case, "purpose"));
         let target = hex(text(case, "target_hex"));
         let expected = hex(text(case, "signature"));
-        let signature = sign(SigAlg::Ed25519, &seed, purpose, &target).unwrap();
+        let signature = sign_legacy_ed25519(&seed, purpose, &target).unwrap();
         assert_eq!(signature, expected, "{}", text(case, "name"));
         let public = verifying_key(SigAlg::Ed25519, &seed).unwrap();
         verify(

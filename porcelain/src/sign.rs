@@ -643,6 +643,35 @@ fn sig_object(
     Ok((Cid::of(&bytes, HashAlg::DEFAULT), bytes))
 }
 
+/// A signature value by `seed` under `alg` over `target_bytes` for
+/// `purpose`.
+///
+/// A legacy Ed25519 key still signs here, explicitly, through
+/// [`publet_core::sign_legacy_ed25519`], which `publet_core::sign` refuses:
+///
+/// - **for the rotation to its successor** (Section 10.5, `pub key
+///   succeed`), which needs the old key's own signature. That stays.
+/// - **for everything else a corpus still on an Ed25519 key signs** --
+///   `pub sign`, `pub build`, `pub publish`, `make public`. `pub sign
+///   --target` and `make public` say so first ([`warn_if_legacy`]);
+///   `pub build` and `pub publish` sign without a word. Every package's release corpus
+///   holds an Ed25519 key until its succession to an ML-DSA-87 (KMS) key,
+///   so refusing now would stop every release. Once the corpora have moved
+///   to ML-DSA-87 this becomes a refusal that names `pub key succeed`, and
+///   only the rotation keeps signing with Ed25519.
+pub(crate) fn sign_value(
+    alg: SigAlg,
+    seed: &[u8],
+    purpose: &str,
+    target_bytes: &[u8],
+) -> Result<Vec<u8>, publet_core::SigError> {
+    if alg.is_legacy() {
+        publet_core::sign_legacy_ed25519(seed, purpose, target_bytes)
+    } else {
+        publet_core::sign(alg, seed, purpose, target_bytes)
+    }
+}
+
 /// A `sig` object (Section 4.4) by the key `author` with `seed` under `alg`.
 fn sig_with(
     seed: &[u8; 32],
@@ -653,7 +682,7 @@ fn sig_with(
     target: &Cid,
     target_bytes: &[u8],
 ) -> Result<(Cid, Vec<u8>), String> {
-    let value = publet_core::sign(alg, seed, purpose, target_bytes).map_err(|e| e.to_string())?;
+    let value = sign_value(alg, seed, purpose, target_bytes).map_err(|e| e.to_string())?;
     sig_object(alg, value, author, created, purpose, target)
 }
 
@@ -1144,8 +1173,8 @@ fn run_signer(program: &str, request: &str) -> Result<String, String> {
 }
 
 /// Say on stderr that a signature is about to be made with a legacy key,
-/// and how to move off it. Signing still goes ahead: a legacy key is
-/// refused only once attestation (Section 18.8) is in place.
+/// and how to move off it. `pub sign --target` and `make public` call it.
+/// Signing still goes ahead (see [`sign_value`]).
 pub(crate) fn warn_if_legacy(alg: SigAlg) {
     if alg.is_legacy() {
         eprintln!(
