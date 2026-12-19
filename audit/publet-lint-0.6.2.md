@@ -5,19 +5,19 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
 auditor: rust-crate-quality
-commit: 29933f09bbc8694648a2f51d34d5b263f94718fd
+commit: ec0ddf9307ca41faf432e29bb4868cd04109913b
 last-release: none
 ---
 
 # Quality audit: publet-lint 0.6.2
 
-Prepared by `pubrules audit prepare` at `df41038`, against the Rust crate standard named above. publet-lint is a library. 0.6.2 is the version to release (`pubrel next --package publet-lint`). The header says "last-release: none", but crates.io has publet-lint 0.6.1 (`cargo info publet-lint@0.6.1`), released with the rest of the publet family before each crate had its own tag. No `publet-lint` tag exists, so no diff against 0.6.1 was read.
+Prepared by `pubrules audit prepare` at `0340bf4`, against the Rust crate standard named above. publet-lint is a library. 0.6.2 is the version to release (`pubrel next --package publet-lint`). The header says "last-release: none", but crates.io has publet-lint 0.6.1 (`cargo info publet-lint@0.6.1`), released with the rest of the publet family before each crate had its own tag. No `publet-lint` tag exists, so no diff against 0.6.1 was read.
 
-Every rule a machine can decide was decided by `pubrules audit prepare`. The 12 rules that need judgement were then judged against the code at `df41038`. That meant reading the crate's `src/lib.rs`, `tests/atomicity.rs`, `TESTING.md` and `Cargo.toml`, the repository's `SECURITY.md`, `Makefile` and `release.json`, the specification's Section 5.7, and the one caller of the crate (`publet_graph::lint`). It also meant running the checks listed at the end against publet-lint itself.
+Every rule a machine can decide was decided by `pubrules audit prepare`. The 12 rules that need judgement were then judged against the code at `0340bf4`. That meant reading the crate's `src/lib.rs`, `tests/atomicity.rs`, `TESTING.md` and `Cargo.toml`, the repository's `SECURITY.md`, `Makefile` and `release.json`, the specification's Section 5.7, and the one caller of the crate (`publet_graph::lint`). It also meant running the checks listed at the end against publet-lint itself.
 
 This release changes only the manifest: `rust-version` is now 1.88, down from the workspace's 1.98 that 0.6.1 stated. Lowering the minimum Rust version in a patch release is allowed: the standard forbids only raising it. The crate builds on 1.88 (`cargo +1.88 check --locked -p publet-lint`), and `make msrv` compiles it on 1.88 as a dependency of publet-graph.
 
-Finding 1 blocked the release when judged: publet-lint was released on its own but not in the Makefile's `PUBLISHED`, so it had no `SUPPLY-CHAIN.md`. It is fixed in `5c33769` (see Sections met). Eighteen findings fall short of the standard and two are worth considering. This file should be committed with the release's changes.
+Finding 1 blocked the release when judged: publet-lint was released on its own but not in the Makefile's `PUBLISHED`, so it had no `SUPPLY-CHAIN.md`. It is fixed in `37f650c` (see Sections met). Eighteen findings fall short of the standard and two are worth considering. This file should be committed with the release's changes.
 
 ## Blocks a release
 
@@ -164,7 +164,7 @@ What the machine found:
 <!-- rule 7.1 review -->
 ### §7.1 `SECURITY.md`
 
-Verdict: Met (was falls short; finding 21 fixed in `a501814`). `SECURITY.md`'s supported-versions table now has a row for publet-lint (the latest 0.6.x, tags `publet-lint-vX.Y.Z`), as David decided on 2026-12-19, and its supply-chain paragraph links publet-lint's `SUPPLY-CHAIN.md`, which ships in the package. Before: Falls short: finding 21, and finding 1 for the `SUPPLY-CHAIN.md` that `SECURITY.md:47` promises. It says how to report privately (`SECURITY.md:3-12`). It says what CI checks, when, and in each release, and the machine matched each check to `ci.yml`. It lists the five bugs fuzzing found. But it has no supported-versions row for publet-lint, and the crate does not ship it.
+Verdict: Met (was falls short; finding 21 fixed in `8311ee0`). `SECURITY.md`'s supported-versions table now has a row for publet-lint (the latest 0.6.x, tags `publet-lint-vX.Y.Z`), as David decided on 2026-12-19, and its supply-chain paragraph links publet-lint's `SUPPLY-CHAIN.md`, which ships in the package. Before: Falls short: finding 21, and finding 1 for the `SUPPLY-CHAIN.md` that `SECURITY.md:47` promises. It says how to report privately (`SECURITY.md:3-12`). It says what CI checks, when, and in each release, and the machine matched each check to `ci.yml`. It lists the five bugs fuzzing found. But it has no supported-versions row for publet-lint, and the crate does not ship it.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -215,12 +215,12 @@ What the machine found:
 
 ## Sections met
 
-- **Fixed before release (was finding 21), in `a501814`.** `SECURITY.md`'s supported-versions table now has a row for publet-lint (the latest 0.6.x, tags `publet-lint-vX.Y.Z`), as David decided on 2026-12-19, and its supply-chain paragraph links publet-lint's `SUPPLY-CHAIN.md`, which ships in the package.
+- **Fixed before release (was finding 21), in `8311ee0`.** `SECURITY.md`'s supported-versions table now has a row for publet-lint (the latest 0.6.x, tags `publet-lint-vX.Y.Z`), as David decided on 2026-12-19, and its supply-chain paragraph links publet-lint's `SUPPLY-CHAIN.md`, which ships in the package.
   What the finding said:
   21. **§7.1 `SECURITY.md` does not cover publet-lint** (`SECURITY.md:18-22`). It says how to report privately, what is checked and when, and what fuzzing found. But its "Supported versions" table lists `publet-cli`, `publet-core` and `publet-algorithms` only, and publet-lint is released on its own. The package also ships no `SECURITY.md` (publet-core and publet-graph ship it through a symlink). A supported-versions row for publet-lint is a policy, for a person to confirm.
-- **Fixed before release (were findings 1, blocking, and 18).** In `5c33769`, the Makefile's `PUBLISHED` names publet-lint (`Makefile:72`), so `make supply-chain` wrote `crates/publet-lint/SUPPLY-CHAIN.md` ("0 dependencies") and `make supply-chain-check`, `doc-coverage-check`, `publish-check` and `msrv` cover it; `guard-msrv` checks every crate in `PUBLISHED`. `crates/publet-lint/LICENSE` and `SECURITY.md` link to the repository's, so `cargo package --list -p publet-lint` now ships both. `make -k check msrv` passes at `5c33769`.
+- **Fixed before release (were findings 1, blocking, and 18).** In `37f650c`, the Makefile's `PUBLISHED` names publet-lint (`Makefile:72`), so `make supply-chain` wrote `crates/publet-lint/SUPPLY-CHAIN.md` ("0 dependencies") and `make supply-chain-check`, `doc-coverage-check`, `publish-check` and `msrv` cover it; `guard-msrv` checks every crate in `PUBLISHED`. `crates/publet-lint/LICENSE` and `SECURITY.md` link to the repository's, so `cargo package --list -p publet-lint` now ships both. `make -k check msrv` passes at `37f650c`.
   What the findings said:
-  1. **RS-SUP-02: there is no `SUPPLY-CHAIN.md`** (`crates/publet-lint/`). `.venv/bin/pubrules supply-chain --check publet-lint` exits 1 ("stale; run `make supply-chain`"). `make supply-chain-check` passes only because `SUPPLY_CHAIN_CRATES` is `$(PUBLISHED)` (`Makefile:74`), which is publet-core, publet-algorithms and publet-graph. `SECURITY.md:47` promises that every published crate ships one, so 0.6.2 would make that sentence false. **Fix:** add `publet-lint` to `PUBLISHED` in `Makefile:72`, run `make supply-chain`, and commit `crates/publet-lint/SUPPLY-CHAIN.md`. It ships with no other change, because the crate has no `include` list and Cargo's default takes every file in the crate directory. In a scratch copy of `df41038`, `pubrules supply-chain publet-lint` wrote the file ("0 dependencies") and the check then passed. Adding the crate to `PUBLISHED` also puts it under `doc-coverage-check` (its `TESTING.md` is current), `publish-check` (`cargo publish --dry-run --locked -p publet-lint` passes) and `msrv` (it builds on 1.88). `guard-msrv` then names publet-lint twice, which is harmless; its extra ` publet-lint` (`Makefile:81`) can go.
+  1. **RS-SUP-02: there is no `SUPPLY-CHAIN.md`** (`crates/publet-lint/`). `.venv/bin/pubrules supply-chain --check publet-lint` exits 1 ("stale; run `make supply-chain`"). `make supply-chain-check` passes only because `SUPPLY_CHAIN_CRATES` is `$(PUBLISHED)` (`Makefile:74`), which is publet-core, publet-algorithms and publet-graph. `SECURITY.md:47` promises that every published crate ships one, so 0.6.2 would make that sentence false. **Fix:** add `publet-lint` to `PUBLISHED` in `Makefile:72`, run `make supply-chain`, and commit `crates/publet-lint/SUPPLY-CHAIN.md`. It ships with no other change, because the crate has no `include` list and Cargo's default takes every file in the crate directory. In a scratch copy of `0340bf4`, `pubrules supply-chain publet-lint` wrote the file ("0 dependencies") and the check then passed. Adding the crate to `PUBLISHED` also puts it under `doc-coverage-check` (its `TESTING.md` is current), `publish-check` (`cargo publish --dry-run --locked -p publet-lint` passes) and `msrv` (it builds on 1.88). `guard-msrv` then names publet-lint twice, which is harmless; its extra ` publet-lint` (`Makefile:81`) can go.
   18. **RS-PKG-01: the package ships no licence file** (`crates/publet-lint/Cargo.toml`). `license` is Apache-2.0, but `cargo package --list -p publet-lint` shows no `LICENSE`. publet-core and publet-graph ship one through a symlink to `../../LICENSE` named in their `include`. `make publish-check` does not package publet-lint, for the reason in finding 1. This is a packaging change for a person: add the symlink, and name `"/LICENSE"` in the `include` list of finding 14.
 - **§2, examples:** every example uses `?`, with the error plumbing hidden. `check`'s one example calls nothing that returns a `Result`.
 - **§2, error types:** the crate has no error type.
@@ -229,7 +229,7 @@ What the machine found:
 - **RS-DOC-04, an example for every public function:** 1 of 1, by `pubrules doc-coverage --check publet-lint`; its `TESTING.md` is current.
 - **§1.8 and §6, MSRV:** `rust-version` falls from 1.98 to 1.88 in a patch release, which the policy allows. It builds on 1.88.
 - **§5, include:** met only because there is nothing to check: there is no `include` list (finding 14).
-- **§5, publish-check:** pubrules.mk's `publish-check` builds in `target/publish-check`. It packages publet-lint since `5c33769`.
+- **§5, publish-check:** pubrules.mk's `publish-check` builds in `target/publish-check`. It packages publet-lint since `37f650c`.
 - **§5, docs.rs:** the packaged crate's docs build on nightly with docs.rs's flags, with no warnings. This was run again for this judgement.
 - **Not applicable to a library:** §9.1, §9.2, §9.3, §9.4, §9.5, §9.6, §9.7, §9.8.
 
@@ -270,7 +270,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "29933f09bbc8694648a2f51d34d5b263f94718fd",
+ "commit": "ec0ddf9307ca41faf432e29bb4868cd04109913b",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",

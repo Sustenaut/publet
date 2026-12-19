@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
 auditor: rust-crate-quality
-commit: 29933f09bbc8694648a2f51d34d5b263f94718fd
+commit: ec0ddf9307ca41faf432e29bb4868cd04109913b
 last-release: publet-core-v0.3.0
 ---
 
@@ -13,11 +13,11 @@ last-release: publet-core-v0.3.0
 
 
 
-Prepared by `pubrules audit prepare` at `ac4799b`, against the Rust crate standard named above. publet-core is a library. 0.3.1 is the version to release (`pubrel next --package publet-core`), after `publet-core-v0.3.0`.
+Prepared by `pubrules audit prepare` at `da69b1a`, against the Rust crate standard named above. publet-core is a library. 0.3.1 is the version to release (`pubrel next --package publet-core`), after `publet-core-v0.3.0`.
 
-Every rule a machine can decide was decided by `pubrules audit prepare`. The 19 rules that need judgement were then judged against the code at `ac4799b`. That meant reading `git diff publet-core-v0.3.0..HEAD -- crates/publet-core` and the crate's `src/`, `tests/`, `fuzz/`, README, SECURITY.md and TESTING.md, and running the changed signing code. This report was written for 0.4.0 and judged at `e48cde4`.
+Every rule a machine can decide was decided by `pubrules audit prepare`. The 19 rules that need judgement were then judged against the code at `da69b1a`. That meant reading `git diff publet-core-v0.3.0..HEAD -- crates/publet-core` and the crate's `src/`, `tests/`, `fuzz/`, README, SECURITY.md and TESTING.md, and running the changed signing code. This report was written for 0.4.0 and judged at `e48cde4`.
 
-Judged again for 0.3.1 after `f7ee009`. That commit makes `sign` sign Ed25519 again, exactly as 0.3.0 did, an empty purpose included. It removes the two `changed` rows. Every verdict that depends on `sign`'s behaviour or docs was judged again at `f7ee009`, and each says so: §1.2, §1.4, §2.2, §2.3, §2.4, §2.5, §2.7, §3.1, §3.2, §3.3, §3.4, §4.1, §5.5, §7.1, §10.1, and the version (see Sections met). §9.3, a tool's versioned interface, is for binary-only crates and does not apply.
+Judged again for 0.3.1 after `a0f096e`. That commit makes `sign` sign Ed25519 again, exactly as 0.3.0 did, an empty purpose included. It removes the two `changed` rows. Every verdict that depends on `sign`'s behaviour or docs was judged again at `a0f096e`, and each says so: §1.2, §1.4, §2.2, §2.3, §2.4, §2.5, §2.7, §3.1, §3.2, §3.3, §3.4, §4.1, §5.5, §7.1, §10.1, and the version (see Sections met). §9.3, a tool's versioned interface, is for binary-only crates and does not apply.
 
 What 0.3.1 changes, all in `src/sig.rs`:
 
@@ -40,9 +40,9 @@ None open. Findings 3 to 7, and finding 18 (new for 0.3.1), fell short when judg
 
 ## Worth considering
 
-8. **The Overview does not name `sign_legacy_ed25519`** (section 1.2; `src/lib.rs:50-52`). Judged again for 0.3.1 after `f7ee009`. The Overview says that `sign`, `verify` and `verifying_key` cover "ML-DSA-87 for new work … and legacy Ed25519, which still verifies". At 0.3.1 that is true: `sign` still makes Ed25519 signatures. A reader learns only from `sign`'s item docs that new code should make a legacy signature with `sign_legacy_ed25519`, and that `sign` will refuse Ed25519 from 0.4.0. Two sentences would close the gap: "A legacy Ed25519 signature that must still be made is made with [`sign_legacy_ed25519`]. [`sign`] will refuse Ed25519 from 0.4.0."
+8. **The Overview does not name `sign_legacy_ed25519`** (section 1.2; `src/lib.rs:50-52`). Judged again for 0.3.1 after `a0f096e`. The Overview says that `sign`, `verify` and `verifying_key` cover "ML-DSA-87 for new work … and legacy Ed25519, which still verifies". At 0.3.1 that is true: `sign` still makes Ed25519 signatures. A reader learns only from `sign`'s item docs that new code should make a legacy signature with `sign_legacy_ed25519`, and that `sign` will refuse Ed25519 from 0.4.0. Two sentences would close the gap: "A legacy Ed25519 signature that must still be made is made with [`sign_legacy_ed25519`]. [`sign`] will refuse Ed25519 from 0.4.0."
 9. **The `verify_strict` change row's count is checked outside the repository.** The `security` row says that "all 3,485 legacy signatures in the committed corpora pass it", and the generated CHANGELOG (`_documentation::changelog`) will carry that. The tool that counted them is not in the repository, and the row does not say which corpora. For this audit, a scratch program read this repository's `corpus/objects`: 646 objects, 296 Ed25519 `sig` objects, and every one passes both `verify_strict` (through `publet_core::verify`) and ed25519-dalek's `verify`. The other 3,189 were not checked here, so for this audit that part is unverified. Naming the corpora, or the command that counted them, would let a reader check it.
-10. **Section 10, writing.** Judged again for 0.3.1 after `f7ee009`. `sign`'s new paragraph (`src/sig.rs:296-300`) has two problems:
+10. **Section 10, writing.** Judged again for 0.3.1 after `a0f096e`. `sign`'s new paragraph (`src/sig.rs:296-300`) has two problems:
     - A semicolon joins two ideas: "…so that no caller on `^0.3` breaks; make one with [`sign_legacy_ed25519`] instead…".
     - "From 0.4.0, once the release corpora sign with ML-DSA-87, `sign` refuses Ed25519" puts a planned change in the present tense. `sign_legacy_ed25519`'s summary puts the same plan as "which [`sign`] will refuse from 0.4.0", and so does the `added` change row. "will refuse" would mark it as planned here too.
 
@@ -70,7 +70,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 1.2 review -->
 ### §1.2 Overview
 
-Verdict: Met, apart from finding 8. It states the two invariants and links each main item. Judged again for 0.3.1 after `f7ee009`. Its sentence on signatures is true at 0.3.1: `sign` makes ML-DSA-87 signatures and, as in 0.3.0, Ed25519 ones. `verify` and `verifying_key` serve both algorithms.
+Verdict: Met, apart from finding 8. It states the two invariants and links each main item. Judged again for 0.3.1 after `a0f096e`. Its sentence on signatures is true at 0.3.1: `sign` makes ML-DSA-87 signatures and, as in 0.3.0, Ed25519 ones. `verify` and `verifying_key` serve both algorithms.
 
 The standard, section 1. Crate documentation, in `lib.rs`: **Overview:** the main types and functions, each linked, and the invariants they keep. A table works well for a crate of modules.
 
@@ -92,7 +92,7 @@ What the machine found:
 <!-- rule 1.4 review -->
 ### §1.4 Examples
 
-Verdict: Met. There are three `## Example:` blocks: a signature refused for another purpose, non-canonical bytes refused by rule, and a malformed identifier refused. Judged again for 0.3.1 after `f7ee009`. The signing example uses `SigAlg::DEFAULT`, ML-DSA-87, so whether `sign` makes or refuses Ed25519 does not touch it. It passes as a doctest. Finding 11 is about the hash that the first example uses.
+Verdict: Met. There are three `## Example:` blocks: a signature refused for another purpose, non-canonical bytes refused by rule, and a malformed identifier refused. Judged again for 0.3.1 after `a0f096e`. The signing example uses `SigAlg::DEFAULT`, ML-DSA-87, so whether `sign` makes or refuses Ed25519 does not touch it. It passes as a doctest. Finding 11 is about the hash that the first example uses.
 
 The standard, section 1. Crate documentation, in `lib.rs`: **Examples:** a cookbook of `## Example: <what it does>` blocks. They show edge cases and failures, not only the happy path: a rejected input, a boundary, a cycle, saturation.
 
@@ -130,7 +130,7 @@ What the machine found:
 <!-- rule 2.2 review -->
 ### §2.2 Hidden setup lines (`# let ...`) are used sparingly
 
-Verdict: Met, apart from finding 12. `object.rs` is unchanged, and its hidden `AUTHOR` constants are as 0.2.0 judged them. Judged again for 0.3.1 after `f7ee009`. The new and changed examples (`verify`, `sign`, `sign_legacy_ed25519`) hide only the `Ok` line. Every name in them comes from a visible `use`. `sign`'s example now imports `SigError` for its empty-purpose line, and `sign_legacy_ed25519`'s imports `SigAlg` and `sign` for its comparison with `sign`.
+Verdict: Met, apart from finding 12. `object.rs` is unchanged, and its hidden `AUTHOR` constants are as 0.2.0 judged them. Judged again for 0.3.1 after `a0f096e`. The new and changed examples (`verify`, `sign`, `sign_legacy_ed25519`) hide only the `Ok` line. Every name in them comes from a visible `use`. `sign`'s example now imports `SigError` for its empty-purpose line, and `sign_legacy_ed25519`'s imports `SigAlg` and `sign` for its comparison with `sign`.
 
 The standard, section 2. Item documentation: Hidden setup lines (`# let ...`) are used sparingly. A reader must be able to tell where every name in a visible example comes from.
 
@@ -156,7 +156,7 @@ What the machine found:
 <!-- rule 2.3 review -->
 ### §2.3 `# Errors`
 
-Verdict: Falls short: finding 18. Findings 3, 4 and 5 fell short at 0.4.0 and are fixed. Judged again for 0.3.1 after `f7ee009`:
+Verdict: Falls short: finding 18. Findings 3, 4 and 5 fell short at 0.4.0 and are fixed. Judged again for 0.3.1 after `a0f096e`:
 - `sign`'s section is exact. For Ed25519 it gives `PurposeContainsNul`, then `MalformedSecretKey`, which is the code's order: a 5-byte seed with a NUL in the purpose gives `PurposeContainsNul`. For Ed25519 an empty purpose is not an error, and the list does not say it is. ML-DSA-87's list is unchanged.
 - `sign_legacy_ed25519`'s section says when each error happens, but not which comes first, and its list is not in the code's order: finding 18. The 0.4.0 judgment said the list was in the code's order. It was not.
 - `verify`'s, `verifying_key`'s and `attach`'s sections are as fixed after the 0.4.0 judgment. `prepare`'s, `accepted`'s and `signing_message`'s sections are exact, as at 0.3.0.
@@ -169,7 +169,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 2.4 review -->
 ### §2.4 `# Panics`
 
-Verdict: Met. Nothing outside tests can panic. The workspace denies `unwrap_used`, `expect_used`, `panic` and `indexing_slicing`. Judged again for 0.3.1 after `f7ee009`: `sign`'s restored Ed25519 branch and `sign_legacy_ed25519` both convert the seed with `try_into` and return `MalformedSecretKey` on a wrong length.
+Verdict: Met. Nothing outside tests can panic. The workspace denies `unwrap_used`, `expect_used`, `panic` and `indexing_slicing`. Judged again for 0.3.1 after `a0f096e`: `sign`'s restored Ed25519 branch and `sign_legacy_ed25519` both convert the seed with `try_into` and return `MalformedSecretKey` on a wrong length.
 
 The standard, section 2. Item documentation: **`# Panics`** wherever something can panic.
 
@@ -179,7 +179,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 2.5 review -->
 ### §2.5 Domain sections where they matter
 
-Verdict: Met. No domain section applies: nothing traverses or proves. Strict Ed25519 verification gives the same result on every platform. Judged again for 0.3.1 after `f7ee009`: `sign`'s Ed25519 signing is RFC 8032's deterministic signing, the same on every platform.
+Verdict: Met. No domain section applies: nothing traverses or proves. Strict Ed25519 verification gives the same result on every platform. Judged again for 0.3.1 after `a0f096e`: `sign`'s Ed25519 signing is RFC 8032's deterministic signing, the same on every platform.
 
 The standard, section 2. Item documentation: Domain sections where they matter: `# Complexity` for traversals and proofs, `# Platform behavior` when results could differ.
 
@@ -189,7 +189,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 2.7 review -->
 ### §2.7 Types of values that come from someone else (sizes, indexes and lengths read from the wire or a peer) do not depend on the target's word size
 
-Verdict: Met, unchanged since 0.2.1. `decode_with_limit`'s `limit` bounds this machine's memory. `sign_legacy_ed25519` takes byte slices and reads no size from the wire. Judged again for 0.3.1 after `f7ee009`: `sign`'s signature did not change, and it too takes only byte slices.
+Verdict: Met, unchanged since 0.2.1. `decode_with_limit`'s `limit` bounds this machine's memory. `sign_legacy_ed25519` takes byte slices and reads no size from the wire. Judged again for 0.3.1 after `a0f096e`: `sign`'s signature did not change, and it too takes only byte slices.
 
 The standard, section 2. Item documentation: Types of values that come from someone else (sizes, indexes and lengths read from the wire or a peer) do not depend on the target's word size. Use `u64`, not `usize`, so a 32-bit or `wasm32` machine can check anything a 64-bit one can. Use `usize` only for what indexes this machine's memory.
 
@@ -200,7 +200,7 @@ What the machine found:
 <!-- rule 3.1 review -->
 ### §3.1 Test vectors from independent sources
 
-Verdict: Met, apart from finding 13. `testdata/` is unchanged. The RFC 8032 keys are checked against Python's `cryptography` package, and SHA-256 and base32 against Python's standard library. Each case names its source. The signature vectors now run through `sign_legacy_ed25519`, which makes the same RFC 8032 signatures as `sign`, and they pass. Judged again for 0.3.1 after `f7ee009`: `sign` still makes Ed25519 signatures, and `sign_still_makes_the_legacy_signers_ed25519_signature` checks that its signature equals `sign_legacy_ed25519`'s.
+Verdict: Met, apart from finding 13. `testdata/` is unchanged. The RFC 8032 keys are checked against Python's `cryptography` package, and SHA-256 and base32 against Python's standard library. Each case names its source. The signature vectors now run through `sign_legacy_ed25519`, which makes the same RFC 8032 signatures as `sign`, and they pass. Judged again for 0.3.1 after `a0f096e`: `sign` still makes Ed25519 signatures, and `sign_still_makes_the_legacy_signers_ed25519_signature` checks that its signature equals `sign_legacy_ed25519`'s.
 
 The standard, section 3. Tests, and showing how each item is tested: **Test vectors from independent sources** live in `testdata/` as JSON: RFCs, other implementations, published test suites. Every case names its source. They are read by `tests/vectors.rs`, and regenerated and compared in CI (`make vectors-check`).
 
@@ -215,7 +215,7 @@ What the machine found:
 <!-- rule 3.2 review -->
 ### §3.2 Property tests
 
-Verdict: Met, apart from finding 14. proptest checks CBOR round trips, the uniqueness of encodings, mutations and agreement with `ciborium`, as before. Judged again for 0.3.1 after `f7ee009`: it changed only unit tests in `src/sig.rs`, and no property test.
+Verdict: Met, apart from finding 14. proptest checks CBOR round trips, the uniqueness of encodings, mutations and agreement with `ciborium`, as before. Judged again for 0.3.1 after `a0f096e`: it changed only unit tests in `src/sig.rs`, and no property test.
 
 The standard, section 3. Tests, and showing how each item is tested: **Property tests** (proptest) cover invariants over many inputs: round-trips, and consistency at random sizes.
 
@@ -226,7 +226,7 @@ What the machine found:
 <!-- rule 3.3 review -->
 ### §3.3 Oracles
 
-Verdict: Met. `ciborium` is a dev-dependency only, and `tests/properties.rs` compares its results with this crate's. ML-DSA-87 is pubsign's, and pubsign compares itself with RustCrypto's `ml-dsa`. Judged again for 0.3.1 after `f7ee009`: no dev-dependency changed, and `sign`'s Ed25519 output is compared with the RFC 8032 vectors through `sign_still_makes_the_legacy_signers_ed25519_signature` and `sign_legacy_ed25519`.
+Verdict: Met. `ciborium` is a dev-dependency only, and `tests/properties.rs` compares its results with this crate's. ML-DSA-87 is pubsign's, and pubsign compares itself with RustCrypto's `ml-dsa`. Judged again for 0.3.1 after `a0f096e`: no dev-dependency changed, and `sign`'s Ed25519 output is compared with the RFC 8032 vectors through `sign_still_makes_the_legacy_signers_ed25519_signature` and `sign_legacy_ed25519`.
 
 The standard, section 3. Tests, and showing how each item is tested: **Oracles:** where an established crate implements the same standard, its results are compared with ours in the tests. It is a dev-dependency only.
 
@@ -237,7 +237,7 @@ What the machine found:
 <!-- rule 3.4 review -->
 ### §3.4 Every test says what it covers
 
-Verdict: Met. At 0.4.0 this blocked a release, as finding 1. Its fix holds at 0.3.1. Judged again for 0.3.1 after `f7ee009`. The tests that claim `sign` or `sign_legacy_ed25519` were read, and each one exercises what its comment names:
+Verdict: Met. At 0.4.0 this blocked a release, as finding 1. Its fix holds at 0.3.1. Judged again for 0.3.1 after `a0f096e`. The tests that claim `sign` or `sign_legacy_ed25519` were read, and each one exercises what its comment names:
 - `an_empty_purpose_is_refused_by_ml_dsa_87_and_the_legacy_signer` (`src/sig.rs:752`, `// covers: sign, sign_legacy_ed25519`) calls `sign` with ML-DSA-87 and `sign_legacy_ed25519`, and checks that both refuse an empty purpose with the same error. It also checks that `sign` with Ed25519 still signs for an empty purpose.
 - `sign_still_makes_the_legacy_signers_ed25519_signature` (`src/sig.rs:793`, the same claim) checks that `sign` with Ed25519 gives `sign_legacy_ed25519`'s signature, that it refuses a short seed, and that the signature verifies.
 - `mldsa87_signs_and_verifies_for_its_purpose_only` (`src/sig.rs:819`) calls `sign` with ML-DSA-87, unchanged.
@@ -262,7 +262,7 @@ What the machine found:
 <!-- rule 4.1 review -->
 ### §4.1 Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a cargo-fuzz target in `fuzz/`
 
-Verdict: Met. Finding 6 fell short when judged for 0.4.0 and is fixed (see Sections met). Judged again for 0.3.1 after `f7ee009`: `fuzz/` did not change, and `sign` still takes a seed held on this machine. The machine's `verify` line is wrong: `fuzz/fuzz_targets/signature_verify.rs` calls `verify` directly, with both algorithms, and calls `attach`. Both `verify` and `verifying_key` predate 0.3.0. `verifying_key`, `sign` and `sign_legacy_ed25519` take a seed held on this machine, not outside input. `decode` and `decode_with_limit` are reached by `cbor_decode`. `Object::parse` and `Unverified::verify` are reached by `object_parse`, and `Cid`'s parser by `cid_parse`.
+Verdict: Met. Finding 6 fell short when judged for 0.4.0 and is fixed (see Sections met). Judged again for 0.3.1 after `a0f096e`: `fuzz/` did not change, and `sign` still takes a seed held on this machine. The machine's `verify` line is wrong: `fuzz/fuzz_targets/signature_verify.rs` calls `verify` directly, with both algorithms, and calls `attach`. Both `verify` and `verifying_key` predate 0.3.0. `verifying_key`, `sign` and `sign_legacy_ed25519` take a seed held on this machine, not outside input. `decode` and `decode_with_limit` are reached by `cbor_decode`. `Object::parse` and `Unverified::verify` are reached by `object_parse`, and `Cid`'s parser by `cid_parse`.
 
 The standard, section 4. Untrusted input: Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a **cargo-fuzz target** in `fuzz/`.
 
@@ -280,7 +280,7 @@ What the machine found:
 <!-- rule 5.5 review -->
 ### §5.5 The README is short and different from the crate docs
 
-Verdict: Met. Judged again for 0.3.1 after `f7ee009`. The Usage line gives `publet-core = "0.3"`, which resolves to 0.3.1. That is right for this release, so finding 2, which blocked the 0.4.0 judgment, no longer applies. The README example builds an object and signs nothing, so `sign`'s change leaves it true. It has a Documentation link that says what the docs cover, one example, the minimum Rust version (1.88, as in `rust-version`), and Security.
+Verdict: Met. Judged again for 0.3.1 after `a0f096e`. The Usage line gives `publet-core = "0.3"`, which resolves to 0.3.1. That is right for this release, so finding 2, which blocked the 0.4.0 judgment, no longer applies. The README example builds an object and signs nothing, so `sign`'s change leaves it true. It has a Documentation link that says what the docs cover, one example, the minimum Rust version (1.88, as in `rust-version`), and Security.
 
 The standard, section 5. Packaging and metadata: The **README** is short and different from the crate docs: - a Documentation link that says what the docs cover; - Usage; - one example; - Minimum Rust version; - Security: how to report, and where the checks are described.
 
@@ -291,9 +291,9 @@ What the machine found:
 <!-- rule 7.1 review -->
 ### §7.1 `SECURITY.md`
 
-Verdict: Met. Finding 7 fell short when judged for 0.4.0 and is fixed: SECURITY.md says five bugs and lists the `cid_parse` find (`SECURITY.md:76-84`, which `crates/publet-core/SECURITY.md` matches). It gives private reporting through the Security tab, and what is checked and when, which matches `.github/workflows/ci.yml`. The fuzzing paragraph, changed since 0.3.0, is true. Its targets include `defines_parse`, and `signature_verify` checks both algorithms. SECURITY.md says nothing about `sign`, so `f7ee009` leaves it true. There is no target for `publet_net::wire::unpack` or `publet_graph::Attested::read`.
+Verdict: Met. Finding 7 fell short when judged for 0.4.0 and is fixed: SECURITY.md says five bugs and lists the `cid_parse` find (`SECURITY.md:76-84`, which `crates/publet-core/SECURITY.md` matches). It gives private reporting through the Security tab, and what is checked and when, which matches `.github/workflows/ci.yml`. The fuzzing paragraph, changed since 0.3.0, is true. Its targets include `defines_parse`, and `signature_verify` checks both algorithms. SECURITY.md says nothing about `sign`, so `a0f096e` leaves it true. There is no target for `publet_net::wire::unpack` or `publet_graph::Attested::read`.
 
-Judged again after `a501814`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
+Judged again after `8311ee0`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -314,9 +314,9 @@ What the machine found:
 <!-- rule 10.1 review -->
 ### §10.1 Writing
 
-Verdict: Worth considering, finding 10. Otherwise met. The new prose is plain, and it names its sources: Section 10.5 of the specification is "Rotation, Revocation, Timestamping", FIPS 204, RFC 8032 and pubsign's verify-only rule. Judged again for 0.3.1 after `f7ee009`. `sign`'s docs say that it still makes Ed25519 signatures exactly as 0.3.0 did, which a run against 0.3.0 confirms. They say that `sign_legacy_ed25519` refuses an empty purpose, which its example checks. "Deterministic" appears only on `sign_legacy_ed25519`, where it is true and its example checks it. `sign`'s refusal of Ed25519 is described as coming in 0.4.0, not as done, but one sentence puts it in the present tense (finding 10). No doc says that `sign` refuses Ed25519 now.
+Verdict: Worth considering, finding 10. Otherwise met. The new prose is plain, and it names its sources: Section 10.5 of the specification is "Rotation, Revocation, Timestamping", FIPS 204, RFC 8032 and pubsign's verify-only rule. Judged again for 0.3.1 after `a0f096e`. `sign`'s docs say that it still makes Ed25519 signatures exactly as 0.3.0 did, which a run against 0.3.0 confirms. They say that `sign_legacy_ed25519` refuses an empty purpose, which its example checks. "Deterministic" appears only on `sign_legacy_ed25519`, where it is true and its example checks it. `sign`'s refusal of Ed25519 is described as coming in 0.4.0, not as done, but one sentence puts it in the present tense (finding 10). No doc says that `sign` refuses Ed25519 now.
 
-Judged again after `a501814`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
+Judged again after `8311ee0`: unchanged. The new `SECURITY.md` lines are two table rows, two links and a corrected module path: plain, with no semicolons joining ideas.
 
 The standard, section 10. Writing: Plain, specific sentences. Say what something does and why. No marketing, no "simply" or "just", no claims nobody checked. - One idea per sentence. If a sentence needs a semicolon to carry two, split it. - Name things exactly: the type, the function, the RFC section. - Never describe something that is planned as done.
 
@@ -333,7 +333,7 @@ Nothing carried: audit/publet-core-0.3.0.md at publet-core-v0.3.0: it has no sco
 ## Sections met
 
 - **Fixed before release (was finding 18, falling short, §2.3).** `sign_legacy_ed25519`'s `# Errors` now opens "The first of these checks to fail, in this order:" and lists `PurposeContainsNul`, `MalformedSecretKey`, `Request`, as the code checks them. `sign`'s doc also now says it "will refuse" Ed25519 from 0.4.0, and joins no two ideas with a semicolon (finding 10's new instance). What the finding said:
-  **`sign_legacy_ed25519`'s `# Errors` does not say which error comes first** (section 2.3; `src/sig.rs:368-374`). New for 0.3.1, judged after `f7ee009`. It lists `MalformedSecretKey`, then `PurposeContainsNul`, then `Request` for an empty purpose. The code checks them in another order: `PurposeContainsNul` first (through `signing_message`), then `MalformedSecretKey`, then the empty purpose. In a run, a 5-byte seed with a NUL in the purpose gave `PurposeContainsNul`, and a 5-byte seed with an empty purpose gave `MalformedSecretKey`. `sign`'s section, just above, says "the first of these checks to fail, in this order", so the two signers' docs now differ. The 0.4.0 judgment called this list exact and in the code's order. The order part was wrong. Fix, docs only, at `src/sig.rs:368-374`:
+  **`sign_legacy_ed25519`'s `# Errors` does not say which error comes first** (section 2.3; `src/sig.rs:368-374`). New for 0.3.1, judged after `a0f096e`. It lists `MalformedSecretKey`, then `PurposeContainsNul`, then `Request` for an empty purpose. The code checks them in another order: `PurposeContainsNul` first (through `signing_message`), then `MalformedSecretKey`, then the empty purpose. In a run, a 5-byte seed with a NUL in the purpose gave `PurposeContainsNul`, and a 5-byte seed with an empty purpose gave `MalformedSecretKey`. `sign`'s section, just above, says "the first of these checks to fail, in this order", so the two signers' docs now differ. The 0.4.0 judgment called this list exact and in the code's order. The order part was wrong. Fix, docs only, at `src/sig.rs:368-374`:
     ```
     /// # Errors
     ///
@@ -346,7 +346,7 @@ Nothing carried: audit/publet-core-0.3.0.md at publet-core-v0.3.0: it has no sco
     ///   for ML-DSA-87 (and, for Ed25519, does not yet).
     ```
 - **Fixed before release (were findings 3-7, falling short).** In the commit after these were judged:
-  - `sign`'s `# Errors` gives Ed25519's one error, whatever the arguments, and ML-DSA-87's three in the order the code checks them. Judged again for 0.3.1 after `f7ee009`: `sign` signs Ed25519 again, and its `# Errors` now gives Ed25519's two errors in the order the code checks them (§2.3);
+  - `sign`'s `# Errors` gives Ed25519's one error, whatever the arguments, and ML-DSA-87's three in the order the code checks them. Judged again for 0.3.1 after `a0f096e`: `sign` signs Ed25519 again, and its `# Errors` now gives Ed25519's two errors in the order the code checks them (§2.3);
   - `verify`'s `BadSignature` bullet says Ed25519 is checked with ed25519-dalek's `verify_strict`, as pubsign's is;
   - `verifying_key` names both algorithms' seeds and pubsign's refusal; `attach` lists its errors in order, `PurposeContainsNul` among them;
   - `fuzz/fuzz_targets/signature_verify.rs` checks with both algorithms and calls `attach` on an arbitrary request, its target matching the request half the time; 2,894,398 runs in two minutes found nothing;
@@ -363,7 +363,7 @@ Nothing carried: audit/publet-core-0.3.0.md at publet-core-v0.3.0: it has no sco
      - `attach` (`src/sig.rs:541-547`) promises "Fails only if", but its list leaves out `SigError::PurposeContainsNul`. Its code returns that error, through `signing_message`, for a request whose purpose holds a NUL (`src/sig.rs:560`).
   6. **Signature checking is not fully fuzzed** (section 4.1; `fuzz/fuzz_targets/signature_verify.rs`). Carried forward from 0.3.0, finding 4. The target still calls `verify` with `SigAlg::Ed25519` only. Through `verify`, it now reaches the strict path. The ML-DSA-87 branch of `verify` and `attach` have no target in this crate. SECURITY.md now says that ML-DSA-87 checking is fuzzed in pubsign. That is accurate, but pubsign's fuzzing does not reach this crate's purpose check, `signing_message`, the `From<pubsign::Error>` mapping or `attach`'s `message_id` check.
   7. **SECURITY.md does not list the 0.3.0 release's fuzzing find** (section 7.1; `SECURITY.md:73-84`, which `crates/publet-core/SECURITY.md` matches). Carried forward from 0.3.0, finding 5. It still says fuzzing found "four bugs", and it lists them. It does not list the `cid_parse` find that `fuzz/regressions/cid_parse/spare-character` keeps: a spare base32 character after a SHA-384 digest.
-- **Fixed before release, or no longer applying (were findings 1 and 2, blocking, §3.4 and §5.5).** Judged again for 0.3.1 after `f7ee009`. Finding 1's fix holds: the three tests still call only `sign_legacy_ed25519`, and their comments name it. The two tests that call `sign` with Ed25519 at 0.3.1 claim both functions (§3.4). Finding 2 does not apply to 0.3.1. `f7ee009` set the README back to `publet-core = "0.3"`, which resolves to 0.3.1 and is right for this release. At 0.4.0, `src/sig.rs`'s `a_signature_this_module_produces_verifies_against_itself` now says `// covers: sign_legacy_ed25519, verify`, `sign_rejects_a_malformed_secret_key` says `// covers: sign_legacy_ed25519`, and `tests/vectors.rs`'s `signatures_match_an_independent_implementation` says `// covers: sign_legacy_ed25519, verify, verifying_key`; `make doc-coverage` regenerated TESTING.md, whose `sign` row no longer lists them. `crates/publet-core/README.md:19` gave `publet-core = "0.4"` until `f7ee009`. What the findings said:
+- **Fixed before release, or no longer applying (were findings 1 and 2, blocking, §3.4 and §5.5).** Judged again for 0.3.1 after `a0f096e`. Finding 1's fix holds: the three tests still call only `sign_legacy_ed25519`, and their comments name it. The two tests that call `sign` with Ed25519 at 0.3.1 claim both functions (§3.4). Finding 2 does not apply to 0.3.1. `a0f096e` set the README back to `publet-core = "0.3"`, which resolves to 0.3.1 and is right for this release. At 0.4.0, `src/sig.rs`'s `a_signature_this_module_produces_verifies_against_itself` now says `// covers: sign_legacy_ed25519, verify`, `sign_rejects_a_malformed_secret_key` says `// covers: sign_legacy_ed25519`, and `tests/vectors.rs`'s `signatures_match_an_independent_implementation` says `// covers: sign_legacy_ed25519, verify, verifying_key`; `make doc-coverage` regenerated TESTING.md, whose `sign` row no longer lists them. `crates/publet-core/README.md:19` gave `publet-core = "0.4"` until `a0f096e`. What the findings said:
   1. **TESTING.md lists three tests against `sign` that never call it** (sections 3.4 and 3.3; `src/sig.rs:703`, `src/sig.rs:749`, `tests/vectors.rs:112`, rendered at `crates/publet-core/TESTING.md:58`). This release moved these tests from `sign(SigAlg::Ed25519, …)` to `sign_legacy_ed25519`, but their comments still claim `sign`:
      - `a_signature_this_module_produces_verifies_against_itself` (`// covers: sign, verify`);
      - `sign_rejects_a_malformed_secret_key` (`// covers: sign`);
@@ -371,13 +371,13 @@ Nothing carried: audit/publet-core-0.3.0.md at publet-core-v0.3.0: it has no sco
 
      TESTING.md renders as `_documentation::testing`, and its `sign` row now names all three. That is a false claim in the docs. Neither the RFC 8032 vectors nor the malformed-key test reaches `sign`. `sign_legacy_ed25519`'s row (`TESTING.md:59`) lacks all three, although they are the tests that exercise it. `make doc-coverage-check` passes, because each name exists. Fix: change the comments to `// covers: sign_legacy_ed25519, verify`, `// covers: sign_legacy_ed25519` and `// covers: sign_legacy_ed25519, verify, verifying_key`, then run `make doc-coverage`. `sign`'s own malformed-seed case is already covered by `mldsa87_signs_and_verifies_for_its_purpose_only` (`src/sig.rs:846-849`).
   2. **The README's Usage line names the previous release** (section 5.5; `crates/publet-core/README.md:19`). It says `publet-core = "0.3"`, which resolves to 0.3.x. That version has no `sign_legacy_ed25519`, and its `sign` still makes Ed25519 signatures. pubrel does not rewrite this line: at 0.3.0 it was edited by hand (`7aebd45`). Fix: `publet-core = "0.4"`. The README example builds an object and signs nothing, so it is still true at 0.4.
-- **The 0.3.0 audit's findings 8, 9 and 10 (worth considering).** Judged again for 0.3.1 after `f7ee009`:
+- **The 0.3.0 audit's findings 8, 9 and 10 (worth considering).** Judged again for 0.3.1 after `a0f096e`:
   - Finding 8 is answered in the docs, and its change to the code is put off to 0.4.0. `sign` still makes Ed25519 signatures (`src/sig.rs:343-352`). Its docs now say so, point to `sign_legacy_ed25519`, and say that `sign` refuses Ed25519 from 0.4.0. Docs and code agree.
   - Finding 9 is answered for the named signer only. `sign_legacy_ed25519` and `sign` with ML-DSA-87 refuse an empty purpose with the same `SigError::Request`. `sign` with Ed25519 still signs for one, as 0.3.0 did, and its docs say so.
   - Finding 10 is answered: `verify` uses `verify_strict`, as pubsign does, and its docs say so.
 
   `verify` still accepts an empty purpose for both algorithms, which lets legacy signatures made before this release still verify.
-- **Version 0.3.1 (§6, Cargo's convention):** right. Judged again for 0.3.1 after `f7ee009`. The 0.4.0 judgment rested on `sign` refusing Ed25519, which `f7ee009` undid. Against 0.3.0, this release adds `sign_legacy_ed25519` and makes `verify`'s Ed25519 check strict. `sign` gives the same result as 0.3.0 for every Ed25519 input tried (24 cases, see Claims verified), and its ML-DSA-87 path is unchanged. No public item was removed, and no signature or error variant changed. `cargo semver-checks` against `publet-core-v0.3.0` passes at the minor level (202 checks) and the patch level (229 checks), with no update required. cargo-semver-checks cannot see a behaviour change. The one here is `verify_strict`, which refuses only signatures with a small-order key or a non-canonical `R`. An honest signer does not make those, and every Ed25519 signature in this repository's corpus passes. It is recorded as `security`, which fits a fix at `z`. The recorded rows match: `added`, `security` and `internal`, with no `changed` or `removed`. The `added` row says that `sign` "will refuse it from 0.4.0", which is a plan, stated as one. §9.3 is for crates with only a binary target and does not apply.
+- **Version 0.3.1 (§6, Cargo's convention):** right. Judged again for 0.3.1 after `a0f096e`. The 0.4.0 judgment rested on `sign` refusing Ed25519, which `a0f096e` undid. Against 0.3.0, this release adds `sign_legacy_ed25519` and makes `verify`'s Ed25519 check strict. `sign` gives the same result as 0.3.0 for every Ed25519 input tried (24 cases, see Claims verified), and its ML-DSA-87 path is unchanged. No public item was removed, and no signature or error variant changed. `cargo semver-checks` against `publet-core-v0.3.0` passes at the minor level (202 checks) and the patch level (229 checks), with no update required. cargo-semver-checks cannot see a behaviour change. The one here is `verify_strict`, which refuses only signatures with a small-order key or a non-canonical `R`. An honest signer does not make those, and every Ed25519 signature in this repository's corpus passes. It is recorded as `security`, which fits a fix at `z`. The recorded rows match: `added`, `security` and `internal`, with no `changed` or `removed`. The `added` row says that `sign` "will refuse it from 0.4.0", which is a plan, stated as one. §9.3 is for crates with only a binary target and does not apply.
 - **§1, features:** the Crate features section names every feature Cargo.toml declares.
 - **§1, MSRV:** the section states 1.88 and the policy. `cargo +1.88 check` passes with ed25519-dalek 3.0.0's `verify_strict`.
 - **§1, versioning:** Cargo's convention, and the API checked by cargo-semver-checks, as release.json sets.
@@ -385,7 +385,7 @@ Nothing carried: audit/publet-core-0.3.0.md at publet-core-v0.3.0: it has no sco
 - **§5, metadata:** description, licence, repository, documentation, keywords, categories, `include` and `rust-version` are set, with docs.rs metadata.
 - **§5, include:** every pattern is anchored with `/`.
 - **§5, publish-check:** pubrules.mk's `publish-check` builds in `target/publish-check`.
-- **§5, docs.rs:** the packaged crate's docs build on nightly with docs.rs's flags, with no warnings (run again for this audit, and again at `f7ee009`).
+- **§5, docs.rs:** the packaged crate's docs build on nightly with docs.rs's flags, with no warnings (run again for this audit, and again at `a0f096e`).
 - **Not applicable to a library:** §9.1, §9.2, §9.3, §9.4, §9.5, §9.6, §9.7, §9.8.
 
 ## Claims verified
@@ -396,16 +396,16 @@ These were run for this audit, from a scratch crate outside the repository that 
 - `sign(SigAlg::MlDsa87, …)` returns `MalformedSecretKey` for a 31-byte seed, also when the purpose is empty, and `PurposeContainsNul` for a NUL in the purpose.
 - `sign_legacy_ed25519` returns `MalformedSecretKey` for a 31-byte seed with an empty purpose, and `PurposeContainsNul` for a NUL with a 31-byte seed.
 
-Run again for 0.3.1 at `f7ee009`, from a scratch crate that depends on publet-core 0.3.0 from crates.io and on this checkout's publet-core by path:
+Run again for 0.3.1 at `a0f096e`, from a scratch crate that depends on publet-core 0.3.0 from crates.io and on this checkout's publet-core by path:
 
 - `sign(SigAlg::Ed25519, …)` gives the same result in both, signature or error, for 24 cases: three seeds (32 bytes of 7, 32 bytes of 0, 5 bytes), four purposes (`authored`, empty, one holding a NUL, `rotation`) and two targets. At 0.4.0 it returned `Request` for each of these, and that run's result no longer holds.
-- At `f7ee009`, `sign(SigAlg::Ed25519, …)` returns a 64-byte signature for an empty purpose, and `PurposeContainsNul` for a 5-byte seed with a NUL in the purpose.
-- At `f7ee009`, `sign_legacy_ed25519` returns `PurposeContainsNul` for a 5-byte seed with a NUL in the purpose, and `MalformedSecretKey` for a 5-byte seed with an empty purpose (finding 18).
+- At `a0f096e`, `sign(SigAlg::Ed25519, …)` returns a 64-byte signature for an empty purpose, and `PurposeContainsNul` for a 5-byte seed with a NUL in the purpose.
+- At `a0f096e`, `sign_legacy_ed25519` returns `PurposeContainsNul` for a 5-byte seed with a NUL in the purpose, and `MalformedSecretKey` for a 5-byte seed with an empty purpose (finding 18).
 - Of the 646 objects in this repository's `corpus/objects`, 296 are Ed25519 `sig` objects. All 296 verify through `publet_core::verify` (strict) and through ed25519-dalek's `verify`. This is a subset of the 3,485 signatures in the `security` row (finding 9).
 
 These were checked by reading:
 
-- pubsign 0.1.1's `Algorithm::verify` uses `verify_strict` (`src/registry.rs:140`). Its `Algorithm::require_signing`, which returns `Error::VerifyOnly` for Ed25519 (`src/registry.rs:96-99`), is no longer called by `sign` at `f7ee009`.
+- pubsign 0.1.1's `Algorithm::verify` uses `verify_strict` (`src/registry.rs:140`). Its `Algorithm::require_signing`, which returns `Error::VerifyOnly` for Ed25519 (`src/registry.rs:96-99`), is no longer called by `sign` at `a0f096e`.
 - `sign_legacy_ed25519` is called by `bin/pub-sign/src/main.rs:181`, `porcelain/src/sign.rs:670` and `tests/vectors.rs:120`, as its docs say.
 - Section 10.5 of `design/spec/specification.md` is "Rotation, Revocation, Timestamping". It says that moving a legacy `ed25519` key to `mldsa87` is a rotation that both keys sign.
 
@@ -416,19 +416,19 @@ These were checked with `cargo info`: ciborium 0.2.2, minicbor 2.3.1, dcbor 0.25
 | Check | Result |
 |---|---|
 | public items read (pubrules) | 60 items, 48 functions, 65 hidden setup line(s) |
-| `cargo doc -p publet-core --no-deps` | pass (and at `f7ee009`, with `-D warnings`) |
-| `cargo clippy -p publet-core --all-targets` | pass (and at `f7ee009`, with `-D warnings`) |
-| `cargo test --doc -p publet-core` | pass (61 doctests; again at `f7ee009`) |
-| `cargo test -p publet-core`, run again for this audit | pass (unit, properties, vectors and 61 doctests; again at `f7ee009`) |
+| `cargo doc -p publet-core --no-deps` | pass (and at `a0f096e`, with `-D warnings`) |
+| `cargo clippy -p publet-core --all-targets` | pass (and at `a0f096e`, with `-D warnings`) |
+| `cargo test --doc -p publet-core` | pass (61 doctests; again at `a0f096e`) |
+| `cargo test -p publet-core`, run again for this audit | pass (unit, properties, vectors and 61 doctests; again at `a0f096e`) |
 | scratch crate running `sign`, `sign_legacy_ed25519`, `verify` and ed25519-dalek directly (see Claims verified) | as recorded there |
-| scratch crate comparing `sign(SigAlg::Ed25519, …)` at `f7ee009` with publet-core 0.3.0 from crates.io | identical on 24 cases |
-| `cargo semver-checks -p publet-core --baseline-rev publet-core-v0.3.0`, at `f7ee009` | pass: `--release-type minor` 202 checks, `--release-type patch` 229 checks, no update required |
+| scratch crate comparing `sign(SigAlg::Ed25519, …)` at `a0f096e` with publet-core 0.3.0 from crates.io | identical on 24 cases |
+| `cargo semver-checks -p publet-core --baseline-rev publet-core-v0.3.0`, at `a0f096e` | pass: `--release-type minor` 202 checks, `--release-type patch` 229 checks, no update required |
 | crates.io: the newest release of each Related crates row | 5 asked: 0 newer than prepare saw |
 | docs.rs build: packaged crate, `cargo +nightly doc --no-deps --all-features` with `--cfg docsrs -Z unstable-options --generate-link-to-definition -D warnings` | pass, no warnings (prepare's run, and again for this audit) |
-| `cargo publish --dry-run --locked -p publet-core` | pass (again at `f7ee009`, in `target/publish-check`) |
-| `cargo +1.88 check --locked -p publet-core` (MSRV) | pass (again at `f7ee009`) |
-| `make doc-coverage-check` (whole repository) | pass (prepare's run, again for this audit, and again at `f7ee009`) |
-| `make vectors-check` (whole repository) | pass (at `e48cde4`; `testdata/` and `tests/vectors.rs` did not change in `f7ee009`) |
+| `cargo publish --dry-run --locked -p publet-core` | pass (again at `a0f096e`, in `target/publish-check`) |
+| `cargo +1.88 check --locked -p publet-core` (MSRV) | pass (again at `a0f096e`) |
+| `make doc-coverage-check` (whole repository) | pass (prepare's run, again for this audit, and again at `a0f096e`) |
+| `make vectors-check` (whole repository) | pass (at `e48cde4`; `testdata/` and `tests/vectors.rs` did not change in `a0f096e`) |
 | `make supply-chain-check` (whole repository) | pass |
 | `make deny` (whole repository) | pass |
 | `make vet` (whole repository) | pass |
@@ -439,7 +439,7 @@ These were checked with `cargo info`: ciborium 0.2.2, minicbor 2.3.1, dcbor 0.25
 - **`make lint` (whole workspace):** `cargo clippy -p publet-core --all-targets` was run instead, for the same reason.
 - **The `security` row's 3,485 count, beyond this repository's 296:** the other corpora and the tool that counted them are not in the repository.
 - **The Related crates claims:** the 0.1.4 audit ran them, and the rows have not changed since.
-- **At `f7ee009`, `make vectors-check`, `make supply-chain-check`, `make deny` and `make vet`:** `f7ee009` changed no dependency, test vector or supply-chain file, so their results at `e48cde4` stand. CI runs them on the release pull request.
+- **At `a0f096e`, `make vectors-check`, `make supply-chain-check`, `make deny` and `make vet`:** `a0f096e` changed no dependency, test vector or supply-chain file, so their results at `e48cde4` stand. CI runs them on the release pull request.
 
 ## Scopes
 
@@ -447,7 +447,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "29933f09bbc8694648a2f51d34d5b263f94718fd",
+ "commit": "ec0ddf9307ca41faf432e29bb4868cd04109913b",
  "files": {
   "each:docs": {
    "SECURITY.md": "286d92290c55dbe23838ed0d0c43a50c35217e2e2ef953e60cc78195c69efed5",

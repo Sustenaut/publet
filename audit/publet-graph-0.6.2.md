@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
 auditor: rust-crate-quality
-commit: 29933f09bbc8694648a2f51d34d5b263f94718fd
+commit: ec0ddf9307ca41faf432e29bb4868cd04109913b
 last-release: none
 ---
 
@@ -19,9 +19,9 @@ This release adds `LEGACY_CUTOFF`, `after_legacy_cutoff` and `Graph::set_legacy_
 
 When first judged, three findings blocked: the repository's make targets did not check publet-graph, so its `TESTING.md` was stale (finding 1) and it had no `SUPPLY-CHAIN.md` (finding 2); and `after_legacy_cutoff`'s docs promised that a date that cannot be read counts as after the cutoff, which held for its shape but not for a month or day out of range (finding 3). All three are fixed (see Sections met).
 
-Judged again after `df41038`. Since `0c841ae`, two commits (`926d8a9`, `df41038`) made publet-graph a published crate. `Cargo.toml` states `rust-version` 1.88, `documentation`, `keywords`, `categories`, an anchored `include` list and docs.rs metadata. `LICENSE` and `SECURITY.md` are symlinks to the repository's. A README carries an example that runs as a doctest (`ReadmeDoctests`, `src/lib.rs:68-71`). A `_documentation` module renders `TESTING.md`, `SUPPLY-CHAIN.md` and `SECURITY.md`. The Makefile's `PUBLISHED` now names publet-graph, so `publish-check`, `msrv`, `doc-coverage-check` and `supply-chain-check` cover it, and `guard-msrv` checks it and publet-lint. No other file under `src/` or `tests/` changed (`git diff 0c841ae..HEAD --stat`). Every judged rule was read again for the change. Findings 13 to 21 are fixed by it (see Sections met), and finding 27 in part.
+Judged again after `0340bf4`. Since `b38e682`, two commits (`aab74b0`, `0340bf4`) made publet-graph a published crate. `Cargo.toml` states `rust-version` 1.88, `documentation`, `keywords`, `categories`, an anchored `include` list and docs.rs metadata. `LICENSE` and `SECURITY.md` are symlinks to the repository's. A README carries an example that runs as a doctest (`ReadmeDoctests`, `src/lib.rs:68-71`). A `_documentation` module renders `TESTING.md`, `SUPPLY-CHAIN.md` and `SECURITY.md`. The Makefile's `PUBLISHED` now names publet-graph, so `publish-check`, `msrv`, `doc-coverage-check` and `supply-chain-check` cover it, and `guard-msrv` checks it and publet-lint. No other file under `src/` or `tests/` changed (`git diff b38e682..HEAD --stat`). Every judged rule was read again for the change. Findings 13 to 21 are fixed by it (see Sections met), and finding 27 in part.
 
-Finding 36 blocked the release when judged: the new README said docs.rs had "every public item with an example", untrue of 57 of 209 items. It is fixed in `5c33769`, with finding 37 (see Sections met). Finding 27 (§7.1) is fixed too. One finding is worth considering (38). This file should be committed with the release's changes.
+Finding 36 blocked the release when judged: the new README said docs.rs had "every public item with an example", untrue of 57 of 209 items. It is fixed in `37f650c`, with finding 37 (see Sections met). Finding 27 (§7.1) is fixed too. One finding is worth considering (38). This file should be committed with the release's changes.
 
 ## Blocks a release
 
@@ -79,7 +79,7 @@ Findings 1 to 3 and 36 blocked when judged and are fixed before release: see Sec
 
 Verdict: Met, apart from finding 35. In every example in the crate, the only hidden lines at the example's top level are `# Ok::<…>(())` and the braces of helper bodies. `graph.rs` hides the bodies of small helpers (`add` 24 times, `build` 8, `key_object` 7, `sig_object` 7), which accounts for all 377 hidden body lines. Each helper is declared in a visible line with a comment saying what it builds, so a reader can tell where every name in the visible lines comes from, and the steps each example is about stay visible. Each hidden body repeats a construction that another example in the same file shows in full (`Graph::insert` for `add`, `Graph::signature_status` and `key_of` for keys and signatures). That is acceptable: showing those bodies 46 times would bury the line each example is about. The other files show their helpers in full, so the crate is not consistent, but neither style breaks the rule. All 152 examples were read for substance: each builds real objects or values and asserts on the function's result, and none is a placeholder.
 
-Judged again after `df41038`: still met apart from finding 35. The new README example hides only `# Ok::<(), Box<dyn std::error::Error>>(())`, and its `use` lines are visible. Its use of `publet_core` without naming the crate in Usage is finding 37. The new `_documentation` module and `ReadmeDoctests` have no examples.
+Judged again after `0340bf4`: still met apart from finding 35. The new README example hides only `# Ok::<(), Box<dyn std::error::Error>>(())`, and its `use` lines are visible. Its use of `publet_core` without naming the crate in Usage is finding 37. The new `_documentation` module and `ReadmeDoctests` have no examples.
 
 The standard, section 2. Item documentation: Hidden setup lines (`# let ...`) are used sparingly. A reader must be able to tell where every name in a visible example comes from.
 
@@ -107,7 +107,7 @@ What the machine found:
 
 Verdict: Falls short: finding 22. All 23 public functions that return a `Result` have an `# Errors` section, and 20 of them are exact against the code. That includes `Attested::read`, `Registry::verify`, `Graph::depends_closure` (it fails only when the closure reaches its start, as `publet_algorithms::graph::closure` does) and every `from_object` and `from_value`. The exceptions are `Graph::validate`, `partition` and `Graph::singular_path`. None is worded as a "fails only if" promise. The new `after_legacy_cutoff` returns no `Result`; its false sentence on unreadable dates is finding 3.
 
-Judged again after `df41038`: unchanged. The change adds no function: `_documentation`'s submodules are empty and `ReadmeDoctests` exists only under `cfg(doctest)`. The README example's `?`s are on `ObjectBuilder::build`, `Object::parse`, `verify` and `Graph::insert`, whose `# Errors` were judged here before.
+Judged again after `0340bf4`: unchanged. The change adds no function: `_documentation`'s submodules are empty and `ReadmeDoctests` exists only under `cfg(doctest)`. The README example's `?`s are on `ObjectBuilder::build`, `Object::parse`, `verify` and `Graph::insert`, whose `# Errors` were judged here before.
 
 The standard, section 2. Item documentation: **`# Errors`** says exactly when an error happens. Where that is a promise, it is part of the semver contract, so word it as one: "fails only if...".
 
@@ -122,7 +122,7 @@ Verdict: Met. The workspace denies `unwrap_used`, `expect_used`, `panic` and `in
 - `Edition`'s family sum (`quantity.rs:1156`) adds three counts already matched to list lengths.
 - `undeclared_forks` divides only by a count of at least 1.
 
-Judged again after `df41038`: still met. The change adds no code that runs: `include_str!` reads its files at compile time, and the build fails if one is missing. `cargo clippy -p publet-graph --all-targets --all-features -- -D warnings` passes.
+Judged again after `0340bf4`: still met. The change adds no code that runs: `include_str!` reads its files at compile time, and the build fails if one is missing. `cargo clippy -p publet-graph --all-targets --all-features -- -D warnings` passes.
 
 The standard, section 2. Item documentation: **`# Panics`** wherever something can panic.
 
@@ -134,7 +134,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Falls short: finding 23. No item has a `# Complexity` section, though the graph's traversals are the crate's main work. A `# Platform behavior` section is not needed: `load::from_dir` sorts directory entries, and nothing else depends on the platform.
 
-Judged again after `df41038`: unchanged, still finding 23. No traversal's docs changed.
+Judged again after `0340bf4`: unchanged, still finding 23. No traversal's docs changed.
 
 The standard, section 2. Item documentation: Domain sections where they matter: `# Complexity` for traversals and proofs, `# Platform behavior` when results could differ.
 
@@ -146,7 +146,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Met. `Attested::len` counts entries in an in-memory map. `Data::about`'s `usize` is a row index into the in-memory `rows`. Both index this machine's memory. Values read from the wire are kept as `u64`: `Attested::read` reads `count` and `number` with `uint` and compares them as `u64` (`attest.rs:234-263`), and `Tally` counts are `u64`. The other public `usize`s are `Attestation::entries` (counted locally when building), `Fact::row` (a row index) and the constants `MAX_ROTATIONS` and `CHUNK_ENTRIES`.
 
-Judged again after `df41038`: still met. The change adds no public value with a size, index or length.
+Judged again after `0340bf4`: still met. The change adds no public value with a size, index or length.
 
 The standard, section 2. Item documentation: Types of values that come from someone else (sizes, indexes and lengths read from the wire or a peer) do not depend on the target's word size. Use `u64`, not `usize`, so a 32-bit or `wasm32` machine can check anything a 64-bit one can. Use `usize` only for what indexes this machine's memory.
 
@@ -160,7 +160,7 @@ What the machine found:
 
 Verdict: Met, as not applicable. publet-graph has no `testdata/` and no `tests/vectors.rs`, and claims no independent source. What it computes (lineage, closures, signature standing under Sections 10.5 and 15) is defined only by the publet specification. No other implementation or published suite exists to draw cases from. `make vectors-check` passes for the repository's `testdata/` (publet-core and publet-algorithms).
 
-Judged again after `df41038`: unchanged, still met as not applicable. No `testdata/` or test was added.
+Judged again after `0340bf4`: unchanged, still met as not applicable. No `testdata/` or test was added.
 
 The standard, section 3. Tests, and showing how each item is tested: **Test vectors from independent sources** live in `testdata/` as JSON: RFCs, other implementations, published test suites. Every case names its source. They are read by `tests/vectors.rs`, and regenerated and compared in CI (`make vectors-check`).
 
@@ -174,7 +174,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Falls short: finding 24. There are no property tests and no proptest dev-dependency. The crate states order independence and closure invariants, and the new date reader takes any string.
 
-Judged again after `df41038`: unchanged, still finding 24. The dev-dependencies did not change. The README doctest is one more example, not a property test.
+Judged again after `0340bf4`: unchanged, still finding 24. The dev-dependencies did not change. The README doctest is one more example, not a property test.
 
 The standard, section 3. Tests, and showing how each item is tested: **Property tests** (proptest) cover invariants over many inputs: round-trips, and consistency at random sizes.
 
@@ -186,7 +186,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Met, as not applicable. No established crate implements the publet object graph. The one externally standardised piece the crate touches, H3 cells (`singular_location`), is parsed by publet-algorithms (`publet_algorithms::h3::Cell`), so an oracle for it belongs there.
 
-Judged again after `df41038`: unchanged, still met as not applicable.
+Judged again after `0340bf4`: unchanged, still met as not applicable.
 
 The standard, section 3. Tests, and showing how each item is tested: **Oracles:** where an established crate implements the same standard, its results are compared with ours in the tests. It is a dev-dependency only.
 
@@ -198,7 +198,7 @@ The machine found nothing to check here: read the code and docs.
 
 Verdict: Falls short: finding 25. All four claims were read and are true. `tests/graph.rs:1053`'s test asserts `rotated_from`, `continues_key` and `supersedes_is_felicitous` before and after both keys sign. `:1129`'s test follows a two-rotation chain with `continues_key` and refuses a forged one through `rotated_from`. `:1196`'s test asserts `after_legacy_cutoff` at 2027-03-31 and 2027-04-01, and `signature_status` with `set_legacy_cutoff_passed` true and false, with and without `set_attested`. `src/singular.rs:736` tests `segment`. But 72 of the 76 tests carry no comment.
 
-Judged again after `df41038`: unchanged, still finding 25. No test changed. The four `// covers:` claims are where they were, and `make doc-coverage-check` now checks publet-graph and passes.
+Judged again after `0340bf4`: unchanged, still finding 25. No test changed. The four `// covers:` claims are where they were, and `make doc-coverage-check` now checks publet-graph and passes.
 
 The standard, section 3. Tests, and showing how each item is tested: **Every test says what it covers** with a `// covers: module::item` comment. A test claims only items in its own module's area.
 
@@ -217,7 +217,7 @@ What the machine found:
 
 Verdict: Falls short: finding 26. The machine looked for functions that take `&str`, `&[u8]` or a reader. publet-graph's entry points take parsed `Object`s and `Value`s instead, but their content comes from a corpus all the same. `defines_parse` reaches `Definition::from_value`. Nothing reaches `Attested::read`, or the typing that `Graph::insert` and `load` apply to every object.
 
-Judged again after `df41038`: unchanged, still finding 26. The change adds no entry point. `fuzz/` did not change.
+Judged again after `0340bf4`: unchanged, still finding 26. The change adds no entry point. `fuzz/` did not change.
 
 The standard, section 4. Untrusted input: Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a **cargo-fuzz target** in `fuzz/`.
 
@@ -233,7 +233,7 @@ What the machine found:
 
 Verdict: Falls short: finding 19. publet-graph has no README, and its package ships none. The sections listed below are the repository's README, which describes all of publet.
 
-Judged again after `df41038`: met, apart from findings 36 and 37. `crates/publet-graph/README.md` is short (56 lines) and different from the crate root. It has a Documentation link that says what the docs cover (finding 36 is a false word in it), Usage, one example, the minimum Rust version with its policy, and Security: report privately through the Security tab, with links to `SECURITY.md` and `SUPPLY-CHAIN.md`. Its example runs as a doctest and passes (`cargo test --doc -p publet-graph`: `ReadmeDoctests (line 96) ... ok`). Its minimum Rust version, 1.88, is `rust-version`'s, and `make msrv` builds publet-graph on it. The package ships it (`cargo package --list`). Finding 19 is fixed.
+Judged again after `0340bf4`: met, apart from findings 36 and 37. `crates/publet-graph/README.md` is short (56 lines) and different from the crate root. It has a Documentation link that says what the docs cover (finding 36 is a false word in it), Usage, one example, the minimum Rust version with its policy, and Security: report privately through the Security tab, with links to `SECURITY.md` and `SUPPLY-CHAIN.md`. Its example runs as a doctest and passes (`cargo test --doc -p publet-graph`: `ReadmeDoctests (line 96) ... ok`). Its minimum Rust version, 1.88, is `rust-version`'s, and `make msrv` builds publet-graph on it. The package ships it (`cargo package --list`). Finding 19 is fixed.
 
 The standard, section 5. Packaging and metadata: The **README** is short and different from the crate docs: - a Documentation link that says what the docs cover; - Usage; - one example; - Minimum Rust version; - Security: how to report, and where the checks are described.
 
@@ -244,9 +244,9 @@ What the machine found:
 <!-- rule 7.1 review -->
 ### §7.1 `SECURITY.md`
 
-Verdict: Met (was falls short; finding 27 fixed in `a501814`). `SECURITY.md`'s supported-versions table now has a row for publet-graph (the latest 0.6.x, tags `publet-graph-vX.Y.Z`), as David decided on 2026-12-19; its supply-chain paragraph links publet-graph's `SUPPLY-CHAIN.md`; and it names `publet_graph::attest::Attested::read`, the path that exists. Before: Falls short: finding 27, and finding 2 for the `SUPPLY-CHAIN.md` that `SECURITY.md:47-51` promises. It says how to report privately (`SECURITY.md:5-8`). It says what CI checks, when, and in each release (`:27-71`), and the machine matched each check to `ci.yml`. It lists the five bugs fuzzing found (`:75-88`). But it has no supported-versions row for publet-graph, it misnames the attestation reader's path, and it does not ship in this crate.
+Verdict: Met (was falls short; finding 27 fixed in `8311ee0`). `SECURITY.md`'s supported-versions table now has a row for publet-graph (the latest 0.6.x, tags `publet-graph-vX.Y.Z`), as David decided on 2026-12-19; its supply-chain paragraph links publet-graph's `SUPPLY-CHAIN.md`; and it names `publet_graph::attest::Attested::read`, the path that exists. Before: Falls short: finding 27, and finding 2 for the `SUPPLY-CHAIN.md` that `SECURITY.md:47-51` promises. It says how to report privately (`SECURITY.md:5-8`). It says what CI checks, when, and in each release (`:27-71`), and the machine matched each check to `ci.yml`. It lists the five bugs fuzzing found (`:75-88`). But it has no supported-versions row for publet-graph, it misnames the attestation reader's path, and it does not ship in this crate.
 
-Judged again after `df41038`: still falls short, finding 27. The package now ships `SECURITY.md` and renders it as `_documentation::security`. `crates/publet-graph/SUPPLY-CHAIN.md` exists and `make supply-chain-check` covers it, so finding 2's part is fixed. The supported-versions row and the misnamed `Attested::read` path remain.
+Judged again after `0340bf4`: still falls short, finding 27. The package now ships `SECURITY.md` and renders it as `_documentation::security`. `crates/publet-graph/SUPPLY-CHAIN.md` exists and `make supply-chain-check` covers it, so finding 2's part is fixed. The supported-versions row and the misnamed `Attested::read` path remain.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -269,7 +269,7 @@ What the machine found:
 
 Verdict: Falls short: finding 28. The README lines listed below belong to the repository README, which is outside this crate. The crate's own docs have the same habit of joining two ideas with a semicolon, and the crate root names its sections inexactly. The new cutoff docs (`graph.rs:122-139`, `:1570-1573`) are plain and specific, apart from the false sentence in finding 3. The crate has no "simply", "just" or marketing words.
 
-Judged again after `df41038`: still falls short, finding 28, plus finding 36's false claim. The new README and `_documentation` docs are otherwise plain and specific, with no semicolons, and no "simply", "just" or marketing words. The crate root still says Sections 5 through 9 (`src/lib.rs:4`).
+Judged again after `0340bf4`: still falls short, finding 28, plus finding 36's false claim. The new README and `_documentation` docs are otherwise plain and specific, with no semicolons, and no "simply", "just" or marketing words. The crate root still says Sections 5 through 9 (`src/lib.rs:4`).
 
 The standard, section 10. Writing: Plain, specific sentences. Say what something does and why. No marketing, no "simply" or "just", no claims nobody checked. - One idea per sentence. If a sentence needs a semicolon to carry two, split it. - Name things exactly: the type, the function, the RFC section. - Never describe something that is planned as done.
 
@@ -299,21 +299,21 @@ What the machine found:
 
 ## Sections met
 
-- **Fixed before release (was finding 27), in `a501814`.** `SECURITY.md`'s supported-versions table now has a row for publet-graph (the latest 0.6.x, tags `publet-graph-vX.Y.Z`), as David decided on 2026-12-19; its supply-chain paragraph links publet-graph's `SUPPLY-CHAIN.md`; and it names `publet_graph::attest::Attested::read`, the path that exists.
+- **Fixed before release (was finding 27), in `8311ee0`.** `SECURITY.md`'s supported-versions table now has a row for publet-graph (the latest 0.6.x, tags `publet-graph-vX.Y.Z`), as David decided on 2026-12-19; its supply-chain paragraph links publet-graph's `SUPPLY-CHAIN.md`; and it names `publet_graph::attest::Attested::read`, the path that exists.
   What the finding said:
-  27. **§7.1 `SECURITY.md` does not cover publet-graph.** It says how to report (private advisories), what is checked and when, and what fuzzing found. But the "Supported versions" table (`SECURITY.md:18-22`) lists `publet-cli`, `publet-core` and `publet-algorithms` only, and publet-graph is now released on its own. `SECURITY.md:74` names `publet_graph::Attested::read`, a path that does not exist: it is `publet_graph::attest::Attested::read`. `SECURITY.md:47-51` says each published crate ships a `SUPPLY-CHAIN.md` and links publet-core's and publet-algorithms', not publet-graph's. A supported-versions row for publet-graph is a policy, for a person to confirm. Judged again after `df41038`: the package now ships `SECURITY.md` (a symlink, in `cargo package --list`), which resolves the part of this finding that pointed at finding 21. The rest stands.
-- **Fixed before release (were findings 36, blocking, and 37), in `5c33769`.** The README now says docs.rs has "every public item, with an example for each public function", and its Usage names `publet-core = "0.3"`, whose types the example uses. The README doctest passes; `make -k check msrv` passes at `5c33769`. publet-lint is now in `PUBLISHED` too, so it is packaged and built on 1.88 on its own.
+  27. **§7.1 `SECURITY.md` does not cover publet-graph.** It says how to report (private advisories), what is checked and when, and what fuzzing found. But the "Supported versions" table (`SECURITY.md:18-22`) lists `publet-cli`, `publet-core` and `publet-algorithms` only, and publet-graph is now released on its own. `SECURITY.md:74` names `publet_graph::Attested::read`, a path that does not exist: it is `publet_graph::attest::Attested::read`. `SECURITY.md:47-51` says each published crate ships a `SUPPLY-CHAIN.md` and links publet-core's and publet-algorithms', not publet-graph's. A supported-versions row for publet-graph is a policy, for a person to confirm. Judged again after `0340bf4`: the package now ships `SECURITY.md` (a symlink, in `cargo package --list`), which resolves the part of this finding that pointed at finding 21. The rest stands.
+- **Fixed before release (were findings 36, blocking, and 37), in `37f650c`.** The README now says docs.rs has "every public item, with an example for each public function", and its Usage names `publet-core = "0.3"`, whose types the example uses. The README doctest passes; `make -k check msrv` passes at `37f650c`. publet-lint is now in `PUBLISHED` too, so it is packaged and built on 1.88 on its own.
   What the findings said:
   36. **A false claim in the new README** (`crates/publet-graph/README.md:14-15`). It says: "[docs.rs/publet-graph](https://docs.rs/publet-graph): every public item with an example". `TESTING.md` lists 209 public items, and 57 of them have no example: the types and constants, such as `Anchor`, `Annotation` and `Assumption`. Every public *function* has one (152 of 152), which is what RS-DOC-04 asks. **Fix (documentation only):** say what is true, for example "every public item, and an example for each public function, and [`TESTING.md`](TESTING.md) for how each is tested."
   37. **§5.5 The README's Usage does not name a crate its example needs** (`crates/publet-graph/README.md:19-22`, `:29`). Usage adds only `publet-graph = "0.6"`, but the example's first line is `use publet_core::{Cid, HashAlg, Object, cbor::Value};`, and publet-graph does not re-export publet-core. A reader who copies Usage and the example gets an unresolved import. **Fix (documentation only):** add `publet-core = "0.3"` to the Usage block, the range publet-graph itself requires.
 - **Fixed before release (were findings 1-3, blocking).**
-  - 1 and 2: the Makefile's `PUBLISHED` names publet-graph (`Makefile:72`), and `SUPPLY_CHAIN_CRATES` is `$(PUBLISHED)`, so `make doc-coverage-check` and `make supply-chain-check` cover it, and so do `make publish-check` and `make msrv`. `crates/publet-graph/TESTING.md` is current (152 of 152 functions have examples) and `crates/publet-graph/SUPPLY-CHAIN.md` is committed. This supersedes the `DOCUMENTED` list that an earlier commit added for the same purpose, which `926d8a9` removed once publet-graph states Rust 1.88 and its dry run passes. All four targets pass at `df41038`.
+  - 1 and 2: the Makefile's `PUBLISHED` names publet-graph (`Makefile:72`), and `SUPPLY_CHAIN_CRATES` is `$(PUBLISHED)`, so `make doc-coverage-check` and `make supply-chain-check` cover it, and so do `make publish-check` and `make msrv`. `crates/publet-graph/TESTING.md` is current (152 of 152 functions have examples) and `crates/publet-graph/SUPPLY-CHAIN.md` is committed. This supersedes the `DOCUMENTED` list that an earlier commit added for the same purpose, which `aab74b0` removed once publet-graph states Rust 1.88 and its dry run passes. All four targets pass at `0340bf4`.
   - 3: `after_legacy_cutoff` now also counts a month outside 01-12 or a day outside 01-31 as after the cutoff, and its doc says that only the first ten characters are read and that the day is not checked against its month. Its example asserts `2026-13-45` and `0000-00-00` count as after.
   What the findings said:
   1. **RS-TEST-03: `TESTING.md` is stale** (`crates/publet-graph/TESTING.md:5`). It says "1 of 126 functions have examples". `.venv/bin/pubrules doc-coverage --check publet-graph` exits 1 with "crates/publet-graph/TESTING.md is stale". `make doc-coverage-check` passes only because it checks the `PUBLISHED` crates (`Makefile:72`: publet-core and publet-algorithms). Yet `release.json` releases publet-graph on its own (`pkg.publet-graph`, a `cargo-package` manifest), and the package ships `TESTING.md`. **Fix:** add `publet-graph` to `PUBLISHED` in `Makefile:72`, run `make doc-coverage`, and commit `crates/publet-graph/TESTING.md`. In a scratch copy, `pubrules doc-coverage publet-graph` wrote "209 public items; 152 of 152 functions have examples", and the check then passed. Adding the crate to `PUBLISHED` also puts it under `publish-check` and `msrv`. `make msrv` runs `cargo +1.88`, taken from publet-core's `rust-version`, while publet-graph states the workspace's 1.98. A person decides how `msrv` runs for it.
   2. **RS-SUP-02: there is no `SUPPLY-CHAIN.md`** (`crates/publet-graph/`). `.venv/bin/pubrules supply-chain --check publet-graph` exits 1 ("stale; run `make supply-chain`"). `SECURITY.md:47-51` promises that every published crate ships one. **Fix:** with publet-graph in `PUBLISHED`, as for finding 1, run `make supply-chain` and commit `crates/publet-graph/SUPPLY-CHAIN.md`. In a scratch copy that wrote the file, and the check then passed. It ships once the package has the `include` list of finding 18, or with none, since Cargo's default takes every file in the crate directory.
   3. **A false claim in the new `after_legacy_cutoff` docs** (`crates/publet-graph/src/graph.rs:137-138`). The docs say: "A date that cannot be read counts as after". The code (`graph.rs:153-163`) checks only that the first ten characters look like `DDDD-DD-DD`, and then compares them as text. In a run against this crate, `2026-13-45`, `2026-99-99`, `0000-00-00` and `2027-03-31garbage` all gave `false`: none is a readable date, and each counts as before the cutoff. So the fail-closed promise ("better a legacy signature not counted than one counted for ever") does not hold for them. **Fix (documentation only):** say what the code does, for example: "Only the first ten characters are read. Unless they are four digits, a dash, two digits, a dash and two digits, `today` counts as after. The month and day are not checked, so `2026-13-45` counts as before." Checking the month and day in code instead is a person's decision.
-- **Fixed after `0c841ae` (were findings 13-21), by `926d8a9` and `df41038`.**
+- **Fixed after `b38e682` (were findings 13-21), by `aab74b0` and `0340bf4`.**
   - 13-18: `crates/publet-graph/Cargo.toml` sets `documentation = "https://docs.rs/publet-graph"`, five `keywords`, `categories = ["data-structures"]`, an `include` list with every pattern anchored by `/`, and `[package.metadata.docs.rs]` with `all-features = true` and `rustdoc-args = ["--generate-link-to-definition"]`.
   - 19: the crate has its own README, shipped in the package and judged under §5.5 (findings 36 and 37 are about its text).
   - 20: `crates/publet-graph/LICENSE` is a symlink to the repository's Apache-2.0 licence, and `cargo package --list -p publet-graph` lists `LICENSE`. `make publish-check` now packages the crate.
@@ -334,7 +334,7 @@ What the machine found:
 - **RS-DOC-04, an example for every public function:** 152 of 152, by `make doc-coverage-check`, which now covers publet-graph. All 152 item doctests pass, and the README's.
 - **§5, include:** every pattern is anchored with `/`, and `cargo package --list -p publet-graph` shows 27 files: `Cargo.toml`, `LICENSE`, `README.md`, `SECURITY.md`, `SUPPLY-CHAIN.md`, `TESTING.md`, 15 sources, 3 test files and Cargo's own files.
 - **§5, publish-check:** pubrules.mk's `publish-check` builds in `target/publish-check`, and now packages publet-graph. It passes.
-- **§5, docs.rs:** the packaged crate's docs build on nightly with docs.rs's flags, with no warnings. Run again at `df41038` (see Checks run).
+- **§5, docs.rs:** the packaged crate's docs build on nightly with docs.rs's flags, with no warnings. Run again at `0340bf4` (see Checks run).
 - **§1.8 and §6, MSRV:** `rust-version` falls from the workspace's 1.98 to 1.88 in a patch release, which the policy allows (it forbids only raising it in one). `make msrv` builds publet-graph on 1.88.
 - **Not applicable to a library:** §9.1, §9.2, §9.3, §9.4, §9.5, §9.6, §9.7, §9.8.
 
@@ -362,7 +362,7 @@ What the machine found:
 | `.venv/bin/pubrules supply-chain --check publet-graph` | **fail**: no `SUPPLY-CHAIN.md` (finding 2); passes after generating in a scratch copy |
 | `after_legacy_cutoff` on unreadable dates, in a scratch binary | `2026-13-45`, `2026-99-99`, `0000-00-00`, `2027-03-31garbage` give `false` (finding 3) |
 | `cargo search publet-graph` | 0.6.1 on crates.io |
-| **Run again at `df41038`:** `make guard-msrv` | pass |
+| **Run again at `0340bf4`:** `make guard-msrv` | pass |
 | `make msrv` (`cargo +1.88 check --locked -p publet-core -p publet-algorithms -p publet-graph`) | pass |
 | `make publish-check` (publet-core, publet-algorithms, publet-graph) | pass |
 | `make doc-coverage-check` (now with publet-graph) | pass; `TESTING.md` current |
@@ -385,7 +385,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "29933f09bbc8694648a2f51d34d5b263f94718fd",
+ "commit": "ec0ddf9307ca41faf432e29bb4868cd04109913b",
  "files": {
   "each:docs": {
    "SECURITY.md": "286d92290c55dbe23838ed0d0c43a50c35217e2e2ef953e60cc78195c69efed5",
