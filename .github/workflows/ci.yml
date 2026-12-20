@@ -23,7 +23,7 @@ jobs:
   # each event, each pubrules' own reusable workflow at the same commit,
   # and `passed` (ci / passed), the check a ruleset requires.
   ci:
-    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@be2a1a8b83fc7f7f29255635042b28592a36cc3c # v0.65.1
+    uses: Sustenaut/pubrules/.github/workflows/rust-ci.yml@d6b583034b6d6f2deb7b0a61096dbd587faa00be # v0.66.2
     with:
       plan: |
         {
