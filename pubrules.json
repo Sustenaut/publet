@@ -10,7 +10,7 @@
       "cross-test-args": "--workspace --all-features"
     },
     "release": {
-      "pubrel": "0.10.0"
+      "pubrel": "0.10.2"
     },
     "tools": [
       {
