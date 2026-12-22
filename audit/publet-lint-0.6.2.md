@@ -166,6 +166,8 @@ What the machine found:
 
 Verdict: Met (was falls short; finding 21 fixed in `8311ee0`). `SECURITY.md`'s supported-versions table now has a row for publet-lint (the latest 0.6.x, tags `publet-lint-vX.Y.Z`), as David decided on 2026-12-19, and its supply-chain paragraph links publet-lint's `SUPPLY-CHAIN.md`, which ships in the package. Before: Falls short: finding 21, and finding 1 for the `SUPPLY-CHAIN.md` that `SECURITY.md:47` promises. It says how to report privately (`SECURITY.md:3-12`). It says what CI checks, when, and in each release, and the machine matched each check to `ci.yml`. It lists the five bugs fuzzing found. But it has no supported-versions row for publet-lint, and the crate does not ship it.
 
+Judged again after `1f8a505` (nightly #180 and the pubrules 0.66.2/0.67.0 moves): unchanged. Since `3a6df5e` the workflows changed only in pins: `ci.yml` calls pubrules' `rust-ci.yml` at v0.67.0 (was v0.65.1), whose only change is one line passing the plan's `release` block on, plus that block's `records`/`versions` globs; the release workflow moved to pubrel v0.10.2 and the integrations scan to v0.27.11. Every check `SECURITY.md` names (cargo deny, cargo vet, OSV-Scanner, fuzzing) is still run by `ci.yml` on the same events: `pubrules audit prepare` at `1f8a505` matches each, as before.
+
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
 What the machine found:

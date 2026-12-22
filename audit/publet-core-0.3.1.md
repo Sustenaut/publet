@@ -293,6 +293,8 @@ What the machine found:
 
 Verdict: Met. Finding 7 fell short when judged for 0.4.0 and is fixed: SECURITY.md says five bugs and lists the `cid_parse` find (`SECURITY.md:76-84`, which `crates/publet-core/SECURITY.md` matches). It gives private reporting through the Security tab, and what is checked and when, which matches `.github/workflows/ci.yml`. The fuzzing paragraph, changed since 0.3.0, is true. Its targets include `defines_parse`, and `signature_verify` checks both algorithms. SECURITY.md says nothing about `sign`, so `a0f096e` leaves it true. There is no target for `publet_net::wire::unpack` or `publet_graph::Attested::read`.
 
+Judged again after `1f8a505` (nightly #180 and the pubrules 0.66.2/0.67.0 moves): unchanged. Since `3a6df5e` the workflows changed only in pins: `ci.yml` calls pubrules' `rust-ci.yml` at v0.67.0 (was v0.65.1), whose only change is one line passing the plan's `release` block on, plus that block's `records`/`versions` globs; the release workflow moved to pubrel v0.10.2 and the integrations scan to v0.27.11. Every check `SECURITY.md` names (cargo deny, cargo vet, OSV-Scanner, fuzzing) is still run by `ci.yml` on the same events: `pubrules audit prepare` at `1f8a505` matches each, as before.
+
 Judged again after `8311ee0`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
