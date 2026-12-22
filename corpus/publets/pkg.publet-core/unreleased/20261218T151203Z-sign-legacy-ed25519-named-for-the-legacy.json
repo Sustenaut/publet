@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "sign_legacy_ed25519, named for the legacy signatures still made: a legacy key's own rotation signature, a corpus still on an Ed25519 key, and the RFC 8032 test vectors; it refuses an empty purpose, as ML-DSA-87 signing does. sign still signs with Ed25519 exactly as 0.3.0 did, and will refuse it from 0.4.0, once the release corpora sign with ML-DSA-87: move Ed25519 signing to sign_legacy_ed25519"
-}

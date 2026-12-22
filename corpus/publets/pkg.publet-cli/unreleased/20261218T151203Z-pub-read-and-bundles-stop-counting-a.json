@@ -1,4 +1,0 @@
-{
-  "category": "security",
-  "change": "pub read, pub bundle (with --dir too) and pub why stop counting a legacy signature after 2027-03-31 when the reader trusts no attester (Section 15); a workspace that trusts one goes by what its attestations cover, whatever the date"
-}

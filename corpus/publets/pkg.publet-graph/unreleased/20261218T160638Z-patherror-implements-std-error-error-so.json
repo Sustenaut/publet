@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "PathError implements std::error::Error, so ? can carry it into Box<dyn Error>"
-}

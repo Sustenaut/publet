@@ -1,0 +1,200 @@
+{
+  "claims": {
+    "identity": {
+      "class": "archival",
+      "content": "publet-graph 0.6.2 is released as publet-graph-v0.6.2 from commit 30ab9eba6038234415b9dd03205b57443228cfa6.",
+      "data": {
+        "columns": [
+          {
+            "name": "name"
+          },
+          {
+            "name": "version"
+          },
+          {
+            "name": "check"
+          },
+          {
+            "name": "expect"
+          },
+          {
+            "name": "tag"
+          },
+          {
+            "name": "commit"
+          }
+        ],
+        "rows": [
+          [
+            "publet-graph",
+            "0.6.2",
+            "",
+            "",
+            "publet-graph-v0.6.2",
+            "30ab9eba6038234415b9dd03205b57443228cfa6"
+          ]
+        ]
+      },
+      "scope": "the published release publet-graph-v0.6.2 of publet-graph",
+      "sources": [
+        {
+          "ref": "publet-graph",
+          "revision": "30ab9eba6038234415b9dd03205b57443228cfa6"
+        }
+      ]
+    },
+    "release": {
+      "class": "archival",
+      "content": "publet-graph 0.6.2 was released on 2026-12-22 from commit 30ab9eba6038234415b9dd03205b57443228cfa6 with these changes.",
+      "data": {
+        "columns": [
+          {
+            "name": "category"
+          },
+          {
+            "name": "change"
+          }
+        ],
+        "rows": [
+          [
+            "internal",
+            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
+          ],
+          [
+            "added",
+            "LEGACY_CUTOFF, after_legacy_cutoff and Graph::set_legacy_cutoff_passed: a reader that trusts no attester counts a legacy signature until 2027-03-31 and not after; with an attester, coverage alone decides, whatever the date"
+          ],
+          [
+            "internal",
+            "Every public function has an example; documentation only"
+          ],
+          [
+            "added",
+            "PathError implements std::error::Error, so ? can carry it into Box<dyn Error>"
+          ],
+          [
+            "fixed",
+            "The crate ships its LICENSE, a README, SECURITY.md, SUPPLY-CHAIN.md and TESTING.md, and its minimum Rust version is 1.88, tested in CI, where it was the workspace's 1.98"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-graph-v0.6.2 of publet-graph",
+      "sources": [
+        {
+          "ref": "publet-graph",
+          "revision": "30ab9eba6038234415b9dd03205b57443228cfa6"
+        }
+      ]
+    },
+    "security": {
+      "class": "archival",
+      "content": "publet-graph 0.6.2 passed these security checks before release on 2026-12-22.",
+      "data": {
+        "columns": [
+          {
+            "name": "kind"
+          },
+          {
+            "name": "name"
+          },
+          {
+            "name": "command"
+          },
+          {
+            "name": "tool"
+          },
+          {
+            "name": "result"
+          }
+        ],
+        "rows": [
+          [
+            "check",
+            "advisories, licences, bans and sources",
+            "cargo deny --locked check --hide-inclusion-graph",
+            "cargo-deny 0.20.2",
+            "advisories ok, bans ok, licenses ok, sources ok"
+          ],
+          [
+            "check",
+            "supply-chain audits",
+            "cargo vet --locked",
+            "cargo-vet 0.10.2",
+            "Vetting Succeeded (81 fully audited, 6 partially audited, 145 exempted)"
+          ],
+          [
+            "check",
+            "supply-chain reports current",
+            ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
+            "pubrules 0.67.0",
+            "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
+          ],
+          [
+            "check",
+            "quality audit current",
+            ".venv/bin/pubrules audit --check",
+            "pubrules 0.67.0",
+            "audit/publet-graph-0.6.2.md: publet-graph 0.6.2 audited on 2026-12-19 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+          ],
+          [
+            "fact",
+            "RustSec advisory database revision",
+            "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
+            "",
+            "e333f6553aec20a43f15246f83b2054bc0b64ca2 (2026-12-22)"
+          ],
+          [
+            "fact",
+            "audits imported from",
+            "grep -o '^\\[imports\\.[a-z-]*' supply-chain/config.toml | cut -d. -f2 | paste -sd, - | sed 's/,/, /g'",
+            "",
+            "bytecode-alliance, embark-studios, google, isrg, mozilla, pubunit, zcash"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-graph-v0.6.2 of publet-graph",
+      "sources": [
+        {
+          "ref": "publet-graph",
+          "revision": "30ab9eba6038234415b9dd03205b57443228cfa6"
+        }
+      ]
+    }
+  },
+  "created": "2026-12-22T00:00:00Z",
+  "sections": [
+    {
+      "heading": "Identity",
+      "items": [
+        {
+          "ref": "#identity"
+        }
+      ]
+    },
+    {
+      "heading": "Release",
+      "items": [
+        {
+          "ref": "#release"
+        }
+      ]
+    },
+    {
+      "heading": "Security",
+      "items": [
+        {
+          "ref": "#security"
+        }
+      ]
+    }
+  ],
+  "slug": "pkg.publet-graph",
+  "tag": "PKG-PUBGRA-12-2026",
+  "title": "publet-graph"
+}
