@@ -1,0 +1,11 @@
+# The specification and its proofs, on Lean's own library alone: nothing is
+# fetched to build them.
+name = "publet-proofs"
+defaultTargets = ["Publet", "answers"]
+
+[[lean_lib]]
+name = "Publet"
+
+[[lean_exe]]
+name = "answers"
+root = "Answers"

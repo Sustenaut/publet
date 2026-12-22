@@ -11,9 +11,14 @@ include pubrules.mk
 export PUBLET_BIN_DIR := $(CURDIR)/target/debug
 CARGO_SCOPE := --workspace --all-features
 
+# The Lean the proofs are built with, from its release on GitHub, by hash.
+LEAN_VERSION := 4.36.0
+LEAN_SHA256 := 2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb
+LEAN_HOME ?= $(CURDIR)/proofs/.lean/lean-$(LEAN_VERSION)-linux
+
 .PHONY: bootstrap matrix spec-coverage coverage-check script-tests conformance verify-suite verify-optional \
         guard-deps guard-floats guard-eval guard-rules guard-msrv check clean \
-        release-check release-pr design
+        release-check release-pr design proofs
 
 bootstrap: ## Prepare a bare machine (idempotent)
 	./bootstrap.sh
@@ -60,6 +65,18 @@ design: ## Check, verify the signed versions of, and build the design documents 
 	PATH="$$HOME/.local/bin:$$PATH" ./pubdoc check design
 	PATH="$$HOME/.local/bin:$$PATH" ./pubdoc verify design
 	PATH="$$HOME/.local/bin:$$PATH" ./pubdoc build design
+
+proofs: $(VENV) $(LEAN_HOME)/bin/lake ## Check the Lean proofs, and that publet-core answers as they say (x86-64 Linux)
+	cd proofs && PATH="$(LEAN_HOME)/bin:$$PATH" lake build
+	cd proofs/answers && $(CARGO) build --release --locked
+	cd proofs && PATH="$(LEAN_HOME)/bin:$$PATH" pytest -q $(PYTEST_ARGS)
+
+$(LEAN_HOME)/bin/lake:
+	mkdir -p proofs/.lean
+	curl -fsSL --retry 3 -o proofs/.lean/lean.tar.zst https://github.com/leanprover/lean4/releases/download/v$(LEAN_VERSION)/lean-$(LEAN_VERSION)-linux.tar.zst
+	echo "$(LEAN_SHA256)  proofs/.lean/lean.tar.zst" | sha256sum -c -
+	tar --zstd -xf proofs/.lean/lean.tar.zst -C proofs/.lean
+	rm proofs/.lean/lean.tar.zst
 
 release-check: ## Check this branch records its changes, or is a correct release (BASE=origin/main)
 	pubrel check $(or $(BASE),origin/main)
