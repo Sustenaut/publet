@@ -47,3 +47,8 @@ render.json
 # The design project's corpus key and working store: only on the approver's machine.
 /design/corpus/.publet/
 /design/corpus/.draft-discards
+
+# What `make proofs` builds, and the Lean it installs.
+/proofs/.lake/
+/proofs/.lean/
+/proofs/answers/target/

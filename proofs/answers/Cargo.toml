@@ -1,0 +1,13 @@
+# publet-core, asked the questions proofs/Answers.lean answers from the
+# specification. A workspace of its own, as fuzz/ is: it is not released, and
+# belongs in no published crate's supply chain.
+[package]
+name = "publet-core-answers"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[dependencies]
+publet-core = { path = "../../crates/publet-core" }
+
+[workspace]

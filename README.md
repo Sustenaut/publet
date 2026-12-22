@@ -679,6 +679,14 @@ found to be placeholders rather than tests.
 binary and runs everything else, which is what makes the optionality in
 Section 12.1 a fact about the code rather than a sentence about it.
 
+## Proofs
+
+`proofs/` holds a Lean specification of two rules everything else rests on,
+that an item has one canonical head and that a signature is for one purpose
+and target, with their proofs. `make proofs` checks them, and that
+`publet-core` answers as the specification does
+([proofs/README.md](proofs/README.md)).
+
 ## Guards
 
 Four project rules are checked mechanically rather than trusted to review,
