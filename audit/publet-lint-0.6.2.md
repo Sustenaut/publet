@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
 auditor: rust-crate-quality
-commit: 3a6df5e719e23859a226ce8cbbb5049f51ec020a
+commit: 5326704ab2717cef73dbc57b944c918db9a054a4
 last-release: none
 ---
 
@@ -166,6 +166,8 @@ What the machine found:
 
 Verdict: Met (was falls short; finding 21 fixed in `8311ee0`). `SECURITY.md`'s supported-versions table now has a row for publet-lint (the latest 0.6.x, tags `publet-lint-vX.Y.Z`), as David decided on 2026-12-19, and its supply-chain paragraph links publet-lint's `SUPPLY-CHAIN.md`, which ships in the package. Before: Falls short: finding 21, and finding 1 for the `SUPPLY-CHAIN.md` that `SECURITY.md:47` promises. It says how to report privately (`SECURITY.md:3-12`). It says what CI checks, when, and in each release, and the machine matched each check to `ci.yml`. It lists the five bugs fuzzing found. But it has no supported-versions row for publet-lint, and the crate does not ship it.
 
+Judged again after `1f8a505` (nightly #180 and the pubrules 0.66.2/0.67.0 moves): unchanged. Since `3a6df5e` publet's own workflow files changed only in pins: `ci.yml` calls pubrules' `rust-ci.yml` at v0.67.0 (was v0.65.1) and passes the plan's new `release` block (`records`/`versions` globs); the release workflow moved to pubrel v0.10.2 and the integrations scan to v0.27.11. The workflows `rust-ci.yml` calls moved with it: `job-tested.yml` (pubrules#399, `fa890fb`) now treats a release pull request's commit, one that changes only release records, non-code files and manifest version lines, as already tested, so the jobs publet's plan marks `untested` (gates with cargo deny and cargo vet, OSV-Scanner, and fuzz on push) take the merge base's run for that commit instead of running again. The verdict stands: such a commit has the same code and the same dependency set as its merge base, whose run did check them; every other pull request and push to `main` runs these checks as before, the merge queue still runs fuzz, and the nightly schedule runs all of them. `pubrules audit prepare` at `1f8a505` still matches each check `SECURITY.md` names to `ci.yml` on the same events.
+
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
 What the machine found:
@@ -270,7 +272,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "3a6df5e719e23859a226ce8cbbb5049f51ec020a",
+ "commit": "5326704ab2717cef73dbc57b944c918db9a054a4",
  "files": {
   "each:docs": {
    "README.md": "6d081c4df846f3f79f6c1ff6e75ab4e2e1bf1b1028fd3b86c9c3a1b0f7bcd06b",
@@ -361,7 +363,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
     "manifest:dependencies": "07af7c2d013f21f16bf2d7158a06d4b906416b02ed1244f4150a29fa8e50554c",
     "release-json:security": "8b7b87c3ea669beb3895860ed84d48f324a453a225a93e0953ef5ab072b2a97e",
     "security": "c1879c066f2f543d2089591506dec8925cd5af12cc7c565c4918b27028567e0f",
-    "workflows": "9c20592302b0918b45ef8f2193c1ee7c78278d073dd581054751411050b50274"
+    "workflows": "ac6c410e0e5d7fb9c4a8ee22e25941eee58d3866f9fd4fde6fbe1964ac274acd"
    },
    "status": "judged",
    "text": "6885dd578efd5d54e93f651f32d57ddd1822f7d77dff4f67e7fedd817e19ad95"

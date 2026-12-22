@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-19
 auditor: rust-crate-quality
-commit: 3a6df5e719e23859a226ce8cbbb5049f51ec020a
+commit: 5326704ab2717cef73dbc57b944c918db9a054a4
 last-release: publet-core-v0.3.0
 ---
 
@@ -293,6 +293,8 @@ What the machine found:
 
 Verdict: Met. Finding 7 fell short when judged for 0.4.0 and is fixed: SECURITY.md says five bugs and lists the `cid_parse` find (`SECURITY.md:76-84`, which `crates/publet-core/SECURITY.md` matches). It gives private reporting through the Security tab, and what is checked and when, which matches `.github/workflows/ci.yml`. The fuzzing paragraph, changed since 0.3.0, is true. Its targets include `defines_parse`, and `signature_verify` checks both algorithms. SECURITY.md says nothing about `sign`, so `a0f096e` leaves it true. There is no target for `publet_net::wire::unpack` or `publet_graph::Attested::read`.
 
+Judged again after `1f8a505` (nightly #180 and the pubrules 0.66.2/0.67.0 moves): unchanged. Since `3a6df5e` publet's own workflow files changed only in pins: `ci.yml` calls pubrules' `rust-ci.yml` at v0.67.0 (was v0.65.1) and passes the plan's new `release` block (`records`/`versions` globs); the release workflow moved to pubrel v0.10.2 and the integrations scan to v0.27.11. The workflows `rust-ci.yml` calls moved with it: `job-tested.yml` (pubrules#399, `fa890fb`) now treats a release pull request's commit, one that changes only release records, non-code files and manifest version lines, as already tested, so the jobs publet's plan marks `untested` (gates with cargo deny and cargo vet, OSV-Scanner, and fuzz on push) take the merge base's run for that commit instead of running again. The verdict stands: such a commit has the same code and the same dependency set as its merge base, whose run did check them; every other pull request and push to `main` runs these checks as before, the merge queue still runs fuzz, and the nightly schedule runs all of them. `pubrules audit prepare` at `1f8a505` still matches each check `SECURITY.md` names to `ci.yml` on the same events.
+
 Judged again after `8311ee0`: unchanged. That commit adds supported-versions rows for publet-graph and publet-lint (the latest 0.6.x), links their `SUPPLY-CHAIN.md` files, and names `publet_graph::attest::Attested::read` by its real path; nothing this package's verdict rests on changed.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
@@ -447,7 +449,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "3a6df5e719e23859a226ce8cbbb5049f51ec020a",
+ "commit": "5326704ab2717cef73dbc57b944c918db9a054a4",
  "files": {
   "each:docs": {
    "SECURITY.md": "286d92290c55dbe23838ed0d0c43a50c35217e2e2ef953e60cc78195c69efed5",
@@ -593,7 +595,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
     "manifest:dependencies": "34f2fc1b4a9f659be5ed073f6d5289f2103f498b45171f0e4a785b1d80b97cf9",
     "release-json:security": "8b7b87c3ea669beb3895860ed84d48f324a453a225a93e0953ef5ab072b2a97e",
     "security": "c1879c066f2f543d2089591506dec8925cd5af12cc7c565c4918b27028567e0f",
-    "workflows": "9c20592302b0918b45ef8f2193c1ee7c78278d073dd581054751411050b50274"
+    "workflows": "ac6c410e0e5d7fb9c4a8ee22e25941eee58d3866f9fd4fde6fbe1964ac274acd"
    },
    "status": "judged",
    "text": "6885dd578efd5d54e93f651f32d57ddd1822f7d77dff4f67e7fedd817e19ad95"
