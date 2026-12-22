@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "a workspace still on a legacy Ed25519 key signs, with the warning, through publet-core's sign_legacy_ed25519; this becomes a refusal naming pub key succeed once the release corpora have moved to ML-DSA-87, and only a legacy key's rotation signature stays"
-}

@@ -1,4 +1,0 @@
-{
-  "category": "security",
-  "change": "verify checks Ed25519 with verify_strict, as pubsign does, so the two never disagree on a legacy signature; all 3,485 legacy signatures in the committed corpora pass it"
-}
