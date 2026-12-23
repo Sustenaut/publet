@@ -412,6 +412,40 @@ fn chain_of(objects: &Path, generation: &str) -> Result<Vec<Cid>, String> {
     Ok(chain)
 }
 
+/// The keys the workspace at `reader` trusts to attest, and a warning when
+/// its policy cannot be read: then no attester is named, and a parent's
+/// legacy records count only until Section 15's cutoff -- said rather than
+/// silently assumed.
+fn reader_trust(reader: &Path) -> (Option<BTreeSet<String>>, Option<String>) {
+    let cutoff = "a parent's records signed only by a legacy key count until Section 15's \
+                  cutoff, 2027-03-31, and not after";
+    let ws = match Workspace::open(reader) {
+        Ok(ws) => ws,
+        Err(e) => {
+            return (
+                None,
+                Some(format!(
+                    "{} names no attester, as its workspace does not open ({e}); {cutoff}",
+                    reader.display()
+                )),
+            );
+        }
+    };
+    let config = reader.join(crate::workspace::DIR).join("config");
+    if config.exists()
+        && let Err(e) = std::fs::read_to_string(&config)
+    {
+        return (
+            None,
+            Some(format!(
+                "{} cannot be read ({e}), so it names no attester; {cutoff}",
+                config.display()
+            )),
+        );
+    }
+    (crate::attest::trusted(&ws), None)
+}
+
 /// Refuse a parent whose records up to the pinned generation are not signed
 /// by its publisher (Section 14.1.1), and say which unsigned records from
 /// before it signed are accepted.
@@ -431,9 +465,10 @@ fn check_parent_signatures(objects: &Path, generation: &str, reader: &Path) -> R
             held.push((publet_graph::load::cid_of_file(&path, &bytes), bytes));
         }
     }
-    let trust = Workspace::open(reader)
-        .ok()
-        .and_then(|ws| crate::attest::trusted(&ws));
+    let (trust, warning) = reader_trust(reader);
+    if let Some(warning) = warning {
+        eprintln!("warning: {warning}");
+    }
     let mut graph = publet_domain::signature_graph(&held);
     // A refusal is first checked as it would be with no policy, so that a
     // record a legacy key signed is not called forged when it is only no
@@ -2328,6 +2363,49 @@ mod tests {
         assert_eq!(epoch_of("2000-03-01T12:34:56Z"), Some(951_914_096));
         assert_eq!(epoch_of("2026-10-04"), None);
         assert_eq!(epoch_of("2026-13-04T00:00:00Z"), None);
+    }
+
+    #[test]
+    fn a_reader_whose_workspace_does_not_open_names_no_attester_and_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let (trust, warning) = reader_trust(dir.path());
+        assert_eq!(trust, None);
+        let warning = warning.expect("a warning");
+        assert!(
+            warning.contains(&dir.path().display().to_string()),
+            "{warning}"
+        );
+        assert!(warning.contains("2027-03-31"), "{warning}");
+    }
+
+    #[test]
+    fn a_reader_whose_config_is_not_text_names_no_attester_and_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::create(dir.path()).unwrap();
+        std::fs::write(
+            dir.path().join(".publet").join("config"),
+            [0xff, 0xfe, 0x00],
+        )
+        .unwrap();
+        let (trust, warning) = reader_trust(dir.path());
+        assert_eq!(trust, None);
+        assert!(warning.expect("a warning").contains("cannot be read"));
+        drop(ws);
+    }
+
+    #[test]
+    fn a_reader_that_names_an_attester_is_read_without_a_warning() {
+        let dir = tempfile::tempdir().unwrap();
+        let ws = Workspace::create(dir.path()).unwrap();
+        std::fs::write(
+            dir.path().join(".publet").join("config"),
+            "attest-trust=pub:sha2-384:abc\n",
+        )
+        .unwrap();
+        let (trust, warning) = reader_trust(dir.path());
+        assert_eq!(warning, None);
+        assert!(trust.expect("trusted keys").contains("pub:sha2-384:abc"));
+        drop(ws);
     }
 
     #[test]
