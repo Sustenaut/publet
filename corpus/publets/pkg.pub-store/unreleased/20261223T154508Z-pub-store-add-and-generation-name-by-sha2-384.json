@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pub-store add and generation name an object by sha2-384, as pub names what it writes, and --name=CID stores it under a name the caller already has, which its bytes must hash to"
+}

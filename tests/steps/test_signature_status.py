@@ -43,7 +43,7 @@ def bad_signature(runner, ws):
         ("target", text(ws["claim"])), ("alg", text(alg)),
         ("value", bstr(value)), ("purpose", text("authored")),
     ])
-    out = runner.run("pub-store", "--store=.publet/objects.redb", "add", stdin=data)
+    out = runner.run("pub-store", "--store=.publet/objects.redb", "add", f"--name={cid_of(data)}", stdin=data)
     assert out.code == 0, out.stderr
 
 

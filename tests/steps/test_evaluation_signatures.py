@@ -30,7 +30,7 @@ def workspace(runner):
 
 
 def _add(runner, data: bytes) -> None:
-    out = runner.run("pub-store", "--store=.publet/objects.redb", "add", stdin=data)
+    out = runner.run("pub-store", "--store=.publet/objects.redb", "add", f"--name={cid_of(data)}", stdin=data)
     assert out.code == 0, out.stderr
 
 
