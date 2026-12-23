@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pub-store 0.6.2 is released as pub-store-v0.6.2 from commit 8d33cfb3c3887067f768ff815d6ba493105f98b7.",
+      "content": "pub-store 0.7.0 is released as pub-store-v0.7.0 from commit 2e5d22884988ae69feda2a5d96298053fbf34123.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub-store",
-            "0.6.2",
+            "0.7.0",
             "pub-store --version",
-            "pub-store 0.6.2",
-            "pub-store-v0.6.2",
-            "8d33cfb3c3887067f768ff815d6ba493105f98b7"
+            "pub-store 0.7.0",
+            "pub-store-v0.7.0",
+            "2e5d22884988ae69feda2a5d96298053fbf34123"
           ]
         ]
       },
-      "scope": "the published release pub-store-v0.6.2 of pub-store",
+      "scope": "the published release pub-store-v0.7.0 of pub-store",
       "sources": [
         {
           "ref": "pub-store",
-          "revision": "8d33cfb3c3887067f768ff815d6ba493105f98b7"
+          "revision": "2e5d22884988ae69feda2a5d96298053fbf34123"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pub-store 0.6.2 was released on 2026-12-18 from commit 8d33cfb3c3887067f768ff815d6ba493105f98b7 with these changes.",
+      "content": "pub-store 0.7.0 was released on 2026-12-23 from commit 2e5d22884988ae69feda2a5d96298053fbf34123 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,33 +57,25 @@
         ],
         "rows": [
           [
-            "internal",
-            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
-          ],
-          [
             "changed",
-            "Follows the pub* command-line rules through publet-args: -h/--help on stdout, -V/--version as one line, --describe (pubcli.describe/1), the common options -q, -v, -d, --no-input and --no-color, options as --name VALUE or --name=VALUE, an unknown or abbreviated option exits 2 naming the nearest one, failures print as NAME: message, and a panic exits 70; its commands are listed by --help and --describe, and pub-store COMMAND --help prints the command's help; a store that cannot be opened or read exits 66 (was 4)"
-          ],
-          [
-            "internal",
-            "Package metadata (documentation link, keywords, categories, an explicit include list) and a doc comment on the program's command line, from its release audit"
+            "pub-store add and generation name an object by sha2-384, as pub names what it writes, and --name=CID stores it under a name the caller already has, which its bytes must hash to"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release pub-store-v0.6.2 of pub-store",
+      "scope": "the published release pub-store-v0.7.0 of pub-store",
       "sources": [
         {
           "ref": "pub-store",
-          "revision": "8d33cfb3c3887067f768ff815d6ba493105f98b7"
+          "revision": "2e5d22884988ae69feda2a5d96298053fbf34123"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pub-store 0.6.2 passed these security checks before release on 2026-12-18.",
+      "content": "pub-store 0.7.0 passed these security checks before release on 2026-12-23.",
       "data": {
         "columns": [
           {
@@ -121,22 +113,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.64.1",
+            "pubrules 0.69.0",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.64.1",
-            "audit/pub-store-0.6.2.md: pub-store 0.6.2 audited on 2026-12-18 by pubrules audit prepare (pubrules 0.64.1) against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.69.0",
+            "audit/pub-store-0.7.0.md: pub-store 0.7.0 audited on 2026-12-23 by pubrules audit prepare (pubrules 0.69.0) against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "d1dd20eee77ca1ca60ed63d7bc9c0d1db691e284 (2026-12-18)"
+            "f3b69867a9eeeef0a428b3516badedabc40ad95e (2026-12-23)"
           ],
           [
             "fact",
@@ -150,16 +142,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release pub-store-v0.6.2 of pub-store",
+      "scope": "the published release pub-store-v0.7.0 of pub-store",
       "sources": [
         {
           "ref": "pub-store",
-          "revision": "8d33cfb3c3887067f768ff815d6ba493105f98b7"
+          "revision": "2e5d22884988ae69feda2a5d96298053fbf34123"
         }
       ]
     }
   },
-  "created": "2026-12-18T00:00:00Z",
+  "created": "2026-12-23T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
