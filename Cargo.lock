@@ -1155,7 +1155,7 @@ dependencies = [
 
 [[package]]
 name = "pub-store"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "publet-args",
  "publet-core",
@@ -1210,7 +1210,7 @@ dependencies = [
 
 [[package]]
 name = "publet-cli"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "getrandom 0.2.17",
  "publet-algorithms",
