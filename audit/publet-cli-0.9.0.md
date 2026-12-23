@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-23
 auditor: pubrules audit prepare (pubrules 0.69.0)
-commit: 70d970a63c269dd4eced31f56c81015252ae8a75
+commit: c1f4edbae2237e7b1494b2039d2a2d0cc63368d8
 last-release: v0.8.0
 ---
 
@@ -300,7 +300,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "70d970a63c269dd4eced31f56c81015252ae8a75",
+ "commit": "c1f4edbae2237e7b1494b2039d2a2d0cc63368d8",
  "files": {
   "each:docs": {
    "README.md": "d9f981db26930e5a1eb0b45489b1f7e7980f9db3186448755cb7583bd59bf114",
