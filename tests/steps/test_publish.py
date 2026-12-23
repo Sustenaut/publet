@@ -199,6 +199,40 @@ def publish_document(corpus):
     return corpus.ok("publish", "demo-doc", "--no-rendering")
 
 
+@when("I publish an edit of the document on a branch, then drop the branch")
+def publish_on_dropped_branch(corpus):
+    # What a branch changes in the corpus's files, taken back as `git
+    # switch` would; the workspace's local store keeps what it signed.
+    files = [corpus.root / "corpus.lock", corpus.root / ".publet" / "drafts.json",
+             *(corpus.root / "publets").rglob("publet.json")]
+    saved = {p: p.read_bytes() for p in files if p.exists()}
+    before, title = corpus.objects(), corpus.title
+    corpus.title = "Dropped edit"
+    corpus.write()
+    corpus.ok("build")
+    corpus.ok("publish", "demo-doc", "--no-rendering")
+    corpus.dropped = corpus.objects() - before
+    assert corpus.dropped
+    for name in corpus.dropped:
+        (corpus.root / "objects" / name).unlink()
+    for path in files:
+        if path in saved:
+            path.write_bytes(saved[path])
+        elif path.exists():
+            path.unlink()
+    corpus.title = title
+
+
+@when("I edit the document another way and publish it", target_fixture="result")
+def edit_and_publish(corpus):
+    corpus.before = (corpus.objects(), (corpus.root / "corpus.lock").read_text(),
+                     corpus.generation())
+    corpus.title = "Kept edit"
+    corpus.write()
+    corpus.ok("build")
+    return publish_document(corpus)
+
+
 @when("I render the document and publish it", target_fixture="result")
 def render_and_publish(corpus):
     corpus.ok("render", "demo-doc")
@@ -295,6 +329,11 @@ def supersedes_published(corpus):
         if obj["type"] == "claim.relation" and obj["body"]["kind"] == "supersedes":
             edges.append((obj["body"]["from"], obj["body"]["to"]))
     assert (new, corpus.previous) in edges, edges
+
+
+@then("nothing the dropped branch published was exported")
+def dropped_not_exported(corpus):
+    assert not corpus.dropped & corpus.objects(), sorted(corpus.dropped & corpus.objects())
 
 
 @then("no intermediate draft was exported")

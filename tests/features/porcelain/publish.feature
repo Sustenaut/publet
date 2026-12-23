@@ -25,6 +25,13 @@ Feature: Build freely, publish deliberately
     And the unrelated publet is still a draft
     And the generation advanced once
 
+  Scenario: What a dropped branch published stays in the local store
+    When I publish an edit of the document on a branch, then drop the branch
+    And I edit the document another way and publish it
+    Then nothing the dropped branch published was exported
+    And the document's new version supersedes its previously published version
+    And it prints "object(s) in the local store that nothing published reaches stay local"
+
   Scenario: Publishing pins the accepted rendering
     When I render the document and publish it
     Then one rendering is pinned for the document
