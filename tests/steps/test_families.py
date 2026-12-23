@@ -855,7 +855,7 @@ def _publet(where, content: str):
     path = where / "publets" / "note" / "publet.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
-        "slug": "note", "tag": "PUB-NOTENO-11-2026", "title": "A note",
+        "slug": "note", "tag": "PUB-NOTENO-11-2026", "title": "A note", "created": "2026-09-12T00:00:00Z",
         "claims": {"it": {"class": "normative", "scope": "the test", "content": content}},
         "sections": [{"heading": "It", "items": [{"ref": "#it"}]}],
     }))

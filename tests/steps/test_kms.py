@@ -143,7 +143,7 @@ def kms_workspace_tree(runner) -> dict:
                    "--principal=organization"))
     path = runner.cwd / "publets" / TOOL["slug"] / "publet.json"
     path.parent.mkdir(parents=True)
-    path.write_text(json.dumps(TOOL, indent=2))
+    path.write_text(json.dumps({"created": "2026-09-12T00:00:00Z", **TOOL}, indent=2))
     ws["before"] = _listed(runner)
     return ws
 

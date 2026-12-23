@@ -130,7 +130,7 @@ def stub_sources(runner):
     for slug, source in SOURCES.items():
         path = runner.cwd / "publets" / slug / "publet.json"
         path.parent.mkdir(parents=True)
-        path.write_text(json.dumps(source, indent=2))
+        path.write_text(json.dumps({"created": "2026-09-12T00:00:00Z", **source}, indent=2))
 
 
 # --- whens -------------------------------------------------------------------

@@ -110,7 +110,7 @@ class Corpus:
         for slug, body in sources(self.claimed, self.title, self.other, self.method).items():
             path = self.root / "publets" / slug / "publet.json"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"slug": slug, **body}, indent=2))
+            path.write_text(json.dumps({"slug": slug, "created": "2026-09-12T00:00:00Z", **body}, indent=2))
 
     def lock(self) -> dict:
         return json.loads((self.root / "corpus.lock").read_text())
