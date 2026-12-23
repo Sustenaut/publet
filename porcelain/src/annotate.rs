@@ -115,7 +115,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
 
     let mut kind = None;
     let mut target = None;
-    let mut created = "2026-09-12T00:00:00Z".to_owned();
+    let mut created = crate::sign::created();
     let mut scope: Option<String> = None;
     let mut flags: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();
     let mut subjects: Vec<String> = Vec::new();

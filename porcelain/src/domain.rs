@@ -65,7 +65,7 @@ fn parse_args(args: &[String]) -> Result<Args, String> {
     let mut dir: Option<std::path::PathBuf> = None;
     let mut label: Option<String> = None;
     let mut bound: Option<u64> = None;
-    let mut created = "2026-09-14T00:00:00Z".to_owned();
+    let mut created = crate::sign::created();
     let mut also = Vec::new();
 
     for arg in args {

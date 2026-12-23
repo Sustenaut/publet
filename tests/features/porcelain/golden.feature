@@ -8,5 +8,6 @@ Feature: The same input composes to the same bytes, release after release
 
   Scenario: The Tallinn fixtures compose to the committed identifiers
     Given a workspace authored by a fixed key
+    And pub's dates are pinned to "2026-09-12T00:00:00Z"
     When I compose the Tallinn basement and its floor area
     Then each object composed has the identifier committed for it

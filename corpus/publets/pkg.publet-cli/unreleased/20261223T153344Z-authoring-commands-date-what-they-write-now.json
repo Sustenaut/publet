@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "compose, annotate, relate, revise, document, policy and domain date what they author now, or at $PUB_CREATED, when no --created is given, instead of a fixed 2026-09 instant"
+}
