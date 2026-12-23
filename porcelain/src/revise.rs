@@ -111,7 +111,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
 
-    let created = created.unwrap_or_else(|| compose::DEFAULT_CREATED.to_owned());
+    let created = created.unwrap_or_else(crate::sign::created);
     let (cid, bytes) = if old_object.kind() == "doc" {
         crate::document::build_document(&author, &created, body)?
     } else {

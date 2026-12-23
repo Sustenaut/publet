@@ -561,8 +561,11 @@ pins, when set.
 
 The keys and signatures pub makes are dated when they are made, in UTC to
 the second: `created` is the signer's claim of when it signed (Section
-4.3). `--created=` dates one otherwise, and `PUB_CREATED` in the
-environment pins every one, for tests and reproducible runs. A rebuild
+4.3). So is what `pub compose`, `annotate`, `relate`, `revise`, `document`,
+`policy` and `domain` author. `--created=` dates one otherwise, and
+`PUB_CREATED` in the environment pins every one, for tests and reproducible
+runs. `pub build` and `pub doc` still date a source that names no `created`
+at 2026-09-12T00:00:00Z, so that rebuilding it gives the same identifiers. A rebuild
 signs only what its key has not signed yet, so a second `pub build --sign`
 or `pub publish` of unchanged sources makes no new signatures.
 

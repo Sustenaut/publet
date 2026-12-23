@@ -42,7 +42,7 @@ fn build_and_adopt(ws: &Workspace, args: &[String]) -> Result<(), String> {
     let mut delta_max = 290_000u64;
     let mut replication_floor = 2u64;
     let mut independence_distance = 2u64;
-    let mut created = "2026-09-16T00:00:00Z".to_owned();
+    let mut created = crate::sign::created();
 
     for arg in args {
         if let Some(v) = arg.strip_prefix("--root=") {

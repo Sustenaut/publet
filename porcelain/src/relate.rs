@@ -34,7 +34,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     let mut note: Option<String> = None;
     let mut method: Option<String> = None;
     let mut fidelity: Option<String> = None;
-    let mut created = "2026-09-12T00:00:00Z".to_owned();
+    let mut created = crate::sign::created();
     let mut scope: Option<String> = None;
 
     for arg in args {

@@ -69,7 +69,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     let store = ws.store()?;
 
     let mut header = Header::default();
-    let mut created = crate::compose::DEFAULT_CREATED.to_owned();
+    let mut created = crate::sign::created();
     let mut sections: Vec<SectionArgs> = Vec::new();
 
     for arg in args {

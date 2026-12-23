@@ -108,6 +108,13 @@ def golden_workspace(runner):
     _workspace(runner, author=GOLDEN_AUTHOR)
 
 
+@given(parsers.parse('pub\'s dates are pinned to "{instant}"'))
+def pinned(monkeypatch, instant):
+    # compose dates what it writes now unless $PUB_CREATED pins it; the
+    # committed identifiers were composed at this instant.
+    monkeypatch.setenv("PUB_CREATED", instant)
+
+
 @when("I compose the Tallinn basement and its floor area")
 def compose_golden(pubtest_ctx, runner):
     pubtest_ctx.attempt(lambda: _compose_tallinn(runner)["s"])

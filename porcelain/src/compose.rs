@@ -15,7 +15,10 @@ use publet_store::Store;
 
 use crate::workspace::Workspace;
 
-/// The creation instant used when `--created` is not given.
+/// The creation instant of what is made from a source that names none:
+/// `pub build`'s undated sources, a `pub doc` manifest without `created`,
+/// and the placeholder policy. A command that authors an object without
+/// `--created` takes [`crate::sign::created`] instead.
 pub(crate) const DEFAULT_CREATED: &str = "2026-09-12T00:00:00Z";
 
 /// One `--source=`, with the `--source-*` flags that followed it.
@@ -263,8 +266,8 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     }
     body.extend(quantity_fields);
 
-    let created = flags.created.as_deref().unwrap_or(DEFAULT_CREATED);
-    let (cid, bytes, claim) = build_claim(&author, created, body)?;
+    let created = flags.created.clone().unwrap_or_else(crate::sign::created);
+    let (cid, bytes, claim) = build_claim(&author, &created, body)?;
     check_quantities(&store, &cid, &bytes)?;
     store.put(&cid, &bytes).map_err(|e| e.to_string())?;
 
