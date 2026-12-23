@@ -233,6 +233,30 @@ def edit_and_publish(corpus):
     return publish_document(corpus)
 
 
+@when("I annotate the document by hand")
+def annotate_by_hand(corpus):
+    out = corpus.ok("annotate", "--kind=classifies", f"--target={corpus.cid('demo-doc')}",
+                    f"--subject={corpus.cid('other')}", "--scope=unconditional")
+    corpus.annotation = out.stdout.split()[0]
+
+
+@when("I publish the annotation with --with", target_fixture="result")
+def publish_with(corpus):
+    corpus.before = (corpus.objects(), (corpus.root / "corpus.lock").read_text(),
+                     corpus.generation())
+    return corpus.ok("publish", f"--with={corpus.annotation}", "--no-rendering")
+
+
+@when("the corpus's key is succeeded by a new one")
+def succeed_key(corpus):
+    corpus.old_key = corpus.lock()["corpus"]["key"]
+    corpus.ok("key", "succeed", "--principal=human", "--label=Test Author")
+    corpus.new_key = next(line.split("=", 1)[1] for line in
+                          (corpus.root / ".publet" / "config").read_text().splitlines()
+                          if line.startswith("author="))
+    assert corpus.new_key != corpus.old_key
+
+
 @when("I render the document and publish it", target_fixture="result")
 def render_and_publish(corpus):
     corpus.ok("render", "demo-doc")
@@ -334,6 +358,39 @@ def supersedes_published(corpus):
 @then("nothing the dropped branch published was exported")
 def dropped_not_exported(corpus):
     assert not corpus.dropped & corpus.objects(), sorted(corpus.dropped & corpus.objects())
+
+
+@then("the annotation was not exported")
+def annotation_not_exported(corpus):
+    assert file_of(corpus.annotation) not in corpus.objects()
+
+
+@then("the publish lists the annotation as staying local")
+def annotation_listed(corpus, result):
+    assert f"stays local  {corpus.annotation}" in result.stdout, result.stdout
+
+
+@then("the annotation and the corpus's signature over it are exported")
+def annotation_exported(corpus):
+    assert file_of(corpus.annotation) in corpus.objects()
+    new = corpus.objects() - corpus.before[0]
+    sigs = [corpus.read(str(corpus.root / "objects" / n)) for n in new]
+    assert any(o["type"] == "sig" and o["body"]["target"] == corpus.annotation for o in sigs), new
+
+
+@then("the new key and both of its rotation signatures are exported")
+def succession_exported(corpus):
+    assert file_of(corpus.new_key) in corpus.objects()
+    authors = set()
+    for name in corpus.objects() - corpus.before[0]:
+        o = corpus.read(str(corpus.root / "objects" / name))
+        if o["type"] == "sig" and o["body"]["target"] == corpus.new_key:
+            authors.add(o["author"])
+    assert authors == {corpus.old_key, corpus.new_key}, authors
+
+
+def file_of(cid: str) -> str:
+    return cid.replace(":", "_") + ".cbor"
 
 
 @then("no intermediate draft was exported")

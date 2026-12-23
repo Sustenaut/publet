@@ -134,7 +134,7 @@ const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "publish",
-        help: "Sign, export, and record drafts; pin their renderings: pub publish SLUG...|--all.",
+        help: "Sign, export, and record drafts; pin their renderings: pub publish SLUG...|--all [--with=CID...].",
         options: &[],
         operands: None,
         writes: None,

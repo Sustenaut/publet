@@ -1,4 +1,4 @@
 {
   "category": "fixed",
-  "change": "pub publish exports only what it publishes and what that reaches; an object only the local store holds, such as one published on a branch since dropped, stays local, and publish says how many stay"
+  "change": "pub publish exports only what it publishes and what that reaches; an object only the local store holds, such as one published on a branch since dropped or an annotation made by hand, stays local and is listed, and pub publish --with=CID publishes it"
 }

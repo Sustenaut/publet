@@ -32,6 +32,19 @@ Feature: Build freely, publish deliberately
     And the document's new version supersedes its previously published version
     And it prints "object(s) in the local store that nothing published reaches stay local"
 
+  Scenario: An object made by hand stays local, listed, until named with --with
+    When I annotate the document by hand
+    And I edit the document another way and publish it
+    Then the annotation was not exported
+    And the publish lists the annotation as staying local
+    When I publish the annotation with --with
+    Then the annotation and the corpus's signature over it are exported
+
+  Scenario: A key's succession leaves with the next publish
+    When the corpus's key is succeeded by a new one
+    And I edit the document another way and publish it
+    Then the new key and both of its rotation signatures are exported
+
   Scenario: Publishing pins the accepted rendering
     When I render the document and publish it
     Then one rendering is pinned for the document
