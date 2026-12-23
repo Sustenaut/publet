@@ -97,7 +97,7 @@ def _disputed_workspace(runner, *, resolution_outcome, cover_grounds):
     run("policy", f"--root={author}")
 
     def add(data: bytes) -> str:
-        proc = runner.run("pub-store", "--store=.publet/objects.redb", "add", stdin=data)
+        proc = runner.run("pub-store", "--store=.publet/objects.redb", "add", f"--name={cid_of(data)}", stdin=data)
         assert proc.code == 0, proc.stderr
         cid = proc.stdout.strip()
         # Section 4.4: evidence counts only when its author signed it.
@@ -161,7 +161,7 @@ def _reproduced_workspace(runner, principal: str):
               if l.startswith("author=")][0]
 
     def add(data: bytes):
-        runner.run("pub-store", "--store=.publet/objects.redb", "add", stdin=data)
+        runner.run("pub-store", "--store=.publet/objects.redb", "add", f"--name={cid_of(data)}", stdin=data)
 
     # Two reproducers, each with their own key declaring the principal
     # under test. Section 11.4 defines independence between signers, so a
@@ -187,7 +187,7 @@ def _one_signer_twice(runner):
                              resolution_outcome=None, cover_grounds=False)
 
     def add(data: bytes):
-        runner.run("pub-store", "--store=.publet/objects.redb", "add", stdin=data)
+        runner.run("pub-store", "--store=.publet/objects.redb", "add", f"--name={cid_of(data)}", stdin=data)
 
     reproducer = Key("lone-reproducer")
     add(reproducer.object)

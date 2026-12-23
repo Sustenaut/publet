@@ -18,6 +18,12 @@ const DOMAIN: Option<Operands> = Some(Operands {
 });
 
 /// The program's command line: its options, help, `--describe` and exit codes.
+const NAME: &[Opt] = &[Opt::value(
+    "name",
+    "CID",
+    "store the object under this name, which its bytes must hash to (default: named by sha2-384, as pub names what it writes)",
+)];
+
 const PROGRAM: Program = Program {
     name: "pub-store",
     version: env!("CARGO_PKG_VERSION"),
@@ -38,7 +44,7 @@ const PROGRAM: Program = Program {
         Cmd {
             name: "add",
             help: "Read one object on stdin and store it.",
-            options: &[],
+            options: NAME,
             operands: None,
             writes: None,
         },
@@ -73,7 +79,7 @@ const PROGRAM: Program = Program {
         Cmd {
             name: "generation",
             help: "Read a generation record on stdin and index it.",
-            options: &[],
+            options: NAME,
             operands: None,
             writes: None,
         },
@@ -125,7 +131,7 @@ fn main() -> ExitCode {
     };
 
     match command {
-        "add" => add(&store),
+        "add" => add(&store, args.value("name")),
         "declare" => declare(&store, operand),
         "gc" => match store.collect_garbage() {
             Ok(removed) => {
@@ -163,7 +169,7 @@ fn main() -> ExitCode {
                 Code::NoInput.into()
             }
         },
-        "generation" => generation(&store),
+        "generation" => generation(&store, args.value("name")),
         "undeclare" => undeclare(&store, operand),
         "archive" => archive(&store, operand),
         "audit" => match untimestamped(&store) {
@@ -337,13 +343,36 @@ fn archive(store: &Store, service: Option<&str>) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn add(store: &Store) -> ExitCode {
+/// The name an object read on stdin is stored under: the one the caller
+/// already has, which its bytes must hash to, or else the one pub would
+/// give it (sha2-384). An object fetched by its `pub:sha2-384:` name and
+/// added again is then held once, under that name (publet#184).
+fn name_of(bytes: &[u8], name: Option<&str>) -> Result<Cid, String> {
+    let Some(name) = name else {
+        return Ok(Cid::of(bytes, HashAlg::DEFAULT));
+    };
+    let cid: Cid = name.parse().map_err(|e| format!("--name={name}: {e}"))?;
+    if Cid::of(bytes, cid.alg()) != cid {
+        return Err(format!(
+            "the bytes on stdin do not hash to {cid}; nothing was stored"
+        ));
+    }
+    Ok(cid)
+}
+
+fn add(store: &Store, name: Option<&str>) -> ExitCode {
     let mut bytes = Vec::new();
     if let Err(e) = std::io::stdin().read_to_end(&mut bytes) {
         eprintln!("cannot read stdin: {e}");
         return Code::NoInput.into();
     }
-    let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    let cid = match name_of(&bytes, name) {
+        Ok(cid) => cid,
+        Err(e) => {
+            eprintln!("{e}");
+            return Code::Data.into();
+        }
+    };
     match store.put(&cid, &bytes) {
         Ok(()) => {
             println!("{cid}");
@@ -358,13 +387,19 @@ fn add(store: &Store) -> ExitCode {
 
 /// Index a generation record, taking its domain and index from the record
 /// itself rather than from arguments that could disagree with it.
-fn generation(store: &Store) -> ExitCode {
+fn generation(store: &Store, name: Option<&str>) -> ExitCode {
     let mut bytes = Vec::new();
     if let Err(e) = std::io::stdin().read_to_end(&mut bytes) {
         eprintln!("cannot read stdin: {e}");
         return Code::NoInput.into();
     }
-    let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+    let cid = match name_of(&bytes, name) {
+        Ok(cid) => cid,
+        Err(e) => {
+            eprintln!("{e}");
+            return Code::Data.into();
+        }
+    };
     let parsed = match Object::parse(&bytes).and_then(|o| o.verify(&cid)) {
         Ok(o) => o,
         Err(e) => {

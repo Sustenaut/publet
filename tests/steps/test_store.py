@@ -31,7 +31,7 @@ def two_objects(runner, store_path):
         author_key("K_a"), "2026-09-12T11:00:00Z", "empirical", "a second claim"
     )
     for data in (first, second):
-        out = runner.run("pub-store", f"--store={store_path}", "add", stdin=data)
+        out = runner.run("pub-store", f"--store={store_path}", "add", f"--name={cid_of(data)}", stdin=data)
         assert out.code == 0, out.stderr
     return {"first": first, "second": second,
             "first_cid": cid_of(first), "second_cid": cid_of(second)}
@@ -50,7 +50,7 @@ def declare_first(runner, store_path, stored):
         ("size", uint(100)),
         ("closed_under", head(4, 1) + text("depends")),
     ])
-    added = runner.run("pub-store", f"--store={store_path}", "add", stdin=manifest)
+    added = runner.run("pub-store", f"--store={store_path}", "add", f"--name={cid_of(manifest)}", stdin=manifest)
     assert added.code == 0, added.stderr
     out = runner.run(
         "pub-store", f"--store={store_path}", "declare", cid_of(manifest),
@@ -160,3 +160,50 @@ def stdout_matches_stored(result, stored):
 def failure_explains_lock(result):
     assert result.code != 0
     assert "already open" in result.stderr, result.stderr
+
+
+# --- naming (publet#184) -------------------------------------------------------
+
+
+@when("an object is added without a name", target_fixture="added")
+def add_unnamed(runner, store_path):
+    data = minimal_object("publet")
+    out = runner.run("pub-store", f"--store={store_path}", "add", stdin=data)
+    assert out.code == 0, out.stderr
+    return {"data": data, "printed": out.stdout.strip()}
+
+
+@when("an object is added under its sha2-384 name", target_fixture="added")
+def add_named(runner, store_path):
+    data = minimal_object("publet")
+    name = cid_of(data, "sha2-384")
+    out = runner.run("pub-store", f"--store={store_path}", "add", f"--name={name}", stdin=data)
+    assert out.code == 0, out.stderr
+    return {"data": data, "printed": out.stdout.strip()}
+
+
+@when("it is added again under that name")
+def add_again(runner, store_path, added):
+    name = cid_of(added["data"], "sha2-384")
+    out = runner.run("pub-store", f"--store={store_path}", "add", f"--name={name}",
+                     stdin=added["data"])
+    assert out.code == 0, out.stderr
+
+
+@when("an object is added under another object's name", target_fixture="result")
+def add_misnamed(runner, store_path):
+    other = cid_of(minimal_object("other"), "sha2-384")
+    return runner.run("pub-store", f"--store={store_path}", "add", f"--name={other}",
+                      stdin=minimal_object("publet"))
+
+
+@then("it is held once, under its sha2-384 name")
+def held_once_sha2_384(runner, store_path, added):
+    name = cid_of(added["data"], "sha2-384")
+    assert added["printed"] == name
+    assert _held(runner, store_path) == [name]
+
+
+@then("nothing is held")
+def nothing_held(runner, store_path):
+    assert _held(runner, store_path) == []

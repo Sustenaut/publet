@@ -40,7 +40,7 @@ class Pub:
         return self.runner.run("pub", *args)
 
     def add(self, data: bytes) -> str:
-        proc = self.runner.run("pub-store", "--store=.publet/objects.redb", "add", stdin=data)
+        proc = self.runner.run("pub-store", "--store=.publet/objects.redb", "add", f"--name={cid_of(data)}", stdin=data)
         assert proc.code == 0, proc.stderr
         return proc.stdout.strip()
 

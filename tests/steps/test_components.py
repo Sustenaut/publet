@@ -271,7 +271,7 @@ def archive_store(runner, tmp_path):
     held = []
     for i in range(2):
         data = publet(KA, f"2026-09-12T09:0{i}:00Z", "empirical", f"claim {i}")
-        out = runner.run("pub-store", f"--store={path}", "add", stdin=data)
+        out = runner.run("pub-store", f"--store={path}", "add", f"--name={cid_of(data)}", stdin=data)
         assert out.code == 0, out.stderr
         held.append(cid_of(data))
     return {"path": path, "held": held}
@@ -314,7 +314,7 @@ def _file_timestamps(runner, archive_store, service):
         data = value_annotation(author_key("K_service"), "2026-09-13T00:00:00Z",
                                 "timestamped", cid, cbor_map(value))
         out = runner.run("pub-store", f"--store={archive_store['path']}",
-                         "add", stdin=data)
+                         "add", f"--name={cid_of(data)}", stdin=data)
         assert out.code == 0, out.stderr
 
 
@@ -351,9 +351,9 @@ def two_declared_domains(runner, tmp_path):
     domains = []
     for n in range(2):
         member = publet(KA, f"2026-09-12T09:0{n}:00Z", "empirical", f"member {n}")
-        runner.run("pub-store", f"--store={path}", "add", stdin=member)
+        runner.run("pub-store", f"--store={path}", "add", f"--name={cid_of(member)}", stdin=member)
         manifest = _manifest_for(runner, [cid_of(member)])
-        runner.run("pub-store", f"--store={path}", "add", stdin=manifest)
+        runner.run("pub-store", f"--store={path}", "add", f"--name={cid_of(manifest)}", stdin=manifest)
         out = runner.run(
             "pub-store", f"--store={path}", "declare", cid_of(manifest),
             stdin=(cid_of(member) + "\n").encode(),

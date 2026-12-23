@@ -74,7 +74,7 @@ def _serve(runner, bin_dir: Path, tmp_path: Path, publisher=None, forged=None):
     ])
 
     for data in [*objects, manifest]:
-        assert runner.run("pub-store", f"--store={store}", "add", stdin=data).code == 0
+        assert runner.run("pub-store", f"--store={store}", "add", f"--name={cid_of(data)}", stdin=data).code == 0
     domain = cid_of(manifest)
     assert runner.run(
         "pub-store", f"--store={store}", "declare", domain,
@@ -101,7 +101,7 @@ def _serve(runner, bin_dir: Path, tmp_path: Path, publisher=None, forged=None):
         if publisher:
             signer = forged[1] if forged and index >= forged[0] else publisher
             for data in (signer.object, signer.sign(record)):
-                assert runner.run("pub-store", f"--store={store}", "add", stdin=data).code == 0
+                assert runner.run("pub-store", f"--store={store}", "add", f"--name={cid_of(data)}", stdin=data).code == 0
 
     port = free_port()
     proc = subprocess.Popen(

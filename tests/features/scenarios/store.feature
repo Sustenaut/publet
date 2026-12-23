@@ -39,3 +39,17 @@ Feature: A node keeps what it has declared
     Given two objects in the store
     When two store commands are run against the same store at once
     Then the failure explains that the store is already open
+
+  Scenario: An object added without a name is named as pub names what it writes
+    When an object is added without a name
+    Then it is held once, under its sha2-384 name
+
+  Scenario: An object added under the name it was fetched by is held once, under that name
+    When an object is added under its sha2-384 name
+    And it is added again under that name
+    Then it is held once, under its sha2-384 name
+
+  Scenario: A name the bytes do not hash to is refused
+    When an object is added under another object's name
+    Then it fails
+    And nothing is held

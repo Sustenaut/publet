@@ -257,7 +257,7 @@ def claim_with_standing(runner, tmp_path):
 def add_triage(runner, workspace):
     data = triage(KB, "2026-09-12T10:00:00Z", workspace["target"],
                   "redundant-with")
-    added = runner.run("pub-store", "--store=.publet/objects.redb", "add",
+    added = runner.run("pub-store", "--store=.publet/objects.redb", "add", f"--name={cid_of(data)}",
                        stdin=data)
     assert added.code == 0, added.stderr
     # The comparison below proves nothing unless the annotation landed.
