@@ -50,7 +50,7 @@ def _write_tree(root: Path, tool: dict, doc: dict) -> None:
     for source in (tool, doc):
         path = root / "publets" / source["slug"] / "publet.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(source, indent=2))
+        path.write_text(json.dumps({"created": "2026-09-12T00:00:00Z", **source}, indent=2))
 
 
 def _held(runner) -> set[str]:
@@ -102,6 +102,15 @@ def source_tree(runner, ctx):
     _write_tree(runner.cwd, ctx["tool"], ctx["doc"])
 
 
+@given("the document's source has no created date")
+def undated_document(runner, ctx):
+    path = runner.cwd / "publets" / ctx["doc"]["slug"] / "publet.json"
+    source = json.loads(path.read_text())
+    del source["created"]
+    path.write_text(json.dumps(source, indent=2))
+    ctx["before"] = _held(runner)
+
+
 @given("the workspace has a signing key")
 def has_key(runner):
     out = runner.run("pub", "sign", "--generate-key", "--principal=human")
@@ -128,6 +137,7 @@ def build(runner, ctx):
     return result
 
 
+@when("I try to build the source tree", target_fixture="result")
 @when("I build the source tree again", target_fixture="result")
 def build_again(runner):
     return runner.run("pub", "build", "publets")

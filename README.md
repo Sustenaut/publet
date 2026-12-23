@@ -303,7 +303,9 @@ slug and an identifier appear side by side. **No slug enters any object**:
 a name written into an object's bytes could never be withdrawn, which is
 the namespace-capture problem Section 9.1 exists to avoid. Unchanged
 sources publish nothing, and nothing is stored unless the whole tree is
-admissible.
+admissible. Every source carries `created`, the UTC time its objects are
+dated (a claim may carry its own): a rebuild then makes the same objects,
+and a source without one is refused, by name.
 
 A publet names how it is rendered: its `Colophon` cites a render-pipeline
 publet whose steps are procedural claims carrying the commands to run, each

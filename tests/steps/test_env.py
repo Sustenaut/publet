@@ -154,7 +154,7 @@ class Env:
         for slug, body in sources(pin).items():
             path = self.root / "publets" / slug / "publet.json"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps({"slug": slug, **body}, indent=2))
+            path.write_text(json.dumps({"slug": slug, "created": "2026-09-12T00:00:00Z", **body}, indent=2))
 
     def env_cid(self) -> str:
         rows = json.loads((self.root / ".publet" / "drafts.json").read_text())["publets"]

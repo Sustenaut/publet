@@ -18,6 +18,13 @@ Feature: A tree of named publet sources is built into objects and a lock
     And no object holds a slug
     And the tool's lineage carries its tag
 
+  Scenario: A source without a created date is refused, naming its file
+    Given the document's source has no created date
+    When I try to build the source tree
+    Then it fails
+    And stderr mentions "demo-doc/publet.json: `created` is required"
+    And nothing new is stored
+
   Scenario: Rebuilding unchanged sources publishes nothing
     When I build the source tree
     And I build the source tree again

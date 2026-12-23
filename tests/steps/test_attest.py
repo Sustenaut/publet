@@ -89,7 +89,7 @@ def legacy_corpus(runner, name: str, slug: str) -> Corpus:
     c.ok("policy", f"--root={c.old}")
     path = c.root / "publets" / slug / "publet.json"
     path.parent.mkdir(parents=True)
-    path.write_text(json.dumps(_tool(slug), indent=2))
+    path.write_text(json.dumps({"created": "2026-09-12T00:00:00Z", **_tool(slug)}, indent=2))
     c.ok("build")
     c.ok("publish", "--all")
     c.generation = c.lock().get("generation")

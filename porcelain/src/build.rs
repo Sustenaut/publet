@@ -261,7 +261,7 @@ struct Source {
     path: PathBuf,
     slug: String,
     tag: String,
-    created: Option<String>,
+    created: String,
     json: serde_json::Map<String, serde_json::Value>,
 }
 
@@ -317,7 +317,22 @@ fn load_sources(dir: &Path) -> Result<Vec<Source>, String> {
                 "tag {tag} is declared by both `{other}` and `{slug}`"
             ));
         }
-        let created = text("created").map(str::to_owned);
+        // A date every rebuild gives the same objects (publet#128): the
+        // source's own. Now would name them anew on each build, and a fixed
+        // instant would date them falsely.
+        let created = text("created")
+            .ok_or_else(|| {
+                format!(
+                    "{where_}: `created` is required: the UTC time the publet's objects are dated, \
+                     such as 2026-09-12T00:00:00Z"
+                )
+            })?
+            .to_owned();
+        if crate::corpus::epoch_of(&created).is_none() {
+            return Err(format!(
+                "{where_}: `created` is {created:?}; it is a UTC time to the second, such as 2026-09-12T00:00:00Z"
+            ));
+        }
         sources.push(Source {
             path,
             slug,
@@ -548,7 +563,7 @@ fn nodes_of(
                         .get("created")
                         .and_then(serde_json::Value::as_str)
                         .map(str::to_owned)
-                        .or_else(|| source.created.clone()),
+                        .or_else(|| Some(source.created.clone())),
                     supersedes: supersedes(json)?,
                     tag: None,
                     deps: BTreeSet::new(),
@@ -568,7 +583,7 @@ fn nodes_of(
                 json: doc,
                 base: source.base().to_path_buf(),
                 owner: source.slug.clone(),
-                created: source.created.clone(),
+                created: Some(source.created.clone()),
                 supersedes: supersedes(&source.json)?,
                 tag: Some(source.tag.clone()),
                 deps: BTreeSet::new(),
@@ -786,10 +801,11 @@ impl Build<'_> {
             .and_then(|p| self.graph.object(p))
             .map(|o| o.body().clone());
         let json = self.substitute(node, prior_body.as_ref())?;
+        // Every source carries `created` (`sources`), so every node has a date.
         let created = node
             .created
             .clone()
-            .unwrap_or_else(|| crate::compose::DEFAULT_CREATED.to_owned());
+            .ok_or_else(|| format!("`{}` has no `created`", node.id))?;
         let body = match node.kind {
             Kind::Claim => claim_body(self.store, &json, &node.base)
                 .map_err(|e| format!("`{}`: {e}", node.id))?,
@@ -1078,10 +1094,7 @@ impl Build<'_> {
             return Ok(());
         };
         let genesis = resolved.genesis.clone();
-        let created = source
-            .created
-            .clone()
-            .unwrap_or_else(|| crate::compose::DEFAULT_CREATED.to_owned());
+        let created = source.created.clone();
 
         let current = self.graph.tags_of(&genesis);
         if current.contains(&source.tag) {
