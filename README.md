@@ -196,7 +196,7 @@ pub doc MANIFEST.json       # a document, from a JSON manifest; items may carry 
 pub revise CID [--data=FILE] [--source=REF]   # next version + supersedes, or nothing if unchanged
 pub build [DIR] [--sign]    # compile named publet sources (in a corpus: unsigned drafts only)
 pub render SLUG [--check]   # run the render pipeline a publet names, once it checks out
-pub publish SLUG... | --all # sign, export, and record drafts; pin their accepted renderings
+pub publish SLUG... | --all [--with=CID] # sign, export, and record drafts; pin their accepted renderings
 pub make-public CID [--yes|-n/--dry-run] [--key-file=FILE]   # publish one record whose links are published
 pub make-public --verify [--json]          # check the project's list of published records, offline
 pub myst SLUG --out=DIR --template=PATH   # a MyST project for a document
@@ -357,7 +357,11 @@ a `settled` annotation, keeping the output as a blob. Publishing a
 rendering identical to the one already pinned files nothing. Documents
 cite their pipeline by lineage and pipelines state version constraints
 (`requires`) against tool lineages (`~ref`), so a tool upgrade revises the
-tool's identity claim and nothing else.
+tool's identity claim and nothing else. What leaves is what is published
+and what it reaches -- the keys that signed it, a key's succession, the
+signatures over it. Anything else in the workspace's local store, such as an
+edit published on a branch since dropped or an annotation made by hand,
+stays local and is listed; `--with=CID` publishes such an object.
 
 **Making a record public.** Signing says who vouches for a record; it does
 not make the record public. A project keeps everything it signs in a

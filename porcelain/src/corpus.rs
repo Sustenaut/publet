@@ -940,7 +940,7 @@ fn write_drafts(session: &Session, built: &Built) -> Result<(), String> {
     drafts.write(&session.drafts_path())
 }
 
-/// `pub publish SLUG… | --all [--no-rendering]`: publish drafts.
+/// `pub publish SLUG… | --all [--no-rendering] [--with=CID…]`: publish drafts.
 ///
 /// The one deliberate act. The named publets -- with any changed publet
 /// they depend on, so nothing published refers to an unpublished draft --
@@ -950,26 +950,24 @@ fn write_drafts(session: &Session, built: &Built) -> Result<(), String> {
 /// pinned too: what was rendered, with which pipeline and toolchain, into
 /// which bytes -- and the accepted output is kept as a blob.
 ///
+/// What leaves is what is published and what it reaches. An object made by
+/// hand that no publet names -- a `pub relate` or `pub annotate` -- stays in
+/// the local store, listed, until `--with=CID` names it: this corpus's own is
+/// then signed and exported with the rest, another's exported as it is.
+///
 /// # Errors
 ///
 /// As `pub build`; and if a named publet is not declared, or the graph
 /// refuses what would be published.
 pub(crate) fn publish(args: &[String]) -> Result<(), String> {
-    let mut named = Vec::new();
-    let mut all = false;
-    let mut renderings = true;
-    for arg in args {
-        match arg.as_str() {
-            "--all" => all = true,
-            "--no-rendering" => renderings = false,
-            a if a.starts_with("--") => return Err(format!("unknown argument: {a}")),
-            a => named.push(a.to_owned()),
-        }
-    }
-    if named.is_empty() && !all {
-        return Err("name the publets to publish, or pass --all".to_owned());
-    }
+    let PublishArgs {
+        named,
+        all,
+        renderings,
+        with,
+    } = PublishArgs::parse(args)?;
     let mut session = Session::open()?;
+
     let built = session.build(true)?;
 
     let selected = select(&session, &built, &named, all)?;
@@ -979,6 +977,7 @@ pub(crate) fn publish(args: &[String]) -> Result<(), String> {
         .filter(|(_, owner)| selected.contains(owner.split(" [").next().unwrap_or(owner)))
         .map(|(c, _)| c.clone())
         .collect();
+    let also = named_objects(&session, &with, &mut publishing)?;
     publishing.sort_by_key(ToString::to_string);
     publishing.dedup();
 
@@ -1015,26 +1014,11 @@ pub(crate) fn publish(args: &[String]) -> Result<(), String> {
         .chain(built.owned.iter().map(|(c, _)| c.to_string()))
         .filter(|c| !publishing.iter().any(|p| p.to_string() == *c))
         .collect();
-    let mut own: BTreeSet<String> = session
-        .store
-        .cids()
-        .map_err(|e| e.to_string())?
-        .into_iter()
-        .filter(|c| !unpublished.contains(c))
-        .collect();
-    own.extend(publishing.iter().map(ToString::to_string));
-    let copies = reach(&session.graph, &own, &session.author);
-    for cid in &copies {
-        if let Some(object) = session.graph.object(cid) {
-            session
-                .store
-                .put(cid, object.bytes())
-                .map_err(|e| e.to_string())?;
-            copy_blobs(object, &session.importer, &session.store)?;
-        }
-    }
-    let exported = export(&session.cfg, &session.store, &unpublished)?;
-
+    let Leaving {
+        copies,
+        exported,
+        stayed,
+    } = leave(&session, &publishing, &also, &unpublished)?;
     let mut meta = Meta::from_lock(&session.lock);
     meta.key = Some(session.author.clone());
     meta.parents = session.pins();
@@ -1062,7 +1046,162 @@ pub(crate) fn publish(args: &[String]) -> Result<(), String> {
         exported,
         generation.as_ref(),
     );
+    stays_local(&stayed);
     Ok(())
+}
+
+/// `pub publish`'s arguments.
+struct PublishArgs {
+    named: Vec<String>,
+    all: bool,
+    renderings: bool,
+    with: Vec<Cid>,
+}
+
+impl PublishArgs {
+    fn parse(args: &[String]) -> Result<Self, String> {
+        let mut out = Self {
+            named: Vec::new(),
+            all: false,
+            renderings: true,
+            with: Vec::new(),
+        };
+        for arg in args {
+            match arg.as_str() {
+                "--all" => out.all = true,
+                "--no-rendering" => out.renderings = false,
+                a if a.starts_with("--with=") => {
+                    let text = &a["--with=".len()..];
+                    out.with.push(
+                        text.parse::<Cid>()
+                            .map_err(|_| format!("--with is not an identifier: {text}"))?,
+                    );
+                }
+                a if a.starts_with("--") => return Err(format!("unknown argument: {a}")),
+                a => out.named.push(a.to_owned()),
+            }
+        }
+        if out.named.is_empty() && !out.all && out.with.is_empty() {
+            return Err(
+                "name the publets to publish, pass --all, or name objects with --with=CID"
+                    .to_owned(),
+            );
+        }
+        Ok(out)
+    }
+}
+
+/// The objects `--with` names, which no publet does: an object made by
+/// hand -- `pub relate`, `pub annotate`, `pub compose` -- leaves only when
+/// named (publet#134). This corpus's own joins `publishing`, to be signed
+/// with the rest; another's is returned, to go as it is.
+fn named_objects(
+    session: &Session,
+    with: &[Cid],
+    publishing: &mut Vec<Cid>,
+) -> Result<Vec<Cid>, String> {
+    let mut also = Vec::new();
+    for cid in with {
+        let object = session
+            .graph
+            .object(cid)
+            .ok_or_else(|| format!("--with={cid}: not an object this workspace holds"))?;
+        if object.author().to_string() == session.author {
+            publishing.push(cid.clone());
+        } else {
+            also.push(cid.clone());
+        }
+    }
+    Ok(also)
+}
+
+/// Name each object that stays in the local store, and how to publish one.
+fn stays_local(stayed: &[String]) {
+    for cid in stayed {
+        println!("stays local  {cid}");
+    }
+    if !stayed.is_empty() {
+        println!(
+            "{} object(s) in the local store that nothing published reaches stay local; \
+             publish one with --with=CID",
+            stayed.len()
+        );
+    }
+}
+
+/// What one publish sends to `objects/`, and what it leaves behind.
+struct Leaving {
+    copies: Vec<Cid>,
+    exported: usize,
+    stayed: Vec<String>,
+}
+
+/// Export what is published and what it reaches (publet#134): the new
+/// objects and their signatures, the keys that wrote them, and what they
+/// cite in this workspace or in a parent. Anything else the local store
+/// holds -- an object signed on a branch since dropped -- stays local, so it
+/// never signs into another branch's generation.
+fn leave(
+    session: &Session,
+    publishing: &[Cid],
+    also: &[Cid],
+    unpublished: &BTreeSet<String>,
+) -> Result<Leaving, String> {
+    let committed = exported(&session.cfg);
+    let seeds: BTreeSet<String> = publishing
+        .iter()
+        .chain(also)
+        .map(ToString::to_string)
+        .collect();
+    let held: BTreeSet<String> = committed.union(&seeds).cloned().collect();
+    let held_locally: BTreeSet<String> = session
+        .store
+        .cids()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .collect();
+    let reached: Vec<Cid> = reach(
+        &session.graph,
+        &seeds,
+        &held,
+        &held_locally,
+        &session.author,
+    )
+    .into_iter()
+    .filter(|c| !unpublished.contains(&c.to_string()))
+    .collect();
+    let mut copies = Vec::new();
+    for cid in &reached {
+        if held_locally.contains(&cid.to_string()) {
+            continue;
+        }
+        if let Some(object) = session.graph.object(cid) {
+            session
+                .store
+                .put(cid, object.bytes())
+                .map_err(|e| e.to_string())?;
+            copy_blobs(object, &session.importer, &session.store)?;
+            copies.push(cid.clone());
+        }
+    }
+    let leaving: Vec<Cid> = publishing
+        .iter()
+        .chain(also)
+        .chain(&reached)
+        .cloned()
+        .collect();
+    let exported = export(&session.cfg, &session.store, unpublished, &leaving)?;
+    let stayed = held_locally
+        .iter()
+        .filter(|c| !committed.contains(*c) && !unpublished.contains(*c))
+        .filter(|c| !leaving.iter().any(|l| l.to_string() == **c))
+        .cloned()
+        .collect();
+    Ok(Leaving {
+        copies,
+        exported,
+        stayed,
+    })
 }
 
 fn summary(published: usize, copied: usize, exported: usize, generation: Option<&(u64, Cid)>) {
@@ -1358,14 +1497,26 @@ fn held(store: &Store) -> Result<Vec<(Cid, Vec<u8>)>, String> {
     Ok(out)
 }
 
-/// The objects this corpus's own objects reach and it does not yet hold:
+/// The objects `from` reaches that `own` does not hold:
 /// what it cites, depends on, relates, annotates, or signs, the keys that
 /// wrote them, and -- so that what is copied reads as it did where it came
 /// from -- the tags, signatures, and retractions on what is copied, and the
 /// delegations made to this corpus's key.
-fn reach(graph: &Graph, own: &BTreeSet<String>, author: &str) -> Vec<Cid> {
+///
+/// An object only the local store holds -- not in `own`, not in a parent --
+/// is reached when something leaving names it, or when it signs something
+/// leaving. It is not reached by naming what leaves: an edit published on a
+/// branch since dropped supersedes, tags, or retracts what this corpus
+/// published, and must not ride out with the next publish (publet#134).
+fn reach(
+    graph: &Graph,
+    from: &BTreeSet<String>,
+    own: &BTreeSet<String>,
+    local: &BTreeSet<String>,
+    author: &str,
+) -> Vec<Cid> {
     let mut about: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let mut seeds: Vec<String> = own.iter().cloned().collect();
+    let mut seeds: Vec<String> = from.iter().cloned().collect();
     for text in graph.cids() {
         let Ok(cid) = text.parse::<Cid>() else {
             continue;
@@ -1373,6 +1524,7 @@ fn reach(graph: &Graph, own: &BTreeSet<String>, author: &str) -> Vec<Cid> {
         let Some(object) = graph.object(&cid) else {
             continue;
         };
+        let names_back = !local.contains(text) || own.contains(text) || object.kind() == "sig";
         let body = object.body();
         let target = match object.kind() {
             "sig" => body.get("target"),
@@ -1392,13 +1544,16 @@ fn reach(graph: &Graph, own: &BTreeSet<String>, author: &str) -> Vec<Cid> {
             },
             _ => None,
         };
-        if let Some(t) = target.and_then(Value::as_text) {
+        if let Some(t) = target.and_then(Value::as_text)
+            && names_back
+        {
             about.entry(t.to_owned()).or_default().push(text.to_owned());
         }
         // And forward: a copied version pulls in what supersedes it, so a
         // lineage cited by its genesis arrives with its head -- bounded by
         // the pinned membership, which is all this graph holds of a parent.
-        if object.kind() == "claim.relation"
+        if names_back
+            && object.kind() == "claim.relation"
             && body.get("kind").and_then(Value::as_text) == Some("supersedes")
             && let Some(older) = body.get("to").and_then(Value::as_text)
         {
@@ -1632,24 +1787,27 @@ fn import(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn export(cfg: &Config, store: &Store, drafts: &BTreeSet<String>) -> Result<usize, String> {
+fn export(
+    cfg: &Config,
+    store: &Store,
+    drafts: &BTreeSet<String>,
+    leaving: &[Cid],
+) -> Result<usize, String> {
     let discards = discards(cfg);
     let objects = cfg.objects();
     std::fs::create_dir_all(&objects).map_err(|e| e.to_string())?;
     let mut written = 0;
     let mut cited: Vec<Cid> = Vec::new();
-    for text in store.cids().map_err(|e| e.to_string())? {
+    for cid in leaving {
+        let text = cid.to_string();
         if discards.contains(&text) || drafts.contains(&text) {
             continue;
         }
-        let Ok(cid) = text.parse::<Cid>() else {
-            continue;
-        };
-        let path = objects.join(file_name(&cid));
+        let path = objects.join(file_name(cid));
         if path.exists() {
             continue;
         }
-        if let Some(bytes) = store.get(&cid).map_err(|e| e.to_string())? {
+        if let Some(bytes) = store.get(cid).map_err(|e| e.to_string())? {
             if let Ok(object) = Object::parse(&bytes) {
                 cited.extend(blob_of(object.peek()));
             }
