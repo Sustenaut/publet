@@ -300,10 +300,59 @@ pub(crate) fn apply_cutoff(graph: &mut Graph) {
     graph.set_legacy_cutoff_passed(publet_graph::after_legacy_cutoff(&crate::sign::created()));
 }
 
+/// Apply this workspace's attestation policy to the graph a parent
+/// corpus's records are checked in, its `objects/` being `held`: the
+/// attestations counted are those among the parent's own objects that a
+/// key of `trust` signed; with no attester named, the cutoff applies, as
+/// [`apply`] does for the store.
+pub(crate) fn apply_to_held(
+    trust: Option<&BTreeSet<String>>,
+    held: &[(Cid, Vec<u8>)],
+    graph: &mut Graph,
+) {
+    let Some(trust) = trust else {
+        apply_cutoff(graph);
+        return;
+    };
+    let by_cid: std::collections::BTreeMap<String, &[u8]> = held
+        .iter()
+        .map(|(cid, bytes)| (cid.to_string(), bytes.as_slice()))
+        .collect();
+    let (attested, problems) = gather_from(
+        held.iter().map(|(cid, _)| cid.clone()).collect(),
+        |cid| by_cid.get(&cid.to_string()).map(|b| b.to_vec()),
+        trust,
+    );
+    for problem in problems {
+        eprintln!("warning: {problem}");
+    }
+    graph.set_attested(Some(attested));
+}
+
 /// What every attestation in `store` that a key of `trust` signed covers,
 /// and what was wrong with those that could not be read.
 fn gather(store: &Store, trust: &BTreeSet<String>) -> Result<(Attested, Vec<String>), String> {
-    let get = |cid: &Cid| store.get(cid).ok().flatten();
+    let mut cids = Vec::new();
+    for text in store.cids().map_err(|e| e.to_string())? {
+        if let Ok(cid) = text.parse::<Cid>() {
+            cids.push(cid);
+        }
+    }
+    Ok(gather_from(
+        cids,
+        |cid| store.get(cid).ok().flatten(),
+        trust,
+    ))
+}
+
+/// What every attestation among `cids`, read with `get`, that a key of
+/// `trust` signed covers, and what was wrong with those that could not be
+/// read.
+fn gather_from(
+    cids: Vec<Cid>,
+    get: impl Fn(&Cid) -> Option<Vec<u8>>,
+    trust: &BTreeSet<String>,
+) -> (Attested, Vec<String>) {
     let object = |cid: &Cid| {
         get(cid).and_then(|bytes| {
             Object::parse(&bytes)
@@ -314,10 +363,7 @@ fn gather(store: &Store, trust: &BTreeSet<String>) -> Result<(Attested, Vec<Stri
     };
     let mut indexes = Vec::new();
     let mut sigs = Vec::new();
-    for text in store.cids().map_err(|e| e.to_string())? {
-        let Ok(cid) = text.parse::<Cid>() else {
-            continue;
-        };
+    for cid in cids {
         let Some(o) = object(&cid) else {
             continue;
         };
@@ -348,5 +394,5 @@ fn gather(store: &Store, trust: &BTreeSet<String>) -> Result<(Attested, Vec<Stri
             Err(e) => problems.push(format!("the attestation {cid} covers nothing: {e}")),
         }
     }
-    Ok((attested, problems))
+    (attested, problems)
 }

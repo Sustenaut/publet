@@ -170,6 +170,28 @@ def rename_reader(corpus, name: str):
     path.write_text(json.dumps(config, indent=2))
 
 
+def _child(corpus, name: str, trust: str | None) -> None:
+    """A child corpus of the corpus, in a sibling directory, whose own
+    workspace names whom it trusts to attest, if anyone."""
+    corpus.child = corpus.runner.cwd / name
+    corpus.child.mkdir()
+    corpus.ok("corpus", "init", f"--name={name}", f"--parent=base=../{corpus.root.name}",
+              cwd=corpus.child)
+    if trust is not None:
+        config = corpus.child / ".publet" / "config"
+        config.write_text((config.read_text() if config.exists() else "") + f"attest-trust={trust}\n")
+
+
+@given(parsers.parse('a child corpus "{name}" of the corpus'))
+def child_untrusting(corpus, name: str):
+    _child(corpus, name, None)
+
+
+@given(parsers.parse('a child corpus "{name}" of the corpus that trusts the corpus\'s new key'))
+def child_trusting(corpus, name: str):
+    _child(corpus, name, corpus.new)
+
+
 # --- When ------------------------------------------------------------------
 
 @when("I read the publet's claim in the corpus")
@@ -200,6 +222,13 @@ def read_dir_on(runner, corpus, monkeypatch, day: str):
 def read_in_reader_on(runner, corpus, monkeypatch, day: str):
     monkeypatch.setenv("PUB_CREATED", f"{day}T12:00:00Z")
     runner.act("pub", "read", corpus.target, cwd=corpus.reader)
+
+
+@when(parsers.parse("I ask the child's corpus status on {day}"))
+def child_status_on(runner, corpus, monkeypatch, day: str):
+    # The child checks its parent's records as it reads: $PUB_CREATED pins today.
+    monkeypatch.setenv("PUB_CREATED", f"{day}T12:00:00Z")
+    runner.act("pub", "corpus", "status", cwd=corpus.child)
 
 
 @when("I import the reader checkout's objects")

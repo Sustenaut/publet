@@ -12,6 +12,30 @@ Feature: A corpus attests its legacy objects, and a reader decides whom to trust
   Background:
     Given a corpus "demo" whose legacy Ed25519 key published the publet "tool.x"
 
+  Scenario: A child that names no attester stops counting its parent's legacy records after 2027-03-31
+    Given a child corpus "proj" of the corpus
+    When I ask the child's corpus status on 2027-03-31
+    Then it succeeds
+    When I ask the child's corpus status on 2027-04-01
+    Then it fails
+    And stderr mentions "signed only by a legacy Ed25519 key, which this reader no longer counts"
+    And stderr mentions "names no attester"
+
+  Scenario: A child that trusts its parent's attester counts the attested legacy records after 2027-03-31 too
+    Given the corpus moves to an ML-DSA-87 key and attests its objects
+    And a child corpus "proj" of the corpus that trusts the corpus's new key
+    When I ask the child's corpus status on 2027-03-31
+    Then it succeeds
+    When I ask the child's corpus status on 2027-04-01
+    Then it succeeds
+
+  Scenario: A child that trusts an attester counts no legacy record of its parent it has not attested
+    Given the corpus moves to an ML-DSA-87 key
+    And a child corpus "proj" of the corpus that trusts the corpus's new key
+    When I ask the child's corpus status on 2027-03-31
+    Then it fails
+    And stderr mentions "no attestation by a key `attest-trust` names covers it"
+
   Scenario: A legacy signature reads as not yet attested when the reader names no attester
     When I read the publet's claim in the corpus
     Then it prints "legacy (not yet attested)"

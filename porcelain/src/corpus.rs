@@ -249,7 +249,9 @@ pub(crate) struct ParentView {
 }
 
 impl ParentView {
-    fn load(cfg: &ParentConfig, pin: Option<&Pin>) -> Result<Self, String> {
+    /// `reader` is the child corpus's directory, whose workspace decides
+    /// which of the parent's signatures count.
+    fn load(cfg: &ParentConfig, pin: Option<&Pin>, reader: &Path) -> Result<Self, String> {
         if !cfg.path.join(CONFIG).is_file() {
             return Err(format!(
                 "parent `{}` is not at {}: {CONFIG} names it there, so check the parent \
@@ -275,7 +277,7 @@ impl ParentView {
         });
         let members = membership(&cfg.path.join("objects"), &pin.generation)
             .map_err(|e| format!("parent `{}`: {e}", cfg.alias))?;
-        check_parent_signatures(&cfg.path.join("objects"), &pin.generation)
+        check_parent_signatures(&cfg.path.join("objects"), &pin.generation, reader)
             .map_err(|e| format!("parent `{}`: {e}", cfg.alias))?;
         Ok(Self {
             alias: cfg.alias.clone(),
@@ -413,7 +415,13 @@ fn chain_of(objects: &Path, generation: &str) -> Result<Vec<Cid>, String> {
 /// Refuse a parent whose records up to the pinned generation are not signed
 /// by its publisher (Section 14.1.1), and say which unsigned records from
 /// before it signed are accepted.
-fn check_parent_signatures(objects: &Path, generation: &str) -> Result<(), String> {
+///
+/// The reader is the workspace at `reader`: its `attest-trust` decides
+/// whether a record signed only by a legacy Ed25519 key counts, by what
+/// the trusted keys' attestations among the parent's objects cover, and
+/// with no attester named the Section 15 cutoff does (2027-03-31), as for
+/// `pub read`, `pub bundle` and `pub why`.
+fn check_parent_signatures(objects: &Path, generation: &str, reader: &Path) -> Result<(), String> {
     let chain = chain_of(objects, generation)?;
     let mut held = Vec::new();
     for entry in std::fs::read_dir(objects).map_err(|e| e.to_string())? {
@@ -423,8 +431,27 @@ fn check_parent_signatures(objects: &Path, generation: &str) -> Result<(), Strin
             held.push((publet_graph::load::cid_of_file(&path, &bytes), bytes));
         }
     }
-    let graph = publet_domain::signature_graph(&held);
+    let trust = Workspace::open(reader)
+        .ok()
+        .and_then(|ws| crate::attest::trusted(&ws));
+    let mut graph = publet_domain::signature_graph(&held);
+    // A refusal is first checked as it would be with no policy, so that a
+    // record a legacy key signed is not called forged when it is only no
+    // longer counted.
     let warnings = publet_domain::check_records(&graph, &chain).map_err(|e| e.to_string())?;
+    crate::attest::apply_to_held(trust.as_ref(), &held, &mut graph);
+    publet_domain::check_records(&graph, &chain).map_err(|e| match e {
+        publet_domain::SignatureError::Forged { index, cid } => format!(
+            "generation {index} ({cid}) is signed only by a legacy Ed25519 key, which this \
+             reader no longer counts: {}",
+            if trust.is_some() {
+                "no attestation by a key `attest-trust` names covers it"
+            } else {
+                "`attest-trust` names no attester, and Section 15's cutoff, 2027-03-31, has passed"
+            }
+        ),
+        other => other.to_string(),
+    })?;
     if let Some(last) = warnings.last() {
         eprintln!(
             "warning: {} unsigned generation(s) in {}, accepted; the latest: {last}",
@@ -720,7 +747,7 @@ impl Session {
                 .iter()
                 .chain(&drafted.parents)
                 .find(|p| p.alias == parent.alias);
-            parents.push(ParentView::load(parent, pin)?);
+            parents.push(ParentView::load(parent, pin, &here)?);
         }
         // What is published wins: an upgrade re-resolves the lock's imports,
         // and a draft's older resolution must not undo it. Drafts only add
@@ -1339,7 +1366,7 @@ pub(crate) fn visible_graph(here: &Path, store: &Store) -> Result<Graph, String>
                 .iter()
                 .chain(&drafted.parents)
                 .find(|p| p.alias == parent.alias);
-            objects.extend(ParentView::load(parent, pin)?.objects()?);
+            objects.extend(ParentView::load(parent, pin, here)?.objects()?);
         }
     }
     publet_graph::load::from_objects(objects).map_err(|e| e.to_string())
@@ -1796,7 +1823,7 @@ fn status(args: &[String]) -> Result<(), String> {
     }
     for parent in &cfg.parents {
         let pin = meta.parents.iter().find(|p| p.alias == parent.alias);
-        let view = ParentView::load(parent, pin)?;
+        let view = ParentView::load(parent, pin, &here)?;
         let ahead = view.latest.0.saturating_sub(view.pin.index);
         let state = if ahead == 0 {
             "up to date".to_owned()
@@ -1845,7 +1872,7 @@ fn upgrade(args: &[String]) -> Result<(), String> {
         .iter()
         .filter(|p| only.is_none_or(|a| a == p.alias))
     {
-        let latest = ParentView::load(parent, None)?;
+        let latest = ParentView::load(parent, None, &here)?;
         let previous = meta
             .parents
             .iter()
