@@ -1282,6 +1282,7 @@ name = "publet-net"
 version = "0.6.2"
 dependencies = [
  "axum",
+ "proptest",
  "publet-algorithms",
  "publet-core",
  "publet-domain",

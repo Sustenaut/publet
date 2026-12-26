@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "Cargo.toml and Cargo.lock: publet-net has proptest as a dev-dependency, and the workspace asks for publet-domain and publet-net 0.6.2"
+}

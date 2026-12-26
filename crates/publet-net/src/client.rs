@@ -51,6 +51,8 @@ pub enum ClientError {
 }
 
 /// A client for one peer.
+///
+/// Nothing is sent until one of its methods is called.
 #[derive(Debug, Clone)]
 pub struct Client {
     base: String,
@@ -63,6 +65,69 @@ impl Client {
     /// # Errors
     ///
     /// Returns [`ClientError::Transport`] if the HTTP client cannot be built.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use std::sync::Arc;
+    /// #
+    /// # use publet_algorithms::membership::Membership;
+    /// # use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// # use publet_net::{Client, Node, router};
+    /// # use publet_store::Store;
+    /// # /// Stores a domain with one claim, and returns its name and the claim's.
+    /// # fn publish(store: &Store) -> Result<(Cid, Cid), Box<dyn std::error::Error>> {
+    /// #     let alice = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
+    /// #     let object = |kind| Object::builder(kind, &alice).created("2026-10-05T00:00:00Z");
+    /// #     let text = |value: &str| Value::Text(value.to_owned());
+    /// #
+    /// #     let claim = object("claim.prose")
+    /// #         .field("class", text("definitional"))
+    /// #         .field("lang", text("en"))
+    /// #         .field("content", text("spring tide: a tide of greatest range"))
+    /// #         .build()?;
+    /// #     let member = Cid::of(&claim, HashAlg::DEFAULT);
+    /// #     let root = Membership::new([member.to_string()]).root();
+    /// #     let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).ok_or("no digest")?;
+    /// #     let manifest = object("domain")
+    /// #         .field("label", text("tides"))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("bound", Value::Uint(1_000_000))
+    /// #         .field("size", Value::Uint(claim.len() as u64))
+    /// #         .build()?;
+    /// #     let domain = Cid::of(&manifest, HashAlg::Sha2_256);
+    /// #     let genesis = object("generation")
+    /// #         .field("domain", text(&domain.to_string()))
+    /// #         .field("index", Value::Uint(0))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("added", Value::Array(vec![text(&member.to_string())]))
+    /// #         .build()?;
+    /// #
+    /// #     store.put(&member, &claim)?;
+    /// #     store.put(&domain, &manifest)?;
+    /// #     store.declare(&domain, &[member.to_string()])?;
+    /// #     store.put_generation(&domain, 0, &genesis)?;
+    /// #     Ok((domain, member))
+    /// # }
+    /// # /// Serves a store on a free port, and returns its address.
+    /// # async fn serve(store: Store) -> Result<String, Box<dyn std::error::Error>> {
+    /// #     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    /// #     let peer = format!("http://{}", listener.local_addr()?);
+    /// #     let app = router(Node::new(Arc::new(store)));
+    /// #     tokio::spawn(async move { axum::serve(listener, app).await });
+    /// #     Ok(peer)
+    /// # }
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let dir = tempfile::tempdir()?;
+    /// # let store = Store::open(&dir.path().join("peer.redb"))?;
+    /// // `publish` and `serve` are in the crate's own example.
+    /// let (_, claim) = publish(&store)?;
+    /// let client = Client::new(&serve(store).await?)?;
+    /// assert!(client.object(&claim).await.is_ok());
+    /// # Ok(())
+    /// # }
+    /// ```
     pub fn new(base: &str) -> Result<Self, ClientError> {
         Ok(Self {
             base: base.trim_end_matches('/').to_owned(),
@@ -81,6 +146,21 @@ impl Client {
     /// # Errors
     ///
     /// Returns [`ClientError::Transport`] if the proxy cannot be configured.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_net::Client;
+    ///
+    /// // Tor's local proxy. `socks5h` has the proxy look the name up too, so
+    /// // the reader's own name server does not learn of the peer.
+    /// let client = Client::with_proxy("http://peer.example", "socks5h://127.0.0.1:9050")?;
+    /// # let _ = client;
+    /// // Nothing is sent until the client is asked for something. An address
+    /// // that no proxy could have is refused here.
+    /// assert!(Client::with_proxy("http://peer.example", "not a proxy").is_err());
+    /// # Ok::<(), publet_net::ClientError>(())
+    /// ```
     pub fn with_proxy(base: &str, proxy: &str) -> Result<Self, ClientError> {
         let proxy =
             reqwest::Proxy::all(proxy).map_err(|e| ClientError::Transport(e.to_string()))?;
@@ -121,6 +201,76 @@ impl Client {
     ///
     /// Returns [`ClientError::WrongObject`] if the bytes do not hash to
     /// `cid`, or [`ClientError`] on a transport or status failure.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use std::sync::Arc;
+    /// #
+    /// # use publet_algorithms::membership::Membership;
+    /// # use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// # use publet_net::{Client, Node, router};
+    /// # use publet_store::Store;
+    /// # use publet_net::ClientError;
+    /// # /// Stores a domain with one claim, and returns its name and the claim's.
+    /// # fn publish(store: &Store) -> Result<(Cid, Cid), Box<dyn std::error::Error>> {
+    /// #     let alice = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
+    /// #     let object = |kind| Object::builder(kind, &alice).created("2026-10-05T00:00:00Z");
+    /// #     let text = |value: &str| Value::Text(value.to_owned());
+    /// #
+    /// #     let claim = object("claim.prose")
+    /// #         .field("class", text("definitional"))
+    /// #         .field("lang", text("en"))
+    /// #         .field("content", text("spring tide: a tide of greatest range"))
+    /// #         .build()?;
+    /// #     let member = Cid::of(&claim, HashAlg::DEFAULT);
+    /// #     let root = Membership::new([member.to_string()]).root();
+    /// #     let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).ok_or("no digest")?;
+    /// #     let manifest = object("domain")
+    /// #         .field("label", text("tides"))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("bound", Value::Uint(1_000_000))
+    /// #         .field("size", Value::Uint(claim.len() as u64))
+    /// #         .build()?;
+    /// #     let domain = Cid::of(&manifest, HashAlg::Sha2_256);
+    /// #     let genesis = object("generation")
+    /// #         .field("domain", text(&domain.to_string()))
+    /// #         .field("index", Value::Uint(0))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("added", Value::Array(vec![text(&member.to_string())]))
+    /// #         .build()?;
+    /// #
+    /// #     store.put(&member, &claim)?;
+    /// #     store.put(&domain, &manifest)?;
+    /// #     store.declare(&domain, &[member.to_string()])?;
+    /// #     store.put_generation(&domain, 0, &genesis)?;
+    /// #     Ok((domain, member))
+    /// # }
+    /// # /// Serves a store on a free port, and returns its address.
+    /// # async fn serve(store: Store) -> Result<String, Box<dyn std::error::Error>> {
+    /// #     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    /// #     let peer = format!("http://{}", listener.local_addr()?);
+    /// #     let app = router(Node::new(Arc::new(store)));
+    /// #     tokio::spawn(async move { axum::serve(listener, app).await });
+    /// #     Ok(peer)
+    /// # }
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let dir = tempfile::tempdir()?;
+    /// # let store = Store::open(&dir.path().join("peer.redb"))?;
+    /// // `publish` and `serve` are in the crate's own example.
+    /// let (_, claim) = publish(&store)?;
+    /// let client = Client::new(&serve(store).await?)?;
+    /// let bytes = client.object(&claim).await?;
+    /// assert!(claim.verifies(&bytes));
+    ///
+    /// // An object that the peer does not hold is a 404.
+    /// let absent = Cid::of(b"something else", HashAlg::DEFAULT);
+    /// let error = client.object(&absent).await;
+    /// assert!(matches!(error, Err(ClientError::Status { status: 404, .. })));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn object(&self, cid: &Cid) -> Result<Vec<u8>, ClientError> {
         let bytes = self.get(&format!("/pub/v1/object/{cid}")).await?;
         if !cid.verifies(&bytes) {
@@ -137,6 +287,69 @@ impl Client {
     /// # Errors
     ///
     /// Returns [`ClientError`] on a transport or status failure.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use std::sync::Arc;
+    /// #
+    /// # use publet_algorithms::membership::Membership;
+    /// # use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// # use publet_net::{Client, Node, router};
+    /// # use publet_store::Store;
+    /// # /// Stores a domain with one claim, and returns its name and the claim's.
+    /// # fn publish(store: &Store) -> Result<(Cid, Cid), Box<dyn std::error::Error>> {
+    /// #     let alice = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
+    /// #     let object = |kind| Object::builder(kind, &alice).created("2026-10-05T00:00:00Z");
+    /// #     let text = |value: &str| Value::Text(value.to_owned());
+    /// #
+    /// #     let claim = object("claim.prose")
+    /// #         .field("class", text("definitional"))
+    /// #         .field("lang", text("en"))
+    /// #         .field("content", text("spring tide: a tide of greatest range"))
+    /// #         .build()?;
+    /// #     let member = Cid::of(&claim, HashAlg::DEFAULT);
+    /// #     let root = Membership::new([member.to_string()]).root();
+    /// #     let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).ok_or("no digest")?;
+    /// #     let manifest = object("domain")
+    /// #         .field("label", text("tides"))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("bound", Value::Uint(1_000_000))
+    /// #         .field("size", Value::Uint(claim.len() as u64))
+    /// #         .build()?;
+    /// #     let domain = Cid::of(&manifest, HashAlg::Sha2_256);
+    /// #     let genesis = object("generation")
+    /// #         .field("domain", text(&domain.to_string()))
+    /// #         .field("index", Value::Uint(0))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("added", Value::Array(vec![text(&member.to_string())]))
+    /// #         .build()?;
+    /// #
+    /// #     store.put(&member, &claim)?;
+    /// #     store.put(&domain, &manifest)?;
+    /// #     store.declare(&domain, &[member.to_string()])?;
+    /// #     store.put_generation(&domain, 0, &genesis)?;
+    /// #     Ok((domain, member))
+    /// # }
+    /// # /// Serves a store on a free port, and returns its address.
+    /// # async fn serve(store: Store) -> Result<String, Box<dyn std::error::Error>> {
+    /// #     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    /// #     let peer = format!("http://{}", listener.local_addr()?);
+    /// #     let app = router(Node::new(Arc::new(store)));
+    /// #     tokio::spawn(async move { axum::serve(listener, app).await });
+    /// #     Ok(peer)
+    /// # }
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let dir = tempfile::tempdir()?;
+    /// # let store = Store::open(&dir.path().join("peer.redb"))?;
+    /// // `publish` and `serve` are in the crate's own example.
+    /// let (domain, _) = publish(&store)?;
+    /// let client = Client::new(&serve(store).await?)?;
+    /// assert_eq!(client.declared_set().await?, [domain.to_string()]);
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn declared_set(&self) -> Result<Vec<String>, ClientError> {
         let bytes = self.get("/pub/v1/set").await?;
         Ok(String::from_utf8_lossy(&bytes)
@@ -156,6 +369,72 @@ impl Client {
     /// # Errors
     ///
     /// Returns [`ClientError`] on a transport, status, or framing failure.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use std::sync::Arc;
+    /// #
+    /// # use publet_algorithms::membership::Membership;
+    /// # use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// # use publet_net::{Client, Node, router};
+    /// # use publet_store::Store;
+    /// # /// Stores a domain with one claim, and returns its name and the claim's.
+    /// # fn publish(store: &Store) -> Result<(Cid, Cid), Box<dyn std::error::Error>> {
+    /// #     let alice = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
+    /// #     let object = |kind| Object::builder(kind, &alice).created("2026-10-05T00:00:00Z");
+    /// #     let text = |value: &str| Value::Text(value.to_owned());
+    /// #
+    /// #     let claim = object("claim.prose")
+    /// #         .field("class", text("definitional"))
+    /// #         .field("lang", text("en"))
+    /// #         .field("content", text("spring tide: a tide of greatest range"))
+    /// #         .build()?;
+    /// #     let member = Cid::of(&claim, HashAlg::DEFAULT);
+    /// #     let root = Membership::new([member.to_string()]).root();
+    /// #     let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).ok_or("no digest")?;
+    /// #     let manifest = object("domain")
+    /// #         .field("label", text("tides"))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("bound", Value::Uint(1_000_000))
+    /// #         .field("size", Value::Uint(claim.len() as u64))
+    /// #         .build()?;
+    /// #     let domain = Cid::of(&manifest, HashAlg::Sha2_256);
+    /// #     let genesis = object("generation")
+    /// #         .field("domain", text(&domain.to_string()))
+    /// #         .field("index", Value::Uint(0))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("added", Value::Array(vec![text(&member.to_string())]))
+    /// #         .build()?;
+    /// #
+    /// #     store.put(&member, &claim)?;
+    /// #     store.put(&domain, &manifest)?;
+    /// #     store.declare(&domain, &[member.to_string()])?;
+    /// #     store.put_generation(&domain, 0, &genesis)?;
+    /// #     Ok((domain, member))
+    /// # }
+    /// # /// Serves a store on a free port, and returns its address.
+    /// # async fn serve(store: Store) -> Result<String, Box<dyn std::error::Error>> {
+    /// #     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    /// #     let peer = format!("http://{}", listener.local_addr()?);
+    /// #     let app = router(Node::new(Arc::new(store)));
+    /// #     tokio::spawn(async move { axum::serve(listener, app).await });
+    /// #     Ok(peer)
+    /// # }
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let dir = tempfile::tempdir()?;
+    /// # let store = Store::open(&dir.path().join("peer.redb"))?;
+    /// // `publish` and `serve` are in the crate's own example.
+    /// let (domain, claim) = publish(&store)?;
+    /// let client = Client::new(&serve(store).await?)?;
+    /// let objects = client.pack(&domain).await?;
+    /// // The manifest, the genesis record and the claim.
+    /// assert_eq!(objects.len(), 3);
+    /// assert!(objects.iter().any(|bytes| claim.verifies(bytes)));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn pack(&self, domain: &Cid) -> Result<Vec<Vec<u8>>, ClientError> {
         let bytes = self.get(&format!("/pub/v1/domain/{domain}/pack")).await?;
         Ok(wire::unpack(&bytes)?)
@@ -170,6 +449,74 @@ impl Client {
     /// # Errors
     ///
     /// Returns [`ClientError`] on a transport, status, or framing failure.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use std::sync::Arc;
+    /// #
+    /// # use publet_algorithms::membership::Membership;
+    /// # use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// # use publet_net::{Client, Node, router};
+    /// # use publet_store::Store;
+    /// # use publet_net::ClientError;
+    /// # /// Stores a domain with one claim, and returns its name and the claim's.
+    /// # fn publish(store: &Store) -> Result<(Cid, Cid), Box<dyn std::error::Error>> {
+    /// #     let alice = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
+    /// #     let object = |kind| Object::builder(kind, &alice).created("2026-10-05T00:00:00Z");
+    /// #     let text = |value: &str| Value::Text(value.to_owned());
+    /// #
+    /// #     let claim = object("claim.prose")
+    /// #         .field("class", text("definitional"))
+    /// #         .field("lang", text("en"))
+    /// #         .field("content", text("spring tide: a tide of greatest range"))
+    /// #         .build()?;
+    /// #     let member = Cid::of(&claim, HashAlg::DEFAULT);
+    /// #     let root = Membership::new([member.to_string()]).root();
+    /// #     let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).ok_or("no digest")?;
+    /// #     let manifest = object("domain")
+    /// #         .field("label", text("tides"))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("bound", Value::Uint(1_000_000))
+    /// #         .field("size", Value::Uint(claim.len() as u64))
+    /// #         .build()?;
+    /// #     let domain = Cid::of(&manifest, HashAlg::Sha2_256);
+    /// #     let genesis = object("generation")
+    /// #         .field("domain", text(&domain.to_string()))
+    /// #         .field("index", Value::Uint(0))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("added", Value::Array(vec![text(&member.to_string())]))
+    /// #         .build()?;
+    /// #
+    /// #     store.put(&member, &claim)?;
+    /// #     store.put(&domain, &manifest)?;
+    /// #     store.declare(&domain, &[member.to_string()])?;
+    /// #     store.put_generation(&domain, 0, &genesis)?;
+    /// #     Ok((domain, member))
+    /// # }
+    /// # /// Serves a store on a free port, and returns its address.
+    /// # async fn serve(store: Store) -> Result<String, Box<dyn std::error::Error>> {
+    /// #     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    /// #     let peer = format!("http://{}", listener.local_addr()?);
+    /// #     let app = router(Node::new(Arc::new(store)));
+    /// #     tokio::spawn(async move { axum::serve(listener, app).await });
+    /// #     Ok(peer)
+    /// # }
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let dir = tempfile::tempdir()?;
+    /// # let store = Store::open(&dir.path().join("peer.redb"))?;
+    /// // `publish` and `serve` are in the crate's own example.
+    /// let (domain, _) = publish(&store)?;
+    /// let client = Client::new(&serve(store).await?)?;
+    /// // The peer is at the genesis, so there is nothing after it.
+    /// assert!(client.delta(&domain, 0, 0).await?.is_empty());
+    /// // A generation that the peer has no record of is a 404.
+    /// let error = client.delta(&domain, 0, 1).await;
+    /// assert!(matches!(error, Err(ClientError::Status { status: 404, .. })));
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn delta(
         &self,
         domain: &Cid,
@@ -187,6 +534,70 @@ impl Client {
     /// # Errors
     ///
     /// Returns [`ClientError`] on a transport or status failure.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use std::sync::Arc;
+    /// #
+    /// # use publet_algorithms::membership::Membership;
+    /// # use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// # use publet_net::{Client, Node, router};
+    /// # use publet_store::Store;
+    /// # /// Stores a domain with one claim, and returns its name and the claim's.
+    /// # fn publish(store: &Store) -> Result<(Cid, Cid), Box<dyn std::error::Error>> {
+    /// #     let alice = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
+    /// #     let object = |kind| Object::builder(kind, &alice).created("2026-10-05T00:00:00Z");
+    /// #     let text = |value: &str| Value::Text(value.to_owned());
+    /// #
+    /// #     let claim = object("claim.prose")
+    /// #         .field("class", text("definitional"))
+    /// #         .field("lang", text("en"))
+    /// #         .field("content", text("spring tide: a tide of greatest range"))
+    /// #         .build()?;
+    /// #     let member = Cid::of(&claim, HashAlg::DEFAULT);
+    /// #     let root = Membership::new([member.to_string()]).root();
+    /// #     let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).ok_or("no digest")?;
+    /// #     let manifest = object("domain")
+    /// #         .field("label", text("tides"))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("bound", Value::Uint(1_000_000))
+    /// #         .field("size", Value::Uint(claim.len() as u64))
+    /// #         .build()?;
+    /// #     let domain = Cid::of(&manifest, HashAlg::Sha2_256);
+    /// #     let genesis = object("generation")
+    /// #         .field("domain", text(&domain.to_string()))
+    /// #         .field("index", Value::Uint(0))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("added", Value::Array(vec![text(&member.to_string())]))
+    /// #         .build()?;
+    /// #
+    /// #     store.put(&member, &claim)?;
+    /// #     store.put(&domain, &manifest)?;
+    /// #     store.declare(&domain, &[member.to_string()])?;
+    /// #     store.put_generation(&domain, 0, &genesis)?;
+    /// #     Ok((domain, member))
+    /// # }
+    /// # /// Serves a store on a free port, and returns its address.
+    /// # async fn serve(store: Store) -> Result<String, Box<dyn std::error::Error>> {
+    /// #     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    /// #     let peer = format!("http://{}", listener.local_addr()?);
+    /// #     let app = router(Node::new(Arc::new(store)));
+    /// #     tokio::spawn(async move { axum::serve(listener, app).await });
+    /// #     Ok(peer)
+    /// # }
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let dir = tempfile::tempdir()?;
+    /// # let store = Store::open(&dir.path().join("peer.redb"))?;
+    /// // `publish` and `serve` are in the crate's own example.
+    /// let (domain, _) = publish(&store)?;
+    /// let client = Client::new(&serve(store).await?)?;
+    /// // A domain at its genesis has no earlier generation to start from.
+    /// assert!(client.checkpoints(&domain).await?.is_empty());
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn checkpoints(&self, domain: &Cid) -> Result<Vec<u64>, ClientError> {
         let bytes = self
             .get(&format!("/pub/v1/domain/{domain}/checkpoints"))
@@ -197,12 +608,50 @@ impl Client {
             .collect())
     }
 
-    /// Offer one object to the peer.
+    /// Offer one object to the peer, and say whether it was new there.
+    ///
+    /// A peer that already holds the object answers `409`, which is `false`
+    /// here and not an error.
     ///
     /// # Errors
     ///
-    /// Returns [`ClientError`] on a transport failure. A `409` means the
-    /// peer already holds it, which is reported as success.
+    /// Returns [`ClientError`] on a transport failure, or a status other than
+    /// `202` and `409`, such as the `400` for bytes that are no object.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use std::sync::Arc;
+    /// #
+    /// # use publet_core::{Cid, HashAlg};
+    /// # use publet_net::{Client, Node, router};
+    /// # use publet_store::Store;
+    /// # use publet_core::{Object, cbor::Value};
+    /// # /// Serves a store on a free port, and returns its address.
+    /// # async fn serve(store: Store) -> Result<String, Box<dyn std::error::Error>> {
+    /// #     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    /// #     let peer = format!("http://{}", listener.local_addr()?);
+    /// #     let app = router(Node::new(Arc::new(store)));
+    /// #     tokio::spawn(async move { axum::serve(listener, app).await });
+    /// #     Ok(peer)
+    /// # }
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let dir = tempfile::tempdir()?;
+    /// # let store = Store::open(&dir.path().join("peer.redb"))?;
+    /// // `serve` is in the crate's own example.
+    /// let client = Client::new(&serve(store).await?)?;
+    /// let bytes = Object::builder("claim.prose", &Cid::of(b"alice's key", HashAlg::DEFAULT).to_string())
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("class", Value::Text("definitional".into()))
+    ///     .field("lang", Value::Text("en".into()))
+    ///     .field("content", Value::Text("spring tide: a tide of greatest range".into()))
+    ///     .build()?;
+    /// assert!(client.offer(&bytes).await?, "the peer took it");
+    /// assert!(!client.offer(&bytes).await?, "the peer already held it");
+    /// # Ok(())
+    /// # }
+    /// ```
     pub async fn offer(&self, bytes: &[u8]) -> Result<bool, ClientError> {
         let response = self
             .http

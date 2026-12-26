@@ -66,6 +66,13 @@ pub enum DeltaError {
 
 /// Apply a contiguous run of generation records to a membership.
 ///
+/// `start_index` is the generation that `start` is the membership of. Only the
+/// root after the last record is compared. The `domain` and `parent` of the
+/// records are not read: [`replay`] checks `parent`, and [`records_of`]
+/// chooses a domain's records.
+///
+/// [`records_of`]: crate::records_of
+///
 /// # Examples
 ///
 /// ```
@@ -94,24 +101,40 @@ pub enum DeltaError {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
+/// # Complexity
+///
+/// O(m log m) for m members and changes together, and one root over the
+/// members that result.
+///
 /// # Errors
 ///
-/// Returns [`DeltaError`] if the records are not contiguous or if the
-/// resulting root does not match what the final record declares.
+/// Returns [`DeltaError::Empty`] if there are no records,
+/// [`DeltaError::NotContiguous`] if their indices do not continue
+/// `start_index` one by one, and [`DeltaError::RootMismatch`] if the resulting
+/// root is not the one the last record declares.
 pub fn apply(
     start: &Membership,
     start_index: u64,
     records: &[Generation],
 ) -> Result<Membership, DeltaError> {
-    for (expected, record) in (start_index + 1..).zip(records.iter()) {
-        if record.index != expected {
-            return Err(DeltaError::NotContiguous {
-                expected,
-                found: record.index,
-            });
-        }
+    let mut index = start_index;
+    for record in records {
+        contiguous(index, record.index)?;
+        index = record.index;
     }
     change(start, records)
+}
+
+/// Whether `found` is the index after `index`. Both can come from a peer, and
+/// nothing comes after the last index there is.
+fn contiguous(index: u64, found: u64) -> Result<(), DeltaError> {
+    if index.checked_add(1) == Some(found) {
+        return Ok(());
+    }
+    Err(DeltaError::NotContiguous {
+        expected: index.saturating_add(1),
+        found,
+    })
 }
 
 /// The membership after `records`, checked against the root the last of them
@@ -153,6 +176,11 @@ fn change(start: &Membership, records: &[Generation]) -> Result<Membership, Delt
 /// replays the records it held before with those it received has checked that
 /// the later state extends the earlier one, as a consistency proof would show
 /// (Section 14.1.1).
+///
+/// The `domain` of the records is not read. [`records_of`] chooses a domain's
+/// records.
+///
+/// [`records_of`]: crate::records_of
 ///
 /// # Examples
 ///
@@ -200,11 +228,18 @@ fn change(start: &Membership, records: &[Generation]) -> Result<Membership, Delt
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
+/// # Complexity
+///
+/// Every record is applied to a copy of the membership, and its root is
+/// computed. So the cost is O(r · m log m) for r records and at most m
+/// members.
+///
 /// # Errors
 ///
-/// Returns [`DeltaError`] if a record is missing, does not follow the one
-/// before it, or declares another root than its changes give, or if no root
-/// is the manifest's.
+/// Returns [`DeltaError`] if there are no records, if the first is not a
+/// genesis, if a record is missing, does not name the one before it as its
+/// `parent`, or declares another root than its changes give, or if no root is
+/// `snapshot`.
 pub fn replay(records: &[(Cid, Generation)], snapshot: &Cid) -> Result<Membership, DeltaError> {
     let Some((_, genesis)) = records.first() else {
         return Err(DeltaError::Empty);
@@ -218,12 +253,7 @@ pub fn replay(records: &[(Cid, Generation)], snapshot: &Cid) -> Result<Membershi
     let mut before: Option<&(Cid, Generation)> = None;
     for record in records {
         if let Some((parent, previous)) = before {
-            if record.1.index != previous.index + 1 {
-                return Err(DeltaError::NotContiguous {
-                    expected: previous.index + 1,
-                    found: record.1.index,
-                });
-            }
+            contiguous(previous.index, record.1.index)?;
             if record.1.parent.as_ref() != Some(parent) {
                 return Err(DeltaError::NotFollowing {
                     index: record.1.index,

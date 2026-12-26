@@ -216,6 +216,7 @@ async fn synchronization_transmits_no_object_identifiers() {
     }
 }
 
+// covers: router
 #[test]
 fn no_route_accepts_a_list_of_held_identifiers() {
     // The route table is the conformance surface. A route taking a body of
@@ -243,6 +244,23 @@ fn no_route_accepts_a_list_of_held_identifiers() {
         routes.iter().filter(|r| r.contains("post(")).count(),
         1,
         "each accepting route is a place have/want could be reintroduced"
+    );
+}
+
+#[tokio::test]
+async fn a_delta_from_the_last_index_there_is_is_empty() {
+    // `from` is the client's to choose, and nothing comes after it.
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Store::open(&dir.path().join("s.redb")).unwrap());
+    let (domain, _) = publisher(&store);
+    let client = Client::new(&serve(store).await).unwrap();
+
+    let last = u64::MAX;
+    assert!(client.delta(&domain, last, last).await.unwrap().is_empty());
+    let beyond = client.delta(&domain, last - 1, last).await;
+    assert!(
+        matches!(beyond, Err(ClientError::Status { status: 404, .. })),
+        "{beyond:?}"
     );
 }
 
@@ -278,6 +296,7 @@ async fn offering_an_object_twice_is_reported_as_already_held() {
     );
 }
 
+// covers: wire::pack, wire::unpack
 #[test]
 fn packs_round_trip() {
     let objects: Vec<Vec<u8>> = (1..=5).map(|n| claim(n).1).collect();
@@ -285,6 +304,7 @@ fn packs_round_trip() {
     assert_eq!(publet_net::wire::unpack(&packed).unwrap(), objects);
 }
 
+// covers: wire::unpack
 #[test]
 fn a_truncated_pack_is_refused() {
     let objects: Vec<Vec<u8>> = (1..=3).map(|n| claim(n).1).collect();

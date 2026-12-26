@@ -3,9 +3,22 @@ name = "publet-net"
 description = "HTTP client and server for the retrieval interface."
 version = "0.6.2"
 edition.workspace = true
+# The workspace's, which is the toolchain publet is developed with: the
+# publet-store this crate builds on asks for it too.
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/publet-net"
+keywords = ["content-addressing", "http", "replication", "sync", "publet"]
+categories = ["network-programming", "web-programming"]
+# Anchored with /: like gitignore patterns, a bare name matches at any depth.
+include = ["/src/**/*.rs", "/tests/**/*.rs", "/README.md", "/CHANGELOG.md", "/LICENSE", "/SECURITY.md", "/SUPPLY-CHAIN.md", "/TESTING.md"]
+
+[package.metadata.docs.rs]
+# Link every item in the rendered source to its definition (docs.rs builds
+# with nightly rustdoc, which has the flag).
+rustdoc-args = ["--generate-link-to-definition"]
+all-features = true
 
 [dependencies]
 publet-core.workspace = true
@@ -22,6 +35,7 @@ reqwest = { version = "0.13", default-features = false, features = [
 ] }
 
 [dev-dependencies]
+proptest = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "time"] }
 
