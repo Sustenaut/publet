@@ -100,7 +100,7 @@ guard-msrv: ## Fail if the published crates declare different minimum Rust versi
 	    || { echo "$$crate does not declare publet-core's minimum Rust version, $(MSRV)"; exit 1; }; \
 	done
 
-check: sync-check fmt-check lint guard-floats guard-deps guard-eval guard-rules guard-msrv test doc functional spec-coverage script-tests vectors-check publish-check doc-coverage-check supply-chain-check vet deny ## Everything CI runs
+check: sync-check fmt-check lint guard-floats guard-deps guard-eval guard-rules guard-msrv test doc rules spec-coverage script-tests vectors-check publish-check doc-coverage-check supply-chain-check vet deny ## Everything CI runs
 
 clean: ## Remove build artifacts
 	$(CARGO) clean

@@ -24,7 +24,8 @@ theorem split_unique (p q s t : Bytes) (hp : (0 : UInt8) ∉ p) (hq : (0 : UInt8
       obtain ⟨rfl, h2⟩ := ih q hp.2 hq.2 h.2
       exact ⟨by rw [h.1], h2⟩
 
-/-- One signed message can be read back in only one way: a signature made for one purpose and
+/-- @rule:publet-core.sig.one-purpose
+One signed message can be read back in only one way: a signature made for one purpose and
 target is never a signature for another. -/
 theorem message_injective (d p q s t m : Bytes) (h1 : message d p s = some m)
     (h2 : message d q t = some m) : p = q ∧ s = t := by
