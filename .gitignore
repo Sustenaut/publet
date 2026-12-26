@@ -52,3 +52,6 @@ render.json
 /proofs/.lake/
 /proofs/.lean/
 /proofs/answers/target/
+
+# Python's coverage, run by hand.
+.coverage
