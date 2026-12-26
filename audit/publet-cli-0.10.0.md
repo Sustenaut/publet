@@ -5,19 +5,19 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-26
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: f583c46cc1bff19c72990c104bbecc3d57623630
+commit: 699ef1bdc934f36b090c7aa99b5d034f9a899b01
 last-release: v0.9.0
 ---
 
 # Quality audit: publet-cli 0.10.0
 
-Prepared by `pubrules audit prepare` at `f583c46` plus uncommitted changes, against the Rust crate standard named above. publet-cli is a command-line tool (binary only): section 9 applies. 0.10.0 is the version to release (`pubrel next --package publet-cli`), after `v0.9.0`.
+Prepared by `pubrules audit prepare` at `699ef1b` plus uncommitted changes, against the Rust crate standard named above. publet-cli is a command-line tool (binary only): section 9 applies. 0.10.0 is the version to release (`pubrel next --package publet-cli`), after `v0.9.0`.
 
 Every rule a machine can decide was decided by `pubrules audit prepare`. The 11 rules that need judgement were then judged by Claude for what changed since 0.9.0, and four verdicts are carried.
 
 What changed in the program is `pub sync`, in `porcelain/src/main.rs` (Sustenaut/publet#207). It checks what a peer sends against the domain asked for, through `publet_net::sync`, and stores nothing unless it is the whole domain. It takes no `--from`, and refuses an option it does not know and a `--to` that is not a number, which it passed over before.
 
-Its row said that a peer is refused when the publisher did not sign the records. Records that nobody signed are taken in with a warning, and the pull request with this report corrects the row.
+Its row said that a peer is refused when the publisher did not sign the records. Records that nobody signed are taken in with a warning, and the pull request with this report corrects the row. The same pull request has `publet_net::sync` refuse a genesis signed by another key than the publisher's.
 
 ## Blocks a release
 
@@ -311,10 +311,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "f583c46cc1bff19c72990c104bbecc3d57623630",
+ "commit": "699ef1bdc934f36b090c7aa99b5d034f9a899b01",
  "files": {
   "each:docs": {
-   "README.md": "de3158ac1e824f74ec80f6e0275010c27ed000c147b3ed441402aec977af8ec3",
+   "README.md": "967670ec19eb514d265cbdea9616d204ecb1aff61d9b893e14ba777ea634a512",
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
   },
   "each:features": {
@@ -358,7 +358,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "ac41748bb6a97898d1b2a1d7752e3e5a96aff2f55b417453d4bad8f2e54e6107"
+    "tests": "72fd0fa165093d1007386f25f3cae84d1aab2abe1ed6c8bfc6733a8eaa9b8f44"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -373,7 +373,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "db9329acead744a739ba19ec0968888659d2a7c336db867dd5d90a714dfde593",
-    "tests": "ac41748bb6a97898d1b2a1d7752e3e5a96aff2f55b417453d4bad8f2e54e6107"
+    "tests": "72fd0fa165093d1007386f25f3cae84d1aab2abe1ed6c8bfc6733a8eaa9b8f44"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -393,7 +393,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "de3158ac1e824f74ec80f6e0275010c27ed000c147b3ed441402aec977af8ec3"
+    "readme": "967670ec19eb514d265cbdea9616d204ecb1aff61d9b893e14ba777ea634a512"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"

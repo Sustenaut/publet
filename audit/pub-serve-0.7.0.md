@@ -5,17 +5,17 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-26
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: f583c46cc1bff19c72990c104bbecc3d57623630
+commit: 699ef1bdc934f36b090c7aa99b5d034f9a899b01
 last-release: pub-serve-v0.6.2
 ---
 
 # Quality audit: pub-serve 0.7.0
 
-Prepared by `pubrules audit prepare` at `f583c46` plus uncommitted changes, against the Rust crate standard named above. pub-serve is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-serve`), after `pub-serve-v0.6.2`.
+Prepared by `pubrules audit prepare` at `699ef1b` plus uncommitted changes, against the Rust crate standard named above. pub-serve is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-serve`), after `pub-serve-v0.6.2`.
 
 Every rule a machine can decide was decided by `pubrules audit prepare`. The 13 rules that need judgement were then judged by Claude for what changed since 0.6.2, and two verdicts are carried.
 
-The program itself has not changed since 0.6.2. What it serves has, through publet-net 0.6.2. A domain's pack now carries the manifest, the generation records, their signatures and the keys, so a client can check it. A delta from the last index there is no longer overflows. Whether an object is in a domain is answered for its latest generation. A new `pub-sync` or `pub sync` refuses the pack of an older `pub-serve`, so nodes move to 0.7.0 before their clients do.
+The program itself has not changed since 0.6.2. What it serves has, through publet-net 0.6.2. A domain's pack now carries the manifest, the generation records, their signatures and the keys, so a client can check it. A delta from the last index there is no longer overflows. The keys that a signer took over from are sent with their rotations. Whether an object is in a domain is answered for its latest generation. A new `pub-sync` or `pub sync` refuses the pack of an older `pub-serve`, so nodes move to 0.7.0 before their clients do.
 
 ## Blocks a release
 
@@ -144,7 +144,7 @@ What the machine found:
 <!-- rule 9.3 review -->
 ### §9.3 Its versioned interface is what users depend on
 
-Verdict: Met. Its command line, output and exit codes are those of 0.6.2. What its clients depend on is what it serves, and the change to a domain's pack is a `changed` row, which names the clients that need it. The two corrected answers are `fixed` rows.
+Verdict: Met. Its command line, output and exit codes are those of 0.6.2. What its clients depend on is what it serves, and the change to a domain's pack is a `changed` row, which names the clients that need it. The corrected answers, and the rotations that travel with the records, are `fixed` rows.
 
 The standard, section 9. Crates that are command-line tools: **Its versioned interface is what users depend on:** - commands and flags; - exit codes; - output meant for scripts; - the configuration files it reads. The README or a dedicated document names that interface. A change to it is recorded as `changed` or `removed`, like an API break. cargo-semver-checks does not apply, because there is no library API.
 
@@ -282,10 +282,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "f583c46cc1bff19c72990c104bbecc3d57623630",
+ "commit": "699ef1bdc934f36b090c7aa99b5d034f9a899b01",
  "files": {
   "each:docs": {
-   "README.md": "5dfe2684117f5fd36fc62b7fd9a5f071456c4b5a12a4437dd6593c5b4262c15e",
+   "README.md": "6fd14ba6fdc4c3deb03a52ffef22a070daf31ee7c0aa0494c212fa28d6675630",
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
   },
   "each:features": {
@@ -307,7 +307,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "ac41748bb6a97898d1b2a1d7752e3e5a96aff2f55b417453d4bad8f2e54e6107"
+    "tests": "72fd0fa165093d1007386f25f3cae84d1aab2abe1ed6c8bfc6733a8eaa9b8f44"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -322,7 +322,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "de602b621975225ce108f16075ceaba8cefc28f08125acdc115e36aa3479ebbb",
-    "tests": "ac41748bb6a97898d1b2a1d7752e3e5a96aff2f55b417453d4bad8f2e54e6107"
+    "tests": "72fd0fa165093d1007386f25f3cae84d1aab2abe1ed6c8bfc6733a8eaa9b8f44"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -342,7 +342,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "5dfe2684117f5fd36fc62b7fd9a5f071456c4b5a12a4437dd6593c5b4262c15e"
+    "readme": "6fd14ba6fdc4c3deb03a52ffef22a070daf31ee7c0aa0494c212fa28d6675630"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
