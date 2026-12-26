@@ -1,8 +1,8 @@
 //! Generation records and their validity rules (Section 14.1.1).
 //!
-//! A generation states its membership change explicitly. The alternative --
+//! A generation states its membership change explicitly. The alternative,
 //! leaving a removal to be discovered by comparing an inclusion proof in one
-//! generation against an absence proof in the next -- reveals a removal only
+//! generation against an absence proof in the next, reveals a removal only
 //! to a reader who thinks to look. Requiring the publisher to declare it,
 //! with a justification, as a condition of the generation parsing at all is
 //! the difference between auditable and audited.
@@ -27,6 +27,15 @@ pub enum RemovalCause {
 
 impl RemovalCause {
     /// Resolve the identifier used in a generation record.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_domain::RemovalCause;
+    ///
+    /// assert_eq!(RemovalCause::from_id("tombstone"), Some(RemovalCause::Tombstone));
+    /// assert_eq!(RemovalCause::from_id("tidying"), None);
+    /// ```
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         Some(match id {
@@ -38,6 +47,14 @@ impl RemovalCause {
     }
 
     /// The identifier used in a generation record.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_domain::RemovalCause;
+    ///
+    /// assert_eq!(RemovalCause::SupersededDomain.id(), "superseded-domain");
+    /// ```
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
@@ -153,6 +170,42 @@ pub enum GenerationError {
 impl Generation {
     /// Read a generation record from a verified object.
     ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::collections::BTreeMap;
+    ///
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_domain::{Generation, GenerationError};
+    ///
+    /// let name = |text: &str| Cid::of(text.as_bytes(), HashAlg::Sha2_256).to_string();
+    /// let record = |removed: Value| {
+    ///     Object::builder("generation", &name("the publisher's key"))
+    ///         .created("2026-10-05T00:00:00Z")
+    ///         .field("domain", Value::Text(name("the domain")))
+    ///         .field("index", Value::Uint(1))
+    ///         .field("parent", Value::Text(name("the genesis record")))
+    ///         .field("snapshot", Value::Text(name("the root")))
+    ///         .field("removed", Value::Array(vec![removed]))
+    ///         .build()
+    /// };
+    /// let mut removal = BTreeMap::from([
+    ///     ("cid".to_owned(), Value::Text(name("a member"))),
+    ///     ("cause".to_owned(), Value::Text("tombstone".into())),
+    ///     ("ref".to_owned(), Value::Text(name("its tombstone"))),
+    /// ]);
+    /// let bytes = record(Value::Map(removal.clone()))?;
+    /// let generation = Generation::from_object(Object::parse(&bytes)?.peek())?;
+    /// assert_eq!(generation.index, 1);
+    ///
+    /// // A removal that nothing accounts for makes the record malformed.
+    /// removal.remove("ref");
+    /// let bytes = record(Value::Map(removal))?;
+    /// let refused = Generation::from_object(Object::parse(&bytes)?.peek());
+    /// assert!(matches!(refused, Err(GenerationError::UnaccountedRemoval { .. })));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
     /// # Errors
     ///
     /// Returns [`GenerationError`] if a field is absent or ill-typed, if a
@@ -222,6 +275,39 @@ impl Generation {
 
     /// Check the record against the membership it claims to produce.
     ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_algorithms::membership::Membership;
+    /// use publet_core::{Cid, HashAlg};
+    /// use publet_domain::{Generation, GenerationError, Removal, RemovalCause};
+    ///
+    /// let name = |text: &str| Cid::of(text.as_bytes(), HashAlg::Sha2_256);
+    /// let before = Membership::new([name("one").to_string(), name("two").to_string()]);
+    /// let after = Membership::new([name("one").to_string()]);
+    ///
+    /// let mut record = Generation {
+    ///     domain: name("the domain"),
+    ///     index: 1,
+    ///     parent: Some(name("the genesis record")),
+    ///     snapshot: name("the root"),
+    ///     added: vec![],
+    ///     removed: vec![],
+    /// };
+    ///
+    /// // `two` left, and the record does not say so.
+    /// let silent = record.check_against(&before, &after);
+    /// assert!(matches!(silent, Err(GenerationError::UndeclaredRemoval { .. })));
+    ///
+    /// record.removed.push(Removal {
+    ///     cid: name("two"),
+    ///     cause: RemovalCause::Tombstone,
+    ///     reference: name("the tombstone of two"),
+    /// });
+    /// record.check_against(&before, &after)?;
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
     /// # Errors
     ///
     /// Returns [`GenerationError`] if the record declares an addition the
@@ -261,6 +347,31 @@ impl Generation {
     }
 
     /// Check that this record follows `previous`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg};
+    /// use publet_domain::{Generation, GenerationError};
+    ///
+    /// let name = |text: &str| Cid::of(text.as_bytes(), HashAlg::Sha2_256);
+    ///
+    /// let first = Generation {
+    ///     domain: name("the domain"),
+    ///     index: 1,
+    ///     parent: Some(name("the genesis record")),
+    ///     snapshot: name("the root"),
+    ///     added: vec![],
+    ///     removed: vec![],
+    /// };
+    ///
+    /// let next = Generation { index: 2, ..first.clone() };
+    /// next.follows(&first)?;
+    ///
+    /// let skipped = Generation { index: 3, ..first.clone() };
+    /// assert_eq!(skipped.follows(&first), Err(GenerationError::IndexGap { previous: 1, found: 3 }));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     ///
     /// # Errors
     ///

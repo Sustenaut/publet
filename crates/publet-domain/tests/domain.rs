@@ -59,6 +59,7 @@ fn generation_object(
         .into_inner()
 }
 
+// covers: Generation::from_object
 #[test]
 fn a_removal_without_a_reference_is_rejected() {
     // The rule that makes removals accountable rather than merely visible.
@@ -77,6 +78,7 @@ fn a_removal_without_a_reference_is_rejected() {
     );
 }
 
+// covers: Generation::from_object, RemovalCause
 #[test]
 fn a_removal_with_a_reference_is_accepted() {
     let member = cid("departing");
@@ -92,6 +94,7 @@ fn a_removal_with_a_reference_is_accepted() {
     assert_eq!(generation.removed[0].cause, RemovalCause::Tombstone);
 }
 
+// covers: Generation::from_object
 #[test]
 fn an_unknown_removal_cause_is_rejected() {
     let member = cid("departing");
@@ -108,6 +111,7 @@ fn an_unknown_removal_cause_is_rejected() {
     ));
 }
 
+// covers: Generation::check_against
 #[test]
 fn an_undeclared_removal_makes_a_generation_malformed() {
     // A publisher drops a member and says nothing. The membership root
@@ -126,6 +130,7 @@ fn an_undeclared_removal_makes_a_generation_malformed() {
     );
 }
 
+// covers: Generation::check_against
 #[test]
 fn a_declared_removal_is_well_formed() {
     let a = cid("a");
@@ -145,6 +150,7 @@ fn a_declared_removal_is_well_formed() {
         .expect("a declared removal is well formed");
 }
 
+// covers: Generation::follows
 #[test]
 fn indices_must_advance_by_exactly_one() {
     let first = Generation::from_object(&generation_object(
@@ -169,6 +175,7 @@ fn indices_must_advance_by_exactly_one() {
     ));
 }
 
+// covers: apply
 #[test]
 fn a_delta_verifies_against_the_declared_root() {
     let a = cid("a");
@@ -189,6 +196,7 @@ fn a_delta_verifies_against_the_declared_root() {
     assert_eq!(applied.root(), end.root());
 }
 
+// covers: apply
 #[test]
 fn a_tampered_delta_fails_root_comparison() {
     // The peer adds an object the generation never declared. The client
@@ -215,6 +223,7 @@ fn a_tampered_delta_fails_root_comparison() {
     );
 }
 
+// covers: apply
 #[test]
 fn a_non_contiguous_delta_is_refused() {
     let a = cid("a");
@@ -259,6 +268,7 @@ fn checkpoints_are_exponentially_spaced() {
     assert!(points.len() < 10, "checkpoints must be sparse: {points:?}");
 }
 
+// covers: Manifest::from_object
 #[test]
 fn a_domain_over_its_bound_is_rejected() {
     let bytes = Object::builder("domain", &cid("author").to_string())
@@ -277,6 +287,7 @@ fn a_domain_over_its_bound_is_rejected() {
     ));
 }
 
+// covers: Manifest::from_object, Manifest::claims_depends_closure
 #[test]
 fn a_domain_within_its_bound_is_accepted() {
     let bytes = Object::builder("domain", &cid("author").to_string())

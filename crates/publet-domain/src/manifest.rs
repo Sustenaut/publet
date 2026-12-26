@@ -69,6 +69,31 @@ pub enum ManifestError {
 impl Manifest {
     /// Read a manifest from a verified object.
     ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_domain::{Manifest, ManifestError};
+    ///
+    /// let name = |text: &str| Cid::of(text.as_bytes(), HashAlg::Sha2_256).to_string();
+    /// let manifest = |size: u64| {
+    ///     Object::builder("domain", &name("the publisher's key"))
+    ///         .created("2026-10-05T00:00:00Z")
+    ///         .field("label", Value::Text("tides".into()))
+    ///         .field("snapshot", Value::Text(name("the root")))
+    ///         .field("bound", Value::Uint(1_000))
+    ///         .field("size", Value::Uint(size))
+    ///         .build()
+    /// };
+    /// let bytes = manifest(600)?;
+    /// assert_eq!(Manifest::from_object(Object::parse(&bytes)?.peek())?.label, "tides");
+    ///
+    /// let bytes = manifest(2_000)?;
+    /// let refused = Manifest::from_object(Object::parse(&bytes)?.peek());
+    /// assert_eq!(refused, Err(ManifestError::OverBound { size: 2_000, bound: 1_000 }));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
     /// # Errors
     ///
     /// Returns [`ManifestError`] if a field is absent or ill-typed, or if
@@ -118,6 +143,24 @@ impl Manifest {
     }
 
     /// Whether the manifest claims closure under `depends`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_domain::{Manifest};
+    ///
+    /// let name = |text: &str| Cid::of(text.as_bytes(), HashAlg::Sha2_256).to_string();
+    /// let bytes = Object::builder("domain", &name("the publisher's key"))
+    ///     .created("2026-10-05T00:00:00Z")
+    ///     .field("snapshot", Value::Text(name("the root")))
+    ///     .field("bound", Value::Uint(1_000))
+    ///     .field("size", Value::Uint(600))
+    ///     .field("closed_under", Value::Array(vec![Value::Text("depends".into())]))
+    ///     .build()?;
+    /// assert!(Manifest::from_object(Object::parse(&bytes)?.peek())?.claims_depends_closure());
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn claims_depends_closure(&self) -> bool {
         self.closed_under.iter().any(|r| r == "depends")
@@ -125,6 +168,48 @@ impl Manifest {
 }
 
 /// Check that every member's `depends` closure is inside the domain.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_domain::{ManifestError, check_depends_closure};
+/// use publet_graph::Graph;
+///
+/// // Adds an object by one author to `graph`, and returns its identifier.
+/// fn add(graph: &mut Graph, kind: &str, fields: &[(&str, Value)]) -> Result<Cid, Box<dyn std::error::Error>> {
+///     let author = Cid::of(b"the author's key object", HashAlg::DEFAULT).to_string();
+///     let mut builder = Object::builder(kind, &author).created("2026-10-05T00:00:00Z");
+///     for (name, value) in fields {
+///         builder = builder.field(name, value.clone());
+///     }
+///     let bytes = builder.build()?;
+///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+///     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+///     Ok(cid)
+/// }
+/// let text = |text: &str| Value::Text(text.to_owned());
+///
+/// let mut graph = Graph::new();
+/// let tide = add(&mut graph, "claim.prose", &[
+///     ("class", text("definitional")),
+///     ("lang", text("en")),
+///     ("content", text("tide: the rise and fall of the sea")),
+/// ])?;
+/// let spring = add(&mut graph, "claim.prose", &[
+///     ("class", text("definitional")),
+///     ("lang", text("en")),
+///     ("content", text("spring tide: a tide that is higher than the others")),
+///     ("depends", Value::Array(vec![text(&tide.to_string())])),
+/// ])?;
+///
+/// check_depends_closure(&graph, &[spring.to_string(), tide.to_string()])?;
+///
+/// // Without the definition, a reader of the domain would have to fetch it.
+/// let open = check_depends_closure(&graph, &[spring.to_string()]);
+/// assert_eq!(open, Err(ManifestError::NotClosed { cid: tide.to_string() }));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 ///
 /// # Errors
 ///
@@ -168,9 +253,56 @@ pub fn check_depends_closure(
 /// Transitive because the relation chains: if A is equivalent to B and B
 /// to C, all three are the same claim, and a domain missing C is exactly
 /// as partial as one missing B outright. Both directions of an edge
-/// count -- which side is `from` records how the relation was authored,
+/// count: which side is `from` records how the relation was authored,
 /// not which member depends on which, so `out` and `incoming` are walked
 /// the same way.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_domain::{ManifestError, check_equivalence_closure};
+/// use publet_graph::{Graph, RelationKind};
+///
+/// // Adds an object by one author to `graph`, and returns its identifier.
+/// fn add(graph: &mut Graph, kind: &str, fields: &[(&str, Value)]) -> Result<Cid, Box<dyn std::error::Error>> {
+///     let author = Cid::of(b"the author's key object", HashAlg::DEFAULT).to_string();
+///     let mut builder = Object::builder(kind, &author).created("2026-10-05T00:00:00Z");
+///     for (name, value) in fields {
+///         builder = builder.field(name, value.clone());
+///     }
+///     let bytes = builder.build()?;
+///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+///     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+///     Ok(cid)
+/// }
+/// let text = |text: &str| Value::Text(text.to_owned());
+///
+/// let mut graph = Graph::new();
+/// let english = add(&mut graph, "claim.prose", &[
+///     ("class", text("definitional")),
+///     ("lang", text("en")),
+///     ("content", text("tide: the rise and fall of the sea")),
+/// ])?;
+/// let danish = add(&mut graph, "claim.prose", &[
+///     ("class", text("definitional")),
+///     ("lang", text("da")),
+///     ("content", text("tidevand: havets stigen og falden")),
+/// ])?;
+/// add(&mut graph, "claim.relation", &[
+///     ("kind", text("translates")),
+///     ("from", text(&danish.to_string())),
+///     ("to", text(&english.to_string())),
+/// ])?;
+///
+/// let kind = RelationKind::Translates;
+/// check_equivalence_closure(&graph, &[english.to_string(), danish.to_string()], kind)?;
+///
+/// // The translation is missed from either side.
+/// let partial = check_equivalence_closure(&graph, &[english.to_string()], kind);
+/// assert_eq!(partial, Err(ManifestError::NotClosed { cid: danish.to_string() }));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 ///
 /// # Errors
 ///

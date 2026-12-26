@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "Cargo.lock: publet-domain has proptest as a dev-dependency"
+}

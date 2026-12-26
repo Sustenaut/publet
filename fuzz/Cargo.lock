@@ -283,6 +283,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "publet-domain"
+version = "0.6.2"
+dependencies = [
+ "publet-algorithms",
+ "publet-core",
+ "publet-graph",
+ "thiserror",
+]
+
+[[package]]
 name = "publet-fuzz"
 version = "0.0.0"
 dependencies = [
@@ -290,6 +300,7 @@ dependencies = [
  "libfuzzer-sys",
  "publet-algorithms",
  "publet-core",
+ "publet-domain",
  "publet-graph",
  "pubsign",
 ]

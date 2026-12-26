@@ -78,15 +78,70 @@ pub enum SignatureError {
 }
 
 /// Whether an unsigned record is accepted, given whether an earlier record of
-/// its domain was signed. Records from before signing began stay readable; a
+/// its domain was signed. Records from before signing began stay readable. A
 /// signature that stops is refused, since dropping it is what a forger would
 /// do. To refuse every unsigned record instead, return `false` here.
+///
+/// # Examples
+///
+/// ```
+/// use publet_domain::unsigned_accepted;
+///
+/// assert!(unsigned_accepted(false));
+/// assert!(!unsigned_accepted(true));
+/// ```
 #[must_use]
 pub fn unsigned_accepted(signed_before: bool) -> bool {
     !signed_before
 }
 
 /// What the signatures in `graph` show about `record`.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, SigAlg, cbor::Value, sign, verifying_key};
+/// use publet_domain::{PURPOSE, RecordSignature, record_signature, signature_graph};
+///
+/// // An object of `kind` by `author`: its identifier and its bytes.
+/// fn build(kind: &str, author: &Cid, fields: &[(&str, Value)]) -> Result<(Cid, Vec<u8>), publet_core::ObjectError> {
+///     let mut builder = Object::builder(kind, &author.to_string()).created("2026-10-05T00:00:00Z");
+///     for (name, value) in fields {
+///         builder = builder.field(name, value.clone());
+///     }
+///     let bytes = builder.build()?;
+///     Ok((Cid::of(&bytes, HashAlg::Sha2_256), bytes))
+/// }
+/// let text = |text: &str| Value::Text(text.to_owned());
+///
+/// // A real seed comes from a random source, never a constant.
+/// let seed = [7u8; 32];
+/// let public = verifying_key(SigAlg::DEFAULT, &seed)?;
+/// let key = build("key", &Cid::of(&public, HashAlg::DEFAULT), &[
+///     ("alg", text(SigAlg::DEFAULT.id())),
+///     ("pubkey", Value::Bytes(public.clone())),
+///     ("principal", text("organization")),
+/// ])?;
+/// let domain = Cid::of(b"the domain's manifest", HashAlg::Sha2_256);
+/// let record = |index: u64| build("generation", &key.0, &[
+///     ("domain", text(&domain.to_string())),
+///     ("index", Value::Uint(index)),
+/// ]);
+/// let signature = |of: &(Cid, Vec<u8>)| -> Result<(Cid, Vec<u8>), Box<dyn std::error::Error>> {
+///     Ok(build("sig", &key.0, &[
+///         ("target", text(&of.0.to_string())),
+///         ("alg", text(SigAlg::DEFAULT.id())),
+///         ("value", Value::Bytes(sign(SigAlg::DEFAULT, &seed, PURPOSE, &of.1)?)),
+///         ("purpose", text(PURPOSE)),
+///     ])?)
+/// };
+///
+/// let (signed, unsigned) = (record(0)?, record(1)?);
+/// let graph = signature_graph(&[key.clone(), signed.clone(), signature(&signed)?, unsigned.clone()]);
+/// assert_eq!(record_signature(&graph, &signed.0), RecordSignature::Signed);
+/// assert_eq!(record_signature(&graph, &unsigned.0), RecordSignature::Unsigned);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn record_signature(graph: &Graph, record: &Cid) -> RecordSignature {
     let Some(object) = graph.object(record) else {
@@ -104,6 +159,59 @@ pub fn record_signature(graph: &Graph, record: &Cid) -> RecordSignature {
 /// Check the signatures of a domain's records, given in index order from its
 /// genesis or from where the reader is. Returns a warning for each unsigned
 /// record accepted.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, SigAlg, cbor::Value, sign, verifying_key};
+/// use publet_domain::{PURPOSE, SignatureError, check_records, signature_graph};
+///
+/// // An object of `kind` by `author`: its identifier and its bytes.
+/// fn build(kind: &str, author: &Cid, fields: &[(&str, Value)]) -> Result<(Cid, Vec<u8>), publet_core::ObjectError> {
+///     let mut builder = Object::builder(kind, &author.to_string()).created("2026-10-05T00:00:00Z");
+///     for (name, value) in fields {
+///         builder = builder.field(name, value.clone());
+///     }
+///     let bytes = builder.build()?;
+///     Ok((Cid::of(&bytes, HashAlg::Sha2_256), bytes))
+/// }
+/// let text = |text: &str| Value::Text(text.to_owned());
+///
+/// // A real seed comes from a random source, never a constant.
+/// let seed = [7u8; 32];
+/// let public = verifying_key(SigAlg::DEFAULT, &seed)?;
+/// let key = build("key", &Cid::of(&public, HashAlg::DEFAULT), &[
+///     ("alg", text(SigAlg::DEFAULT.id())),
+///     ("pubkey", Value::Bytes(public.clone())),
+///     ("principal", text("organization")),
+/// ])?;
+/// let domain = Cid::of(b"the domain's manifest", HashAlg::Sha2_256);
+/// let record = |index: u64| build("generation", &key.0, &[
+///     ("domain", text(&domain.to_string())),
+///     ("index", Value::Uint(index)),
+/// ]);
+/// let signature = |of: &(Cid, Vec<u8>)| -> Result<(Cid, Vec<u8>), Box<dyn std::error::Error>> {
+///     Ok(build("sig", &key.0, &[
+///         ("target", text(&of.0.to_string())),
+///         ("alg", text(SigAlg::DEFAULT.id())),
+///         ("value", Value::Bytes(sign(SigAlg::DEFAULT, &seed, PURPOSE, &of.1)?)),
+///         ("purpose", text(PURPOSE)),
+///     ])?)
+/// };
+///
+/// let (one, two) = (record(0)?, record(1)?);
+/// let chain = [one.0.clone(), two.0.clone()];
+///
+/// // Records from before the publisher signed are accepted, with a warning.
+/// let graph = signature_graph(&[key.clone(), one.clone(), two.clone(), signature(&two)?]);
+/// assert_eq!(check_records(&graph, &chain)?.len(), 1);
+///
+/// // A signature that stops is refused.
+/// let graph = signature_graph(&[key.clone(), one.clone(), two.clone(), signature(&one)?]);
+/// let refused = check_records(&graph, &chain);
+/// assert!(matches!(refused, Err(SignatureError::UnsignedAfterSigned { index: 1, .. })));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 ///
 /// # Errors
 ///
@@ -155,6 +263,26 @@ pub fn check_records(graph: &Graph, chain: &[Cid]) -> Result<Vec<String>, Signat
 /// The graph [`check_records`] needs: the generation records, signatures and
 /// keys among `objects`, which may hold anything else too. An object that
 /// cannot be read is left out.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_domain::signature_graph;
+///
+/// let author = Cid::of(b"the publisher's key object", HashAlg::Sha2_256).to_string();
+/// let record = Object::builder("generation", &author)
+///     .created("2026-10-05T00:00:00Z")
+///     .field("index", Value::Uint(0))
+///     .build()?;
+/// let named = |bytes: &[u8]| (Cid::of(bytes, HashAlg::Sha2_256), bytes.to_vec());
+/// let (record, noise) = (named(&record), named(b"not an object"));
+///
+/// let graph = signature_graph(&[record.clone(), noise.clone()]);
+/// assert!(graph.object(&record.0).is_some());
+/// assert!(graph.object(&noise.0).is_none());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn signature_graph(objects: &[(Cid, Vec<u8>)]) -> Graph {
     let relevant = objects
@@ -169,6 +297,27 @@ pub fn signature_graph(objects: &[(Cid, Vec<u8>)]) -> Graph {
 }
 
 /// The records among `objects` that belong to `domain`, in index order.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, ObjectError, cbor::Value};
+/// use publet_domain::records_of;
+///
+/// let name = |text: &str| Cid::of(text.as_bytes(), HashAlg::Sha2_256);
+/// let record = |domain: &str, index: u64| -> Result<(Cid, Vec<u8>), ObjectError> {
+///     let bytes = Object::builder("generation", &name("the publisher's key").to_string())
+///         .created("2026-10-05T00:00:00Z")
+///         .field("domain", Value::Text(name(domain).to_string()))
+///         .field("index", Value::Uint(index))
+///         .build()?;
+///     Ok((Cid::of(&bytes, HashAlg::Sha2_256), bytes))
+/// };
+/// let (first, second) = (record("tides", 0)?, record("tides", 1)?);
+/// let held = [second.clone(), record("winds", 0)?, first.clone()];
+/// assert_eq!(records_of(&held, &name("tides")), [first.0, second.0]);
+/// # Ok::<(), ObjectError>(())
+/// ```
 #[must_use]
 pub fn records_of(objects: &[(Cid, Vec<u8>)], domain: &Cid) -> Vec<Cid> {
     let mut records: Vec<(u64, Cid)> = objects
