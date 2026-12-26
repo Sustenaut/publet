@@ -1,6 +1,6 @@
 //! The object stream format (Section 2.3).
 //!
-//! Length-prefixed canonical CBOR frames. Deliberately not a self-describing
+//! Each object is written after its length, a big-endian `u32`. Deliberately not a self-describing
 //! container: a pack is a sequence of objects whose identities are their
 //! hashes, so the reader recomputes each identifier rather than trusting a
 //! header that says what the bytes are.
@@ -29,6 +29,14 @@ pub enum WireError {
 }
 
 /// Encode objects as a pack.
+///
+/// # Examples
+///
+/// ```
+/// use publet_net::wire::pack;
+///
+/// assert_eq!(pack(&[b"ab".to_vec(), b"c".to_vec()]), b"\0\0\0\x02ab\0\0\0\x01c");
+/// ```
 #[must_use]
 pub fn pack(objects: &[Vec<u8>]) -> Vec<u8> {
     let mut out = Vec::new();
@@ -46,6 +54,17 @@ pub fn pack(objects: &[Vec<u8>]) -> Vec<u8> {
 ///
 /// Returns [`WireError`] if the stream is truncated or a frame exceeds the
 /// object size ceiling.
+///
+/// # Examples
+///
+/// ```
+/// use publet_net::wire::{WireError, unpack};
+///
+/// assert_eq!(unpack(b"\0\0\0\x02ab\0\0\0\x01c")?, [b"ab".to_vec(), b"c".to_vec()]);
+/// // One byte short.
+/// assert_eq!(unpack(b"\0\0\0\x02a"), Err(WireError::Truncated { needed: 1 }));
+/// # Ok::<(), WireError>(())
+/// ```
 pub fn unpack(bytes: &[u8]) -> Result<Vec<Vec<u8>>, WireError> {
     let mut out = Vec::new();
     let mut cursor = 0usize;
@@ -75,6 +94,7 @@ pub fn unpack(bytes: &[u8]) -> Result<Vec<Vec<u8>>, WireError> {
 mod tests {
     use super::*;
 
+    // covers: wire::pack, wire::unpack, WireError
     #[test]
     fn a_frame_at_the_object_ceiling_is_read_and_one_above_is_refused() {
         let at = vec![0u8; 1_048_576];

@@ -175,6 +175,29 @@ fn indices_must_advance_by_exactly_one() {
     ));
 }
 
+// covers: Generation::follows, apply, DeltaError
+#[test]
+fn nothing_follows_the_last_index_there_is() {
+    // The index is the peer's to choose. Its successor would be 0.
+    let at = |index| {
+        Generation::from_object(&generation_object(
+            index,
+            &cid("s"),
+            &[],
+            vec![],
+            Some(&cid("p")),
+        ))
+        .unwrap()
+    };
+    for index in [0, 1, u64::MAX] {
+        assert!(at(index).follows(&at(u64::MAX)).is_err());
+        assert!(matches!(
+            apply(&Membership::new([]), u64::MAX, &[at(index)]),
+            Err(DeltaError::NotContiguous { .. })
+        ));
+    }
+}
+
 // covers: apply
 #[test]
 fn a_delta_verifies_against_the_declared_root() {

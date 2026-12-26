@@ -23,6 +23,7 @@ Fixes go into the next release of each package:
 | `publet-graph` | the latest 0.6.x | `publet-graph-vX.Y.Z` |
 | `publet-lint` | the latest 0.6.x | `publet-lint-vX.Y.Z` |
 | `publet-domain` | the latest 0.6.x | `publet-domain-vX.Y.Z` |
+| `publet-net` | the latest 0.6.x | `publet-net-vX.Y.Z` |
 
 Below 1.0 there are no backports. A security fix is released as the next
 version of the package that needs it.
@@ -53,8 +54,9 @@ ships in the crate package, so it describes exactly what you install. See
 [publet-core](https://github.com/Sustenaut/publet/blob/main/crates/publet-core/SUPPLY-CHAIN.md),
 [publet-algorithms](https://github.com/Sustenaut/publet/blob/main/crates/publet-algorithms/SUPPLY-CHAIN.md),
 [publet-graph](https://github.com/Sustenaut/publet/blob/main/crates/publet-graph/SUPPLY-CHAIN.md),
-[publet-lint](https://github.com/Sustenaut/publet/blob/main/crates/publet-lint/SUPPLY-CHAIN.md) and
-[publet-domain](https://github.com/Sustenaut/publet/blob/main/crates/publet-domain/SUPPLY-CHAIN.md).
+[publet-lint](https://github.com/Sustenaut/publet/blob/main/crates/publet-lint/SUPPLY-CHAIN.md),
+[publet-domain](https://github.com/Sustenaut/publet/blob/main/crates/publet-domain/SUPPLY-CHAIN.md) and
+[publet-net](https://github.com/Sustenaut/publet/blob/main/crates/publet-net/SUPPLY-CHAIN.md).
 
 **In every release:** the checks above run again before the release is cut,
 and the release is not cut if one fails. What ran is recorded as a `security`
@@ -68,17 +70,18 @@ missing or unsigned.
 **In the code:** every crate in the workspace forbids `unsafe`
 (`unsafe_code = "forbid"` in `Cargo.toml`).
 
-**Fuzzing:** these parts of the code that read untrusted input are fuzzed
-on every change (`fuzz/`): the canonical CBOR decoder, object parsing,
+**Fuzzing:** these parts of the code that read untrusted input are fuzzed on
+every change (`fuzz/`): the canonical CBOR decoder, object parsing,
 identifier parsing, a definition's `defines` (families and editions), a
-domain's generation records, manifests and witnesses, Merkle log proof checking, and signature checking by both algorithms, with
-attaching a signature to a prepared request. pubsign, which publet calls
-for ML-DSA-87, fuzzes the algorithm itself. publet's target reaches the
-purpose check, the signed message and the target check around it. Two readers of
-untrusted input have no fuzz target yet: the wire format `pub sync` and
-`pub-sync` read from a peer (`publet_net::wire::unpack`), and the attestation
-reader (`publet_graph::attest::Attested::read`). Each run first replays
-every input that once found a bug (`fuzz/regressions/`). Fuzzing found
+domain's generation records, their signatures, manifests and witnesses, the
+stream of objects that `pub sync` and `pub-sync` read from a peer, Merkle
+log proof checking, and signature checking by both algorithms, with
+attaching a signature to a prepared request. pubsign, which publet calls for
+ML-DSA-87, fuzzes the algorithm itself. publet's target reaches the purpose
+check, the signed message and the target check around it. One reader of
+untrusted input has no fuzz target yet: the attestation reader
+(`publet_graph::attest::Attested::read`). Each run first replays every input
+that once found a bug (`fuzz/regressions/`). Fuzzing found
 five bugs, all fixed with regression tests: four before the first
 crates.io release, and one in 0.3.0:
 

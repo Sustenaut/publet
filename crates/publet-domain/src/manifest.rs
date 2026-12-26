@@ -96,8 +96,10 @@ impl Manifest {
     ///
     /// # Errors
     ///
-    /// Returns [`ManifestError`] if a field is absent or ill-typed, or if
-    /// the declared size exceeds the declared bound.
+    /// Returns [`ManifestError`] if `snapshot`, `bound` or `size` is absent or
+    /// ill-typed, or if the declared size exceeds the declared bound. The other
+    /// fields claim less when they cannot be read: the label is then empty, no
+    /// closure is claimed, and no split is named.
     pub fn from_object(object: &Object) -> Result<Self, ManifestError> {
         let body = object.body();
         let uint = |field: &'static str| -> Result<u64, ManifestError> {
@@ -148,7 +150,7 @@ impl Manifest {
     ///
     /// ```
     /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
-    /// use publet_domain::{Manifest};
+    /// use publet_domain::Manifest;
     ///
     /// let name = |text: &str| Cid::of(text.as_bytes(), HashAlg::Sha2_256).to_string();
     /// let bytes = Object::builder("domain", &name("the publisher's key"))
@@ -168,6 +170,9 @@ impl Manifest {
 }
 
 /// Check that every member's `depends` closure is inside the domain.
+///
+/// A member that is no identifier, that `graph` does not hold, or whose
+/// `depends` form a cycle is passed over: what it depends on cannot be said.
 ///
 /// # Examples
 ///
@@ -211,9 +216,16 @@ impl Manifest {
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 ///
+/// # Complexity
+///
+/// One [`depends_closure`](publet_graph::Graph::depends_closure) for each
+/// member, so a domain whose members depend on each other in a long chain costs
+/// the square of its length.
+///
 /// # Errors
 ///
-/// Returns [`ManifestError::NotClosed`] naming the first absent dependency.
+/// Returns [`ManifestError::NotClosed`] naming the first absent dependency
+/// found, and no other error.
 pub fn check_depends_closure(
     graph: &publet_graph::Graph,
     members: &[String],
@@ -239,23 +251,21 @@ pub fn check_depends_closure(
 /// Check that every member's closure under `kind` (`translates` or
 /// `equivalent`) is inside the domain, transitively.
 ///
-/// `depends` closure exists because evaluating a claim needs its
-/// presuppositions available locally (Section 14.1). `translates` and
-/// `equivalent` are a different obligation with the same shape: both
-/// assert that two objects express *one* claim, so a domain holding one
-/// side without the other presents a silently partial view of it --
-/// exactly the gap Section 14.5 names for `disputes` published across a
-/// domain boundary, except that a translation or an equivalence is
-/// usually authored by the one party as a deliberate alternate rendering,
-/// not open-ended commentary, so (unlike `evidence`, `disputes`,
-/// `supports`) requiring it stays affordable.
+/// Both relations say that two objects express one claim. A domain that holds
+/// one side without the other gives a partial view of the claim, and nothing
+/// tells its reader so. Section 14.5 names the same gap for a `disputes`
+/// published in another domain. Closing it for `disputes`, `evidence` or
+/// `supports` would have no bound, since anyone may write one. A translation or
+/// an equivalence is usually written by the claim's own author, so requiring it
+/// stays affordable.
 ///
-/// Transitive because the relation chains: if A is equivalent to B and B
-/// to C, all three are the same claim, and a domain missing C is exactly
-/// as partial as one missing B outright. Both directions of an edge
-/// count: which side is `from` records how the relation was authored,
-/// not which member depends on which, so `out` and `incoming` are walked
-/// the same way.
+/// The check is transitive: if A is equivalent to B, and B to C, all three are
+/// one claim. It follows a relation from either side, because `from` and `to`
+/// say how the relation was written and not which object needs the other.
+///
+/// # Complexity
+///
+/// O(m + e) lookups for m members and the e relations of that kind they have.
 ///
 /// # Examples
 ///
@@ -306,7 +316,8 @@ pub fn check_depends_closure(
 ///
 /// # Errors
 ///
-/// Returns [`ManifestError::NotClosed`] naming the first absent member.
+/// Returns [`ManifestError::NotClosed`] naming the first absent member found,
+/// and no other error.
 pub fn check_equivalence_closure(
     graph: &publet_graph::Graph,
     members: &[String],

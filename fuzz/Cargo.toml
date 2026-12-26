@@ -21,6 +21,7 @@ pubsign = "0.1.1"
 publet-algorithms = { path = "../crates/publet-algorithms" }
 publet-domain = { path = "../crates/publet-domain" }
 publet-graph = { path = "../crates/publet-graph" }
+publet-net = { path = "../crates/publet-net" }
 
 [workspace]
 
@@ -69,6 +70,13 @@ bench = false
 [[bin]]
 name = "domain_records"
 path = "fuzz_targets/domain_records.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wire_unpack"
+path = "fuzz_targets/wire_unpack.rs"
 test = false
 doc = false
 bench = false
