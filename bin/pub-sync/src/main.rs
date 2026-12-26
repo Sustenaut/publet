@@ -7,8 +7,9 @@
 //! a reader has been working with.
 //!
 //! Nothing is stored until what arrived, with what is held, is known to be the
-//! domain: signed by its publisher, giving the membership root each record
-//! declares, with every member there and nothing else (`publet_net::sync`).
+//! domain: giving the membership root each record declares, with every member
+//! there and nothing else (`publet_net::sync`). A signature that does not
+//! verify is refused, and a record that nobody signed is a warning.
 
 use std::process::ExitCode;
 

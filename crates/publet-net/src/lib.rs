@@ -79,8 +79,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 # Overview
 
 * [`sync`] brings a replica of a domain up to date. It stores nothing unless
-  what arrived, with what is held, is the whole domain and nothing else, signed
-  by its publisher.
+  what arrived, with what is held, is the whole domain and nothing else. It
+  refuses a signature that does not verify, and an unsigned record after a
+  signed one. Records that nobody signed are taken in, with a warning each in
+  [`Synced::warnings`].
 * [`Client`] asks one peer for objects, for a domain or for part of its
   history. [`Client::object`] checks the bytes against the identifier asked
   for. [`Client::pack`] and [`Client::delta`] return what the peer sent, which
@@ -153,7 +155,7 @@ domain is followed, and how far behind the reader was.
 
 The peer is not trusted either. Each record's membership root is computed
 from the members it leaves, and must be the root the record declares. A peer
-that leaves an object out, adds one, or shows another history is refused, and
+that leaves a member out, adds one, or shows another history is refused, and
 nothing it sent is stored.
 
 # Related crates

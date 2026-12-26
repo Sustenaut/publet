@@ -1,4 +1,4 @@
 {
   "category": "fixed",
-  "change": "`pub sync` refuses a peer whose records the publisher did not sign, or that sends anything but the whole domain, where it stored whatever arrived"
+  "change": "`pub sync` refuses a peer whose records are signed by another key than the publisher's, or that sends anything but the whole domain, where it stored whatever arrived. Records that nobody signed are taken in with a warning"
 }

@@ -6,7 +6,8 @@
 //! Either way the history is replayed from its genesis, with the records held
 //! before the ones that arrived, and nothing is stored unless:
 //!
-//! * the domain's publisher signed the records;
+//! * no record has a signature that does not verify, or is unsigned after one
+//!   that is signed, or is signed by a key that does not continue the last;
 //! * each record follows the one before it, and the changes it states give
 //!   the membership root it declares;
 //! * the history passes through the root the domain's manifest names, whose
@@ -39,7 +40,9 @@ pub struct Synced {
     pub stored: usize,
     /// How many members the domain has.
     pub members: usize,
-    /// What a reader should know about the records, such as an unsigned one.
+    /// What a reader should know about the records: each one that nobody
+    /// signed. A peer can leave the signatures out of a first copy, and this
+    /// is then the only sign of it.
     pub warnings: Vec<String>,
 }
 
@@ -111,6 +114,12 @@ pub enum Refusal {
 /// ends at the peer's latest generation. The requests carry the domain and at
 /// most two integers, and nothing about which objects are held (Section
 /// 14.3.2).
+///
+/// # Complexity
+///
+/// Reads and parses every object `store` holds, to find the domain's records
+/// and signatures. Then it computes the membership root of each record, from
+/// the genesis, whatever was held before.
 ///
 /// # Errors
 ///

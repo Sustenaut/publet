@@ -1,11 +1,11 @@
 @conformance @must-14.1.1
-Feature: A replica takes in a domain only when its publisher signed the records
+Feature: A replica checks who signed the records of a domain
   A client synchronizing by delta checks each record's signature before it
   stores anything. The signatures, and the keys that made them, travel with
   the records.
 
   @rule:pub-sync.signed-records
-  Rule: A replica stores a domain only when its publisher signed the records
+  Rule: A replica takes in unsigned records with a warning, and stores nothing when another key signed one than signed those before it
 
     Scenario: Records signed by the publisher are taken in
       Given a node serving a domain of five objects whose records are signed
@@ -13,6 +13,13 @@ Feature: A replica takes in a domain only when its publisher signed the records
       Then it succeeds
       And stderr does not mention "warning"
       And the replica holds 17 objects
+
+    Scenario: Records that nobody signed are taken in with a warning
+      Given a node serving a domain of five objects
+      When a client synchronizes
+      Then it succeeds
+      And stderr mentions "is unsigned; accepted"
+      And the replica holds 11 objects
 
     Scenario: Records signed by another key from the third on are refused
       Given a node serving a domain of five objects whose records are forged from the third
