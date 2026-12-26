@@ -4,11 +4,6 @@ Feature: Two nodes reach the same state by delta
   Background:
     Given a node serving a domain of five objects
 
-  Scenario: A replica syncs and holds every object
-    When a client synchronizes from generation 0
-    Then the replica holds 10 objects
-    And every stored object verifies against its identifier
-
   Scenario: The declared set is published as domain identifiers
     When the declared set is requested
     Then it names the served domain
@@ -24,3 +19,11 @@ Feature: Two nodes reach the same state by delta
   Scenario: Checkpoints are offered so a client far behind need not walk
     When the checkpoints are requested
     Then they are exponentially spaced below the head
+
+  @rule:pub-sync.whole-domain
+  Rule: A replica that synchronizes a domain holds all of it, each object under the identifier it verifies against
+
+    Scenario: A replica syncs and holds every object
+      When a client synchronizes from generation 0
+      Then the replica holds 10 objects
+      And every stored object verifies against its identifier

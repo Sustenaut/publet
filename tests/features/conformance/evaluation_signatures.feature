@@ -7,20 +7,23 @@ Feature: Only what its author signed counts towards a standing
   Background:
     Given a workspace whose trusted key affirms an empirical claim
 
-  Scenario: An affirmation its author signed counts
-    When the affirmation is signed by its author
-    And I ask why the claim stands as it does
-    Then the affirmation weighs on the claim
-    And stderr does not mention "not counted"
+  @rule:publet-eval.gather.signed-evidence
+  Rule: An affirmation weighs on a claim only when its author signed it
 
-  Scenario Outline: An affirmation not signed by its author does not count
-    When the affirmation is <how>
-    And I ask why the claim stands as it does
-    Then the affirmation does not weigh on the claim
-    And the affirmation is reported as not counted
+    Scenario: An affirmation its author signed counts
+      When the affirmation is signed by its author
+      And I ask why the claim stands as it does
+      Then the affirmation weighs on the claim
+      And stderr does not mention "not counted"
 
-    Examples:
-      | how                               |
-      | left unsigned                     |
-      | signed by another key             |
-      | signed with an altered signature  |
+    Scenario Outline: An affirmation not signed by its author does not count
+      When the affirmation is <how>
+      And I ask why the claim stands as it does
+      Then the affirmation does not weigh on the claim
+      And the affirmation is reported as not counted
+
+      Examples:
+        | how                               |
+        | left unsigned                     |
+        | signed by another key             |
+        | signed with an altered signature  |

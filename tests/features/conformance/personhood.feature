@@ -11,25 +11,31 @@ Feature: Personhood bounds keys per person and decides nothing else
     Then it succeeds
     And no personhood attestation was required
 
-  Scenario: One scheme is not enough
-    Given the program under test is "pub-person"
-    When I run "pub-person --scheme=demo-unlinkable --schemes"
-    Then it fails
-    And stderr mentions "at least"
+  @rule:publet-graph.personhood.two-schemes
+  Rule: A verifier carries at least two schemes, each declaring its own anonymity
 
-  Scenario: Two schemes declaring different anonymity are both carried
-    Given the program under test is "pub-person"
-    When I run "pub-person --scheme=demo-unlinkable --scheme=demo-issuer-linkable --schemes"
-    Then it succeeds
-    And their declared anonymity differs
+    Scenario: One scheme is not enough
+      Given the program under test is "pub-person"
+      When I run "pub-person --scheme=demo-unlinkable --schemes"
+      Then it fails
+      And stderr mentions "at least"
 
-  Scenario: A person holds one key per scope
-    Given a verified personhood attestation in a scope
-    When a second key presents the same nullifier in that scope
-    Then it fails
-    And stderr mentions "already holds a key"
+    Scenario: Two schemes declaring different anonymity are both carried
+      Given the program under test is "pub-person"
+      When I run "pub-person --scheme=demo-unlinkable --scheme=demo-issuer-linkable --schemes"
+      Then it succeeds
+      And their declared anonymity differs
 
-  Scenario: The same person is unlinkable across scopes
-    Given a verified personhood attestation in a scope
-    When the same person presents in a different scope
-    Then it is accepted
+  @rule:publet-graph.personhood.one-key
+  Rule: A person holds one key in a scope, and may hold another in a different scope
+
+    Scenario: A person holds one key per scope
+      Given a verified personhood attestation in a scope
+      When a second key presents the same nullifier in that scope
+      Then it fails
+      And stderr mentions "already holds a key"
+
+    Scenario: The same person is unlinkable across scopes
+      Given a verified personhood attestation in a scope
+      When the same person presents in a different scope
+      Then it is accepted
