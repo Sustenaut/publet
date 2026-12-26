@@ -4,10 +4,28 @@ Feature: Only a human principal counts toward a replication floor
   welcome; the person who ran the instrument signs, with the institution
   recorded as an affiliation.
 
-  Scenario: A key must declare what it is
-    Given a key object declaring no principal
-    When I load the store
-    Then it succeeds
+  @rule:publet-cli.sign.principal
+  Rule: A key is made only with one of the known principals
+
+    Background:
+      Given the program under test is "pub"
+
+    Scenario: A key must declare what it is
+      When I run "pub init"
+      And I run "pub sign --generate-key"
+      Then it fails
+      And stderr mentions "--principal is required"
+
+    Scenario: A key may not declare a principal nobody knows
+      When I run "pub init"
+      And I run "pub sign --generate-key --principal=robot"
+      Then it fails
+      And stderr mentions "unknown principal: robot"
+
+    Scenario: A key that declares a known principal is made
+      When I run "pub init"
+      And I run "pub sign --generate-key --principal=human"
+      Then it succeeds
 
   @rule:publet-eval.gather.independent-people
   Rule: Only reproductions by different people count toward the replication floor

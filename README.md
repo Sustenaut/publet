@@ -683,8 +683,8 @@ A `Rule` in a feature says what one module promises, and its tag names that
 module: `@rule:publet-core.sig.one-purpose`. `make rules` runs the suite on a
 build that records which function each scenario ran, and fails if a rule's
 scenarios never reach the module it names. After it, `make retest` runs the
-scenarios of what has changed since. `pubdep rules` lists the rules. Those on
-data, families and most of the `pub` commands have no ids yet.
+scenarios of what has changed since. `pubdep rules` lists the rules. Most
+of the `pub` commands have no ids yet.
 
 `conformance/verify-suite.sh` breaks one specification rule at a time,
 rebuilds, and asserts the suite notices. A suite never shown to fail is not

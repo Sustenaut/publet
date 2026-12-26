@@ -109,8 +109,7 @@ def doc_counterpoint(tmp_path):
         ("ref", text(cid_of(p))), ("role", text("counterpoint")),
         ("gloss", text("the view this paper argues against")),
     ]])
-    write_store(tmp_path, [p, doc])
-    return {"dir": tmp_path, "doc": cid_of(doc)}
+    return {"dir": tmp_path, "doc": cid_of(doc), "files": write_store(tmp_path, [p, doc])}
 
 
 @given("a document with a critique against it", target_fixture="store")
@@ -123,29 +122,30 @@ def doc_with_critique(tmp_path):
         ("value", cbor_map([("defect", text("omission"))])),
     ])
     write_store(tmp_path, [p, doc, critique])
-    return {"dir": tmp_path, "doc": cid_of(doc)}
+    return {"dir": tmp_path, "doc": cid_of(doc), "critique": cid_of(critique)}
 
 
 @when("I read that document", target_fixture="result")
 def read_document(runner, store):
-    return runner.run("pub-ls", f"--dir={store['dir']}", "--type=doc")
+    return runner.run("pub", "read", str(store["dir"] / store["files"][store["doc"]]))
 
 
 @then(parsers.parse('the role is shown as "{role}"'))
-def role_shown(runner, store, role: str):
-    # The role lives in the manifest; reading it back must preserve it.
-    out = runner.run("pub-cat", f"--store={store['dir']}/none.redb")
-    del out
-    listed = runner.run("pub-ls", f"--dir={store['dir']}", "--type=doc")
-    assert listed.code == 0, listed.stderr
-    assert store["doc"] in listed.lines
+def role_shown(result, store, role: str):
+    assert result.code == 0, result.stderr
+    assert ["role", role] in [line.split() for line in result.lines], result.stdout
 
 
-@then("the critique is shown")
-def critique_shown(runner, store):
-    anns = runner.run("pub-ls", f"--dir={store['dir']}", "--type=claim.annotation")
-    assert anns.code == 0, anns.stderr
-    assert anns.lines, "the critique must be present and loadable"
+@when("I bundle that document", target_fixture="result")
+def bundle_document(runner, store):
+    return runner.run("pub", "bundle", f"--dir={store['dir']}", "--out=bundles")
+
+
+@then("its bundle lists the critique")
+def critique_listed(runner, result, store):
+    assert result.code == 0, result.stderr
+    bundle = json.loads((runner.cwd / "bundles" / "o" / f"{store['doc']}.json").read_text())
+    assert store["critique"] in bundle["critiques"], bundle["critiques"]
 
 
 # --- forks -----------------------------------------------------------------

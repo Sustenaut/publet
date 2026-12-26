@@ -5,40 +5,49 @@ Feature: Values say where they were read from
   is also a dependency, so the chain from a figure back to its inputs is a
   closure anyone can walk.
 
-  Scenario: A file at a commit is an external source, shown as unverified
-    Given a workspace
-    When I compose a budget claim read from "https://github.com/schryer/business-plan" at revision "abc123" in "bizplan/plan/p0.py"
-    Then it succeeds
-    And reading it shows "external https://github.com/schryer/business-plan  (unverified)"
-    And reading it shows "revision abc123"
-    And reading it shows "locator  bizplan/plan/p0.py"
+  @rule:publet-cli.read.source
+  Rule: Reading a claim shows where its values were read from, and that an external source is unverified
 
-  Scenario: A warehouse table is an external source with its query
-    Given a workspace
-    When I compose a budget claim read from table "bigquery:sustenaut.finance.bank" by query "SELECT * FROM bank WHERE month = '2026-09'"
-    Then it succeeds
-    And reading it shows "query    SELECT * FROM bank WHERE month = '2026-09'"
+    Scenario: A file at a commit is an external source, shown as unverified
+      Given a workspace
+      When I compose a budget claim read from "https://github.com/schryer/business-plan" at revision "abc123" in "bizplan/plan/p0.py"
+      Then it succeeds
+      And reading it shows "external https://github.com/schryer/business-plan  (unverified)"
+      And reading it shows "revision abc123"
+      And reading it shows "locator  bizplan/plan/p0.py"
 
-  Scenario: A claim named as a source becomes a dependency
-    Given a workspace with a normative claim about grouping
-    When I compose a budget claim read from that claim
-    Then it succeeds
-    And reading it shows "claim    "
-    And the claim presupposes that claim
+    Scenario: A warehouse table is an external source with its query
+      Given a workspace
+      When I compose a budget claim read from table "bigquery:sustenaut.finance.bank" by query "SELECT * FROM bank WHERE month = '2026-09'"
+      Then it succeeds
+      And reading it shows "query    SELECT * FROM bank WHERE month = '2026-09'"
 
-  Scenario: A source identifier held nowhere is refused
-    Given a workspace
-    When I compose a budget claim read from an identifier nothing here holds
-    Then it fails
-    And stderr mentions "neither as an object nor"
+  @rule:publet-cli.compose.source-claim
+  Rule: A claim named as a source becomes a dependency, and an identifier held nowhere is refused
 
-  Scenario: A source claim missing from depends is refused by the loader
-    Given a store holding a claim whose source claim is not in depends
-    When I load the store
-    Then it fails
-    And stderr mentions "must also be listed in `depends`"
+    Scenario: A claim named as a source becomes a dependency
+      Given a workspace with a normative claim about grouping
+      When I compose a budget claim read from that claim
+      Then it succeeds
+      And reading it shows "claim    "
+      And the claim presupposes that claim
 
-  Scenario: A source claim listed in depends is accepted by the loader
-    Given a store holding a claim whose source claim is in depends
-    When I load the store
-    Then it succeeds
+    Scenario: A source identifier held nowhere is refused
+      Given a workspace
+      When I compose a budget claim read from an identifier nothing here holds
+      Then it fails
+      And stderr mentions "neither as an object nor"
+
+  @rule:publet-graph.view.source-in-depends
+  Rule: A claim named as a source is also in `depends`
+
+    Scenario: A source claim missing from depends is refused by the loader
+      Given a store holding a claim whose source claim is not in depends
+      When I load the store
+      Then it fails
+      And stderr mentions "must also be listed in `depends`"
+
+    Scenario: A source claim listed in depends is accepted by the loader
+      Given a store holding a claim whose source claim is in depends
+      When I load the store
+      Then it succeeds
