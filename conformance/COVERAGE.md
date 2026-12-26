@@ -33,10 +33,10 @@ untested.
 | 13.4 | 3 | conformance/archive.feature |
 | 14.1 | 3 | plumbing/merkle.feature, porcelain/corpus.feature |
 | 14.1.1 | 10 | conformance/consistency.feature, conformance/generations.feature, conformance/record_signatures.feature, conformance/signed_sync.feature, porcelain/corpus.feature, porcelain/corpus.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature |
-| 14.3.1 | 2 | conformance/consistency.feature |
+| 14.3.1 | 2 | conformance/consistency.feature, conformance/untrusted_peer.feature |
 | 14.3.2 | 5 | conformance/no_have_want.feature, scenarios/privacy_modes.feature |
 | 14.3.3 | 1 | scenarios/stale_basis.feature |
-| 14.4 | 2 | scenarios/two_node_sync.feature |
+| 14.4 | 2 | conformance/untrusted_peer.feature, scenarios/two_node_sync.feature |
 | 14.6 | 2 | conformance/declared_set.feature |
 | 15 | 10 | conformance/versioning.feature, porcelain/attest.feature |
 | 16 | 1 | conformance/viewpoint.feature |

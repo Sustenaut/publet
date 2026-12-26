@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "Takes in a domain's genesis, which it skipped while reporting success, and stores each object under the name the domain gives it, so a sha2-384 name is found"
+}

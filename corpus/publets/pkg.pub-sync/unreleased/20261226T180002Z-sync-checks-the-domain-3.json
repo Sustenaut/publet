@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`--from` is gone: the replica says which generation it holds"
+}

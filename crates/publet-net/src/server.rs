@@ -16,7 +16,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use publet_algorithms::membership::{Membership, verify as verify_membership};
-use publet_core::{Cid, HashAlg};
+use publet_core::{Cid, HashAlg, Object};
 use publet_store::Store;
 
 /// State shared by the handlers.
@@ -95,27 +95,59 @@ async fn manifest(
     object(State(node), Path(cid)).await
 }
 
-/// Every object in a domain, as one stream.
+/// A whole domain as one stream: its manifest, its generation records with
+/// their signatures and the keys that made them, and every object it holds.
+///
+/// It is what a reader with no history of the domain takes in (Section
+/// 14.3.1), so it carries what that reader needs to check it (Section 14.1.1).
 async fn pack_domain(
     State(node): State<Node>,
     Path(cid): Path<String>,
 ) -> Result<Vec<u8>, StatusCode> {
     let domain: Cid = cid.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
-    let members = node
-        .store
+    let store = &node.store;
+    let mut members: std::collections::BTreeSet<String> = store
         .members_of(&domain)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+        .ok_or(StatusCode::NOT_FOUND)?
+        .into_iter()
+        .collect();
 
     let mut objects = Vec::new();
-    for member in members {
-        let Ok(parsed) = member.parse::<Cid>() else {
-            continue;
-        };
-        if let Ok(Some(bytes)) = node.store.get(&parsed) {
-            objects.push(bytes);
+    if let Ok(Some(manifest)) = store.get(&domain) {
+        objects.push(manifest);
+    }
+    let head = store
+        .head_generation(&domain)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut records = Vec::new();
+    for index in head.map_or(0..0, |head| 0..head + 1) {
+        if let Some(record) = store
+            .generation(&domain, index)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        {
+            // What the later generations added is not in the declared set,
+            // which is the manifest's.
+            if let Ok(Ok(stated)) =
+                Object::parse(&record).map(|o| publet_domain::Generation::from_object(o.peek()))
+            {
+                members.extend(stated.added.iter().map(ToString::to_string));
+                for removal in &stated.removed {
+                    members.remove(&removal.cid.to_string());
+                }
+            }
+            records.push(Cid::of(&record, HashAlg::Sha2_256).to_string());
+            objects.push(record);
         }
     }
+    let mut signatures = signatures_of(store, &records)?;
+    objects.append(&mut signatures);
+    objects.extend(
+        members
+            .iter()
+            .filter_map(|member| member.parse::<Cid>().ok())
+            .filter_map(|member| store.get(&member).ok().flatten()),
+    );
     Ok(crate::wire::pack(&objects))
 }
 

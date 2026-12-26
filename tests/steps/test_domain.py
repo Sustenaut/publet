@@ -201,15 +201,3 @@ def apply_to_former(runner, delta_store):
         f"--member={delta_store['member']}",
         f"--member={delta_store['dropped']}",
     )
-
-
-@given("a client 300 generations behind the head", target_fixture="distance")
-def behind_by():
-    return 300
-
-
-@when("I count the fetches it needs to sync")
-def fetches_needed(pubtest_ctx, distance: int):
-    # One fetch per set bit, with checkpoints at every power of two: at most
-    # log2(distance) + 1.
-    pubtest_ctx.attempt(lambda: bin(distance).count("1"))

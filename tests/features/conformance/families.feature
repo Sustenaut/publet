@@ -414,7 +414,7 @@ Feature: A family defines the classes under one class, and an edition pins a rel
         | a concept listed as a family    | is listed as a family and does not define one   |
 
   @rule:publet-graph.edition.only-grows
-  Rule: A new version of an edition by its own key drops no group, grouping or member
+  Rule: A new version of an edition by its own key drops no group, grouping or member, and gives no number another meaning
 
     @must-5.9.1
     Scenario: An edition may grow against the one it supersedes

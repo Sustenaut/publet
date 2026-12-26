@@ -3,11 +3,6 @@ Feature: A delta cannot add, omit, or substitute anything
   Deltas are self-verifying: the client recomputes the membership root and
   compares it, so the peer that served the delta need not be trusted.
 
-  Scenario: A client far behind syncs in logarithmic fetches
-    Given a client 300 generations behind the head
-    When I count the fetches it needs to sync
-    Then the result is "4"
-
   @rule:publet-domain.delta.declared-root
   Rule: A delta applies only when it gives the membership root its generation declares
 

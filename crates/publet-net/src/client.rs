@@ -11,7 +11,7 @@
 //!   because Section 14.3.2 forbids one and because partial holdings are a
 //!   fingerprint of what a reader has been working with.
 
-use publet_core::{Cid, HashAlg};
+use publet_core::Cid;
 use thiserror::Error;
 
 use crate::wire;
@@ -147,24 +147,18 @@ impl Client {
             .collect())
     }
 
-    /// Fetch a domain's objects as one pack.
+    /// Fetch a whole domain as one pack: its manifest, generation records,
+    /// their signatures and keys, and its objects.
     ///
-    /// Every object is verified against its own identifier on arrival; any
-    /// that fail are discarded rather than returned.
+    /// Nothing about the pack is checked here: [`crate::sync`] checks it
+    /// against the domain asked for before it stores anything.
     ///
     /// # Errors
     ///
     /// Returns [`ClientError`] on a transport, status, or framing failure.
     pub async fn pack(&self, domain: &Cid) -> Result<Vec<Vec<u8>>, ClientError> {
         let bytes = self.get(&format!("/pub/v1/domain/{domain}/pack")).await?;
-        let objects = wire::unpack(&bytes)?;
-        Ok(objects
-            .into_iter()
-            .filter(|o| {
-                let cid = Cid::of(o, HashAlg::Sha2_256);
-                cid.verifies(o)
-            })
-            .collect())
+        Ok(wire::unpack(&bytes)?)
     }
 
     /// Fetch the generation records and objects between two indices.

@@ -3053,7 +3053,9 @@ that what you concluded can be checked against it.
   GET  /pub/v1/domain/{cid}/proof/{objcid}
                                -> inclusion or absence proof
   GET  /pub/v1/domain/{cid}/pack
-                               -> the domain's objects as one stream
+                               -> the manifest, the generation records with
+                                  their signatures and keys, and the domain's
+                                  objects, as one stream
   GET  /pub/v1/domain/{cid}/generation/{n}
                                -> generation record n
   GET  /pub/v1/domain/{cid}/delta/{m}/{n}

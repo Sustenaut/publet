@@ -459,7 +459,6 @@ async fn sync(args: &[String]) -> Result<(), String> {
 
     let mut peer = ws.get("peer");
     let mut domain = ws.get("domain");
-    let mut from = 0u64;
     let mut to: Option<u64> = None;
     let mut proxy = None;
 
@@ -468,12 +467,15 @@ async fn sync(args: &[String]) -> Result<(), String> {
             peer = Some(v.to_owned());
         } else if let Some(v) = arg.strip_prefix("--domain=") {
             domain = Some(v.to_owned());
-        } else if let Some(v) = arg.strip_prefix("--from=") {
-            from = v.parse().unwrap_or(0);
         } else if let Some(v) = arg.strip_prefix("--to=") {
-            to = v.parse().ok();
+            to = Some(
+                v.parse()
+                    .map_err(|_| "--to must be a generation index".to_owned())?,
+            );
         } else if let Some(v) = arg.strip_prefix("--proxy=") {
             proxy = Some(v.to_owned());
+        } else {
+            return Err(format!("unknown argument: {arg}"));
         }
     }
 
@@ -489,36 +491,26 @@ async fn sync(args: &[String]) -> Result<(), String> {
     }
     .map_err(|e| e.to_string())?;
 
-    let to = match to {
-        Some(n) => n,
-        None => client
-            .checkpoints(&domain)
-            .await
-            .map_err(|e| e.to_string())?
-            .iter()
-            .copied()
-            .max()
-            .map_or(from, |m| m + 1),
-    };
-
-    let objects = client
-        .delta(&domain, from, to)
+    let store = ws.store()?;
+    let synced = publet_net::sync(&client, &store, &domain, to)
         .await
         .map_err(|e| e.to_string())?;
-    let store = ws.store()?;
-    let mut stored = 0usize;
-    for bytes in objects {
-        let cid = publet_core::Cid::of(&bytes, publet_core::HashAlg::Sha2_256);
-        store.put(&cid, &bytes).map_err(|e| e.to_string())?;
-        stored += 1;
+    for warning in &synced.warnings {
+        eprintln!("warning: {warning}");
     }
     ws.set("domain", &domain.to_string())?;
 
-    println!("synced {stored} object(s) from generation {from} to {to}");
+    let from = synced
+        .from
+        .map_or_else(|| "nothing".to_owned(), |n| format!("generation {n}"));
+    println!(
+        "synced {} object(s), from {from} to generation {}, {} member(s)",
+        synced.stored, synced.to, synced.members
+    );
     println!();
-    println!("The request carried this domain and two integers. It disclosed");
-    println!("nothing about which objects you already hold (Section 14.3.2),");
-    println!("though the peer now knows you follow this domain.");
+    println!("The requests carried this domain and at most two integers. They");
+    println!("disclosed nothing about which objects you already hold (Section");
+    println!("14.3.2), though the peer now knows you follow this domain.");
     Ok(())
 }
 
