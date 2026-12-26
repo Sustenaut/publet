@@ -88,7 +88,8 @@ theorem be_unbe (bs : Bytes) : be bs.length (unbe bs) = bs := by
     rw [Nat.mul_comm, Nat.mul_add_div hp, Nat.div_eq_of_lt h, Nat.mul_add_mod, Nat.mod_eq_of_lt h, ih]
     simp
 
-/-- What is written reads back, whatever follows it. -/
+/-- @rule:publet-core.cbor.decode.shortest-integers
+What is written reads back, whatever follows it. -/
 theorem decode_encode (m a : Nat) (rest : Bytes) (hm : m < 8) (ha : a < 2^64) :
     decodeHead (encodeHead m a ++ rest) = some (m, a, rest) := by
   have hi : info a < 32 := by unfold info; split <;> (try split) <;> (try split) <;> (try split) <;> omega
@@ -115,7 +116,8 @@ theorem decode_encode (m a : Nat) (rest : Bytes) (hm : m < 8) (ha : a < 2^64) :
   rw [List.take_of_length_le (by omega), List.drop_of_length_le (by omega), hv]
   simp
 
-/-- Any bytes the decoder accepts are the bytes the encoder writes.
+/-- @rule:publet-core.cbor.decode.shortest-integers
+Any bytes the decoder accepts are the bytes the encoder writes.
 So one value can never have two encodings, and so never two ids. -/
 theorem encode_decode (bs rest : Bytes) (m a : Nat) (h : decodeHead bs = some (m, a, rest)) :
     encodeHead m a ++ rest = bs := by

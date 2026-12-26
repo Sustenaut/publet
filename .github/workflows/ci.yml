@@ -114,7 +114,7 @@ jobs:
       gates: "guard-floats guard-deps guard-rules guard-msrv"
       test-args: "--workspace --all-features"
       apt-packages: "jq"
-      functional: "guard-eval conformance coverage-check script-tests design"
+      functional: "rules guard-eval conformance coverage-check script-tests design"
       cross-test-args: "--workspace --all-features"
       layout: "-Dsonar.sources=crates -Dsonar.tests=tests,fuzz"
       tools: "[{\"crate\": \"publet-cli\", \"git\": \"https://github.com/Sustenaut/publet\", \"tag\": \"v0.9.0\"}]"

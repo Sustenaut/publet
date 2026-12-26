@@ -103,6 +103,11 @@ def sign_legacy(runner, key: dict, payload: bytes, purpose: str):
                       f"--key={key['public']}", f"--sig={made.stdout.strip()}", stdin=payload)
 
 
+@when(parsers.parse('I sign it with that key with "{flag}" alone'))
+def sign_with(runner, key: dict, payload: bytes, flag: str):
+    runner.act("pub-sign", flag, "--purpose=endorse", "--sign", f"--key={key['secret']}", stdin=payload)
+
+
 @when(parsers.parse('I prepare a request for it with purpose "{purpose}"'), target_fixture="prepared")
 def prepare_request(runner, scratch, key: dict, payload: bytes, purpose: str):
     return prepare(runner, scratch, key, purpose, payload)

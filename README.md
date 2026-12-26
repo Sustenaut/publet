@@ -679,6 +679,13 @@ PUBLET_BIN_DIR=/path/to/binaries pytest tests/ -m conformance
 normative language to the scenarios exercising it, and lists the sections
 with none. The gaps are published rather than hidden.
 
+A `Rule` in a feature says what one module promises, and its tag names that
+module: `@rule:publet-core.sig.one-purpose`. `make rules` runs the suite on a
+build that records which function each scenario ran, and fails if a rule's
+scenarios never reach the module it names. After it, `make retest` runs the
+scenarios of what has changed since. The rules on the object format,
+identifiers and signatures have ids so far; `pubdep rules` lists them.
+
 `conformance/verify-suite.sh` breaks one specification rule at a time,
 rebuilds, and asserts the suite notices. A suite never shown to fail is not
 evidence of anything -- and this is how three generation scenarios were

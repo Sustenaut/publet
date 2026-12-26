@@ -42,6 +42,8 @@ It needs Mathlib, so it is not part of this build.
 
 ## Adding a theorem
 
-Add it under `Publet/`, print its axioms in `Axioms.lean`, and name it in
-`features/proofs.feature`. A `sorry` or an axiom of its own fails there: Lean
-builds both without an error.
+Add it under `Publet/`, with the id of the rule it proves in its doc comment,
+as in `@rule:publet-core.sig.one-purpose`. `pubdep rules` lists which theorem
+proves which rule, and refuses an id no feature has. Print the theorem's axioms
+in `Axioms.lean`, and name it in `features/proofs.feature`. A `sorry` or an
+axiom of its own fails there: Lean builds both without an error.
