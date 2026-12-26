@@ -28,13 +28,6 @@ def arr(items):
     return head(4, len(items)) + b"".join(items)
 
 
-def key_object(seed: str, principal: str | None) -> bytes:
-    body = [("alg", text("ed25519")), ("pubkey", head(2, 4) + b"\x00\x01\x02\x03")]
-    if principal is not None:
-        body.append(("principal", text(principal)))
-    return obj("key", author_key(seed), "2026-09-12T00:00:00Z", body)
-
-
 # --- 5.5 and 5.4 -----------------------------------------------------------
 
 @given("an empirical publet naming no method", target_fixture="store")
@@ -217,16 +210,6 @@ def reproduced_twice_by_one(runner):
        target_fixture="ws")
 def reproductions_organization(runner):
     return _reproduced_workspace(runner, "organization")
-
-
-@given("a key object declaring no principal", target_fixture="store")
-def key_without_principal(tmp_path):
-    # A key that declines to say what it is cannot have the rules that turn
-    # on that applied to it. The object itself is structurally valid, so it
-    # loads; the refusal belongs to the typed view, exercised in the library
-    # tests.
-    write_store(tmp_path, [key_object("anonymous", None)])
-    return {"dir": tmp_path}
 
 
 @when("I ask why", target_fixture="result")
