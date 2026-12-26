@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-26
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 699ef1bdc934f36b090c7aa99b5d034f9a899b01
+commit: 3304291e0bbe0b49f1cbb91a5e444a8cad689903
 last-release: none
 ---
 
@@ -295,7 +295,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "699ef1bdc934f36b090c7aa99b5d034f9a899b01",
+ "commit": "3304291e0bbe0b49f1cbb91a5e444a8cad689903",
  "files": {
   "each:docs": {
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319",
@@ -389,7 +389,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "d6b79e083c23903bacbd5e4b2013c50b820b89070e0cc03c5c18cd077b0caa71"
+    "tests": "8b9c7d0b5fef82fad45d08a75a132fc8fa9f6449191d56810285a10401b2b16c"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -404,7 +404,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "1907fd79150996326947dfa4ce6ed71ea4621bd4319e972a767d8704b42d488e",
-    "tests": "d6b79e083c23903bacbd5e4b2013c50b820b89070e0cc03c5c18cd077b0caa71"
+    "tests": "8b9c7d0b5fef82fad45d08a75a132fc8fa9f6449191d56810285a10401b2b16c"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"

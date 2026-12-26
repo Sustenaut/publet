@@ -5,19 +5,19 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-26
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 699ef1bdc934f36b090c7aa99b5d034f9a899b01
+commit: 3304291e0bbe0b49f1cbb91a5e444a8cad689903
 last-release: pub-sync-v0.6.2
 ---
 
 # Quality audit: pub-sync 0.7.0
 
-Prepared by `pubrules audit prepare` at `699ef1b` plus uncommitted changes, against the Rust crate standard named above. pub-sync is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-sync`), after `pub-sync-v0.6.2`.
+Prepared by `pubrules audit prepare` at `3304291` plus uncommitted changes, against the Rust crate standard named above. pub-sync is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-sync`), after `pub-sync-v0.6.2`.
 
 Every rule a machine can decide was decided by `pubrules audit prepare`. The 14 rules that need judgement were then judged by Claude for what changed since 0.6.2, reading the whole of `bin/pub-sync/src/main.rs`, and one verdict is carried.
 
 0.7.0 checks what a peer sends against the domain asked for, through `publet_net::sync`, and stores nothing unless it is the whole domain. 0.6.2 stored whatever arrived with acceptable signatures. `--from` is gone, since the replica says which generation it holds.
 
-Reading it for this audit found that no row said the printed line had changed: it gained `members`, and its `from` can be null. The pull request with this report records that as `changed`. It also corrects the texts that said the publisher signed every record taken in. The review of the audit found that a first copy took whichever key signed first for the publisher. The same pull request refuses a genesis signed by a key that does not continue the author of the domain's manifest.
+Reading it for this audit found that no row said the printed line had changed: it gained `members`, and its `from` can be null. The pull request with this report records that as `changed`. It also corrects the texts that said the publisher signed every record taken in. The review of the audit found that a first copy took whichever key signed first for the publisher. The same pull request refuses a genesis signed by a key that does not continue the author of the domain's manifest, and warns of another key after unsigned records.
 
 ## Blocks a release
 
@@ -36,7 +36,7 @@ None. The finding of the prepare, RS-PKG-01, is that publet-net 0.6.2 is not on 
 ## Worth considering
 
 6. **§3.2 property tests** (`bin/pub-sync/Cargo.toml`). proptest is not a dev-dependency.
-7. **Unsigned records are taken in with a warning.** Section 14.1.1 allows it. No option refuses them yet.
+7. **Unsigned records are taken in with a warning, and so is another key after them.** Section 14.1.1 allows the first, and leaving signatures out is how a peer gets round the check of the genesis. No option refuses them yet.
 8. **A peer can keep the program waiting.** The client it uses has no timeout and no largest response, as the audit of publet-net 0.6.2 says.
 
 ## Judged rules
@@ -287,10 +287,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "699ef1bdc934f36b090c7aa99b5d034f9a899b01",
+ "commit": "3304291e0bbe0b49f1cbb91a5e444a8cad689903",
  "files": {
   "each:docs": {
-   "README.md": "967670ec19eb514d265cbdea9616d204ecb1aff61d9b893e14ba777ea634a512",
+   "README.md": "de314b63f8f84fd9c9e722023b83ef3c2850e572c601cca853c7eaea1772e5fa",
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
   },
   "each:features": {
@@ -299,7 +299,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "tests/features/harness.feature": "f5ec994aca80b57d877c54a14daa74e8c8a724c4fa09fc1ff69a2dba6fc70030"
   },
   "each:sources": {
-   "bin/pub-sync/src/main.rs": "a47a95bef55d0bf9e2724ea1e5fbfab5418333b40cbf59500968b2f0b779659e"
+   "bin/pub-sync/src/main.rs": "cd5608dc8eb93f251910c07c9feceb5cf6e232bdb2e052c4aa64552de810964c"
   }
  },
  "package": "pub-sync",
@@ -312,7 +312,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "72fd0fa165093d1007386f25f3cae84d1aab2abe1ed6c8bfc6733a8eaa9b8f44"
+    "tests": "59a236651709d9d6e32103aed6d3498510af37536da19e85584cba9ee1460645"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -327,7 +327,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "de602b621975225ce108f16075ceaba8cefc28f08125acdc115e36aa3479ebbb",
-    "tests": "72fd0fa165093d1007386f25f3cae84d1aab2abe1ed6c8bfc6733a8eaa9b8f44"
+    "tests": "59a236651709d9d6e32103aed6d3498510af37536da19e85584cba9ee1460645"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -347,7 +347,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "967670ec19eb514d265cbdea9616d204ecb1aff61d9b893e14ba777ea634a512"
+    "readme": "de314b63f8f84fd9c9e722023b83ef3c2850e572c601cca853c7eaea1772e5fa"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
@@ -365,7 +365,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "9.1": {
    "parts": {
     "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
-    "usage": "6a3be8eb55f83ba37265bf1b5d58116b5aa54f40618d2dc726615ecb42e1499e"
+    "usage": "91f0264a91433ca4a61060417320c78f12272b0454fcbba9c0a26c44b2a8c7d8"
    },
    "status": "judged",
    "text": "6b1bfdcd02375dab61098a3388d399f682f06f85b2bf3624ef04d195660af48e"
@@ -378,7 +378,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "9.3": {
    "parts": {
     "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
-    "usage": "6a3be8eb55f83ba37265bf1b5d58116b5aa54f40618d2dc726615ecb42e1499e"
+    "usage": "91f0264a91433ca4a61060417320c78f12272b0454fcbba9c0a26c44b2a8c7d8"
    },
    "status": "judged",
    "text": "72bf18612ced655e4fb551539145a00b9a755fe493e5dd99f4aa5a302e8875da"
@@ -391,7 +391,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "9.5": {
    "parts": {
     "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
-    "usage": "6a3be8eb55f83ba37265bf1b5d58116b5aa54f40618d2dc726615ecb42e1499e"
+    "usage": "91f0264a91433ca4a61060417320c78f12272b0454fcbba9c0a26c44b2a8c7d8"
    },
    "status": "judged",
    "text": "01236a89e574f18234282104fbe072a26d61fd6f299a5fb817113b603d076947"

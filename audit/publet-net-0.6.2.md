@@ -5,13 +5,13 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-26
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 699ef1bdc934f36b090c7aa99b5d034f9a899b01
+commit: 3304291e0bbe0b49f1cbb91a5e444a8cad689903
 last-release: none
 ---
 
 # Quality audit: publet-net 0.6.2
 
-Prepared by `pubrules audit prepare` at `699ef1b` plus uncommitted changes, against the Rust crate standard named above. publet-net is a library. 0.6.2 is the version to release (`pubrel next --package publet-net`), after no earlier release.
+Prepared by `pubrules audit prepare` at `3304291` plus uncommitted changes, against the Rust crate standard named above. publet-net is a library. 0.6.2 is the version to release (`pubrel next --package publet-net`), after no earlier release.
 
 The header says "last-release: none", but crates.io has publet-net 0.6.1, released with the rest of the publet family. 0.6.2 is its first release under its own version.
 
@@ -19,7 +19,7 @@ Every rule a machine can decide was decided by `pubrules audit prepare`. The 20 
 
 What this release adds is `sync`, which copies a domain from a peer and stores nothing unless it is whole, and the documentation, tests and fuzzing that the other published crates have.
 
-Reading it for this audit, and the review of the audit, found five faults, which the pull request with this report fixes. The server answered whether an object is in a domain from the manifest's set, so an object added later was "absent" and one removed later "present". It wrote a malformed member into the JSON of that answer as it came, where its documentation promises a 400. The crate's page, and `sync`'s module, said that the publisher signed what a client takes in, though records that nobody signed are taken in with a warning. A first copy took whichever key signed first for the publisher, so a peer could sign the whole history with its own key: the genesis's signer must now be the author of the domain's manifest, or continue it. And a node did not send the rotations of a key, so a client refused a domain whose publisher had rotated its key.
+Reading it for this audit, and the review of the audit, found five faults, which the pull request with this report fixes. The server answered whether an object is in a domain from the manifest's set, so an object added later was "absent" and one removed later "present". It wrote a malformed member into the JSON of that answer as it came, where its documentation promises a 400. The crate's page, and `sync`'s module, said that the publisher signed what a client takes in, though records that nobody signed are taken in with a warning. A first copy took whichever key signed first for the publisher, so a peer could sign the whole history with its own key: the genesis's signer must now be the author of the domain's manifest, or continue it. Another key after unsigned records is a warning. And a node did not send the rotations of a key, so a client refused a domain whose publisher had rotated its key.
 
 ## Blocks a release
 
@@ -333,7 +333,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "699ef1bdc934f36b090c7aa99b5d034f9a899b01",
+ "commit": "3304291e0bbe0b49f1cbb91a5e444a8cad689903",
  "files": {
   "each:docs": {
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319",
@@ -347,7 +347,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "each:sources": {
    "crates/publet-net/src/client.rs": "a9d7b22a9fdc0720f3884e1193f0cef02092fe901cb08499fd1e894ea8ff90dc",
-   "crates/publet-net/src/lib.rs": "6692e4504306e22a707c3482d1eaade178eaba54b82edd50e7be8b9f36e125d6",
+   "crates/publet-net/src/lib.rs": "454d91da0e24c278ee65c8402af7b3bc603ad48c6dfb554b5a6ad47236003bc0",
    "crates/publet-net/src/server.rs": "1f78dffdccbf5205a49739d626be788b41922a2e6e97d62d57b66e0229d2d16c",
    "crates/publet-net/src/sync.rs": "75e2e0ae9cae5556eb5eb74884103da262efd3f44ce1b738976747dcdbbe76af",
    "crates/publet-net/src/wire.rs": "f5a657b7070673308c42ab32b85207ec8bc3ff5a0d82a3b394e19450c86e2420"
@@ -357,35 +357,35 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
  "rules": {
   "1.1": {
    "parts": {
-    "crate-docs": "4cb86feaa143570e2499eea5e51a69ea8d4bc905b34c7ba836da312a348ff67a"
+    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
    },
    "status": "judged",
    "text": "30cc041162470a359b198d701dd3aa28420347da206fd415c8967e1088966d3f"
   },
   "1.2": {
    "parts": {
-    "crate-docs": "4cb86feaa143570e2499eea5e51a69ea8d4bc905b34c7ba836da312a348ff67a"
+    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
    },
    "status": "judged",
    "text": "cddcb43582fd8411f5c0e662a089f2d8bea32f8e941b898e533d61b4f0ab86e1"
   },
   "1.3": {
    "parts": {
-    "crate-docs": "4cb86feaa143570e2499eea5e51a69ea8d4bc905b34c7ba836da312a348ff67a"
+    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
    },
    "status": "judged",
    "text": "f6019b988d7e79ae7a4516440550adbde3ecf5aad35112dec0f292677954c9a6"
   },
   "1.4": {
    "parts": {
-    "crate-docs": "4cb86feaa143570e2499eea5e51a69ea8d4bc905b34c7ba836da312a348ff67a"
+    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
    },
    "status": "judged",
    "text": "edaba4667e35e2984ee6b555eaf4043a0322d43f5000ee3e8cd1e2fba8a047be"
   },
   "1.5": {
    "parts": {
-    "crate-docs": "4cb86feaa143570e2499eea5e51a69ea8d4bc905b34c7ba836da312a348ff67a"
+    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
    },
    "status": "judged",
    "text": "cc05f17216f008bc1e3867682f9471758f9eb53b00112403142d1ad8bb7103fd"
@@ -431,7 +431,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "425da175b15c07beb23ece678d3bd2e74281cb9f40fc8b194d7ad8ed075e9c14"
+    "tests": "09669bd278bb645ea5d6c9be9586a771519e26994dbd87e80614685443798385"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -446,7 +446,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "aca5132db5c7e08c37ed37f1415b3c91ecd734faa2359884f522254b3760dcac",
-    "tests": "425da175b15c07beb23ece678d3bd2e74281cb9f40fc8b194d7ad8ed075e9c14"
+    "tests": "09669bd278bb645ea5d6c9be9586a771519e26994dbd87e80614685443798385"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -473,7 +473,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "5.5": {
    "parts": {
-    "crate-docs": "4cb86feaa143570e2499eea5e51a69ea8d4bc905b34c7ba836da312a348ff67a",
+    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70",
     "readme": "364de084d7d76b4e72e964dfed0be140940abba494e1fe9e889d7fd74bf2a054"
    },
    "status": "judged",
