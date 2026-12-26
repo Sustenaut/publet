@@ -12,6 +12,7 @@
 use std::collections::BTreeSet;
 
 use publet_algorithms::membership::Membership;
+use publet_core::Cid;
 use thiserror::Error;
 
 use crate::Generation;
@@ -43,6 +44,24 @@ pub enum DeltaError {
     /// The delta was empty when advancement was requested.
     #[error("no generation records supplied")]
     Empty,
+    /// A history began with a record that is not a genesis.
+    #[error("the history begins at generation {found}, not at the genesis, generation 0")]
+    NoGenesis {
+        /// The index it began at.
+        found: u64,
+    },
+    /// A record did not name the record before it as its parent.
+    #[error("generation {index} does not follow the record before it: its `parent` is another")]
+    NotFollowing {
+        /// The index of the record.
+        index: u64,
+    },
+    /// No record reached the membership the domain's manifest commits to.
+    #[error("no generation reaches {expected}, the membership root the domain's manifest names")]
+    NotTheDomain {
+        /// The root the manifest names.
+        expected: String,
+    },
 }
 
 /// Apply a contiguous run of generation records to a membership.
@@ -56,11 +75,6 @@ pub fn apply(
     start_index: u64,
     records: &[Generation],
 ) -> Result<Membership, DeltaError> {
-    let Some(last) = records.last() else {
-        return Err(DeltaError::Empty);
-    };
-
-    let mut members: BTreeSet<String> = start.members().iter().cloned().collect();
     for (expected, record) in (start_index + 1..).zip(records.iter()) {
         if record.index != expected {
             return Err(DeltaError::NotContiguous {
@@ -68,6 +82,18 @@ pub fn apply(
                 found: record.index,
             });
         }
+    }
+    change(start, records)
+}
+
+/// The membership after `records`, checked against the root the last of them
+/// declares.
+fn change(start: &Membership, records: &[Generation]) -> Result<Membership, DeltaError> {
+    let Some(last) = records.last() else {
+        return Err(DeltaError::Empty);
+    };
+    let mut members: BTreeSet<String> = start.members().iter().cloned().collect();
+    for record in records {
         for cid in &record.added {
             members.insert(cid.to_string());
         }
@@ -79,7 +105,7 @@ pub fn apply(
     let result = Membership::new(members);
     // The self-verification. Cheap, and it makes trusting the peer that
     // served the delta unnecessary rather than merely unwise.
-    let computed = publet_core::Cid::from_digest(publet_core::HashAlg::Sha2_256, &result.root());
+    let computed = Cid::from_digest(publet_core::HashAlg::Sha2_256, &result.root());
     if computed.as_ref() != Some(&last.snapshot) {
         return Err(DeltaError::RootMismatch {
             computed: computed.map_or_else(|| "<malformed>".to_owned(), |c| c.to_string()),
@@ -87,6 +113,58 @@ pub fn apply(
         });
     }
     Ok(result)
+}
+
+/// Replay a domain's history from its genesis, and return the membership
+/// after its last record.
+///
+/// Every record must follow the one before it by `index` and `parent`, and
+/// every membership root is recomputed. One of the roots must be `snapshot`,
+/// the root the domain's manifest names: a domain is named by its manifest,
+/// so that is what ties the history to the domain asked for. A reader who
+/// replays the records it held before with those it received has checked that
+/// the later state extends the earlier one, as a consistency proof would show
+/// (Section 14.1.1).
+///
+/// # Errors
+///
+/// Returns [`DeltaError`] if a record is missing, does not follow the one
+/// before it, or declares another root than its changes give, or if no root
+/// is the manifest's.
+pub fn replay(records: &[(Cid, Generation)], snapshot: &Cid) -> Result<Membership, DeltaError> {
+    let Some((_, genesis)) = records.first() else {
+        return Err(DeltaError::Empty);
+    };
+    if genesis.index != 0 || genesis.parent.is_some() {
+        return Err(DeltaError::NoGenesis {
+            found: genesis.index,
+        });
+    }
+    let mut membership = Membership::new(BTreeSet::<String>::new());
+    let mut before: Option<&(Cid, Generation)> = None;
+    for record in records {
+        if let Some((parent, previous)) = before {
+            if record.1.index != previous.index + 1 {
+                return Err(DeltaError::NotContiguous {
+                    expected: previous.index + 1,
+                    found: record.1.index,
+                });
+            }
+            if record.1.parent.as_ref() != Some(parent) {
+                return Err(DeltaError::NotFollowing {
+                    index: record.1.index,
+                });
+            }
+        }
+        membership = change(&membership, std::slice::from_ref(&record.1))?;
+        before = Some(record);
+    }
+    if !records.iter().any(|(_, r)| r.snapshot == *snapshot) {
+        return Err(DeltaError::NotTheDomain {
+            expected: snapshot.to_string(),
+        });
+    }
+    Ok(membership)
 }
 
 /// Render a root for comparison and display.

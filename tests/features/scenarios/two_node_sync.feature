@@ -24,6 +24,6 @@ Feature: Two nodes reach the same state by delta
   Rule: A replica that synchronizes a domain holds all of it, each object under the identifier it verifies against
 
     Scenario: A replica syncs and holds every object
-      When a client synchronizes from generation 0
-      Then the replica holds 10 objects
+      When a client synchronizes
+      Then the replica holds 11 objects
       And every stored object verifies against its identifier

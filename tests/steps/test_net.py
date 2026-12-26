@@ -10,7 +10,11 @@ from __future__ import annotations
 import json
 import socket
 import subprocess
+import threading
 import time
+import urllib.error
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -22,6 +26,7 @@ from support.signing import Key
 scenarios("../features/conformance/no_have_want.feature")
 scenarios("../features/scenarios/two_node_sync.feature")
 scenarios("../features/conformance/signed_sync.feature")
+scenarios("../features/conformance/untrusted_peer.feature")
 
 KA = author_key("K_a")
 
@@ -36,101 +41,258 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+def unpack(stream: bytes) -> list[bytes]:
+    """The objects of a pack or a delta (Section 2.3)."""
+    objects = []
+    while stream:
+        size = int.from_bytes(stream[:4], "big")
+        objects.append(stream[4:4 + size])
+        stream = stream[4 + size:]
+    return objects
+
+
+def packed(objects: list[bytes]) -> bytes:
+    return b"".join(len(o).to_bytes(4, "big") + o for o in objects)
+
+
+class Domain:
+    """A domain with one member and one generation record for each, the first
+    of them its genesis. With a `publisher`, the records are its and it signs
+    them, except that from index `forged[0]` on, the key `forged[1]` does."""
+
+    def __init__(self, runner, count: int, publisher=None, forged=None):
+        self.runner = runner
+        self.publisher, self.forged = publisher, forged
+        self.objects, self.members, self.records = [], [], []
+        self.manifest, self.cid = None, None
+        for _ in range(count):
+            self.add()
+
+    def root(self) -> str:
+        out = self.runner.run("pub-merkle", stdin=("\n".join(sorted(self.members)) + "\n").encode())
+        assert out.code == 0, out.stderr
+        return out.stdout.strip()
+
+    def add(self) -> None:
+        """Another member, and the record that adds it."""
+        index = len(self.records)
+        member = publet(KA, "2026-09-12T10:00:00Z", "empirical", f"claim {index}")
+        self.objects.append(member)
+        self.members.append(cid_of(member))
+        root = self.root()
+        if self.manifest is None:
+            self.manifest = obj("domain", KA, "2026-09-12T10:00:00Z", [
+                ("label", text("physics")), ("snapshot", text(root)),
+                ("bound", uint(1_000_000)), ("size", uint(500)),
+            ])
+            self.cid = cid_of(self.manifest)
+        self.records.append(self.record(index, root))
+
+    def record(self, index: int, root: str, parent: bytes | None = None) -> bytes:
+        before = parent or (self.records[index - 1] if index else None)
+        return obj("generation", self.publisher.cid if self.publisher else KA, "2026-09-12T10:00:00Z", [
+            ("domain", text(self.cid)), ("index", uint(index)),
+            *([("parent", text(cid_of(before)))] if before else []),
+            ("snapshot", text(root)), ("added", arr([text(self.members[index])])), ("removed", arr([])),
+        ])
+
+    def write(self, store: Path) -> None:
+        """A store that serves the domain: its manifest declares the genesis,
+        and the records state the rest."""
+        def run(*args, stdin):
+            out = self.runner.run("pub-store", f"--store={store}", *args, stdin=stdin)
+            assert out.code == 0, out.stderr
+
+        for data in [*self.objects, self.manifest]:
+            run("add", f"--name={cid_of(data)}", stdin=data)
+        run("declare", self.cid, stdin=(self.members[0] + "\n").encode())
+        for index, record in enumerate(self.records):
+            run("generation", stdin=record)
+            if self.publisher:
+                signer = self.forged[1] if self.forged and index >= self.forged[0] else self.publisher
+                for data in (signer.object, signer.sign(record)):
+                    run("add", f"--name={cid_of(data)}", stdin=data)
+
+
+class Peer:
+    """A node, reached through a relay that notes each request and may change
+    what the node sends."""
+
+    def __init__(self, bin_dir: Path, tmp_path: Path):
+        self.bin_dir, self.tmp_path = bin_dir, tmp_path
+        self.asked: list[str] = []
+        self.tamper = None
+        self.proc = None
+        self.stores = 0
+        peer = self
+
+        class Relay(BaseHTTPRequestHandler):
+            def do_GET(self):
+                peer.asked.append(self.path)
+                try:
+                    with urllib.request.urlopen(peer.upstream + self.path) as answer:
+                        status, body = answer.status, answer.read()
+                except urllib.error.HTTPError as refused:
+                    status, body = refused.code, b""
+                if peer.tamper and status == 200 and ("/pack" in self.path or "/delta/" in self.path):
+                    body = packed(peer.tamper(unpack(body)))
+                self.send_response(status)
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.relay = ThreadingHTTPServer(("127.0.0.1", 0), Relay)
+        self.base = f"http://127.0.0.1:{self.relay.server_port}"
+        threading.Thread(target=self.relay.serve_forever, daemon=True).start()
+
+    def serve(self, domain: Domain) -> None:
+        """Serve `domain` as it is now, in place of what was served before."""
+        self.stop()
+        self.stores += 1
+        store = self.tmp_path / f"source-{self.stores}.redb"
+        domain.write(store)
+        port = free_port()
+        self.upstream = f"http://127.0.0.1:{port}"
+        self.proc = subprocess.Popen(
+            [str(self.bin_dir / "pub-serve"), f"--store={store}", f"--bind=127.0.0.1:{port}"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        for _ in range(100):
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.1):
+                    return
+            except OSError:
+                time.sleep(0.05)
+        pytest.fail("server did not start")
+
+    def stop(self) -> None:
+        if self.proc:
+            self.proc.kill()
+            self.proc.wait(timeout=5)
+            self.proc = None
+
+    def close(self) -> None:
+        self.stop()
+        self.relay.shutdown()
+        self.relay.server_close()
+
+
+@pytest.fixture
+def peer(bin_dir: Path, tmp_path: Path):
+    served = Peer(bin_dir, tmp_path)
+    yield served
+    served.close()
+
+
+def _node(peer: Peer, tmp_path: Path, domain: Domain) -> dict:
+    peer.serve(domain)
+    return {"peer": peer, "base": peer.base, "source": domain, "domain": domain.cid,
+            "members": domain.members, "replica": tmp_path / "replica.redb"}
+
+
 @given("a node serving a domain of five objects", target_fixture="node")
-def serving_node(runner, bin_dir: Path, tmp_path: Path):
-    yield from _serve(runner, bin_dir, tmp_path)
+def serving_node(runner, peer, tmp_path: Path):
+    return _node(peer, tmp_path, Domain(runner, 5))
 
 
 @given(parsers.parse("a node serving a domain of five objects whose records are {how}"),
        target_fixture="node")
-def serving_signed_node(runner, bin_dir: Path, tmp_path: Path, how: str):
-    publisher = Key("the publisher")
-    forged = {"signed": None, "forged from the third": (3, Key("someone else"))}[how]
-    yield from _serve(runner, bin_dir, tmp_path, publisher, forged)
+def serving_signed_node(runner, peer, tmp_path: Path, how: str):
+    forged = {"signed": None, "forged from the third": (2, Key("someone else"))}[how]
+    return _node(peer, tmp_path, Domain(runner, 5, Key("the publisher"), forged))
 
 
-def _serve(runner, bin_dir: Path, tmp_path: Path, publisher=None, forged=None):
-    """A node serving five objects, one generation record each. With a
-    `publisher`, the records are its and it signs them, except that from
-    `forged`'s index on, `forged`'s key signs instead."""
-    store = tmp_path / "source.redb"
-    author = publisher.cid if publisher else KA
+@given("a node serving a domain of one object that a replica holds", target_fixture="node")
+def replicated_node(runner, peer, tmp_path: Path):
+    node = _node(peer, tmp_path, Domain(runner, 1))
+    out = _pub_sync(runner, node)
+    assert out.code == 0, out.stderr
+    node["held"] = _held(runner, node)
+    peer.asked.clear()
+    return node
 
-    members = []
-    objects = []
-    for i in range(5):
-        data = publet(KA, f"2026-09-12T10:0{i}:00Z", "empirical", f"claim {i}")
-        objects.append(data)
-        members.append(cid_of(data))
-    members.sort()
 
-    root = runner.run("pub-merkle", stdin=("\n".join(members) + "\n").encode())
-    assert root.code == 0, root.stderr
-    manifest = obj("domain", KA, "2026-09-12T10:00:00Z", [
-        ("label", text("physics")),
-        ("snapshot", text(root.stdout.strip())),
-        ("bound", uint(1_000_000)),
-        ("size", uint(500)),
+@given(parsers.parse("the domain gained {n:d} generations since"))
+def domain_grew(node, n: int):
+    for _ in range(n):
+        node["source"].add()
+    node["peer"].serve(node["source"])
+
+
+@given("a replica that holds all of it but the genesis and its member")
+def replica_without_genesis(runner, node):
+    """What the 0.6 client left: it asked for what came after generation 0."""
+    source = node["source"]
+    for data in [*source.objects[1:], *source.records[1:]]:
+        out = runner.run("pub-store", f"--store={node['replica']}", "add",
+                         f"--name={cid_of(data)}", stdin=data)
+        assert out.code == 0, out.stderr
+
+
+@given("the node now serves a generation that follows another history")
+def another_history(node):
+    source = node["source"]
+    source.add()
+    source.records[1] = source.record(1, source.root(), parent=b"another genesis")
+    node["peer"].serve(source)
+
+
+@given(parsers.parse("the node sends {what}"))
+def lying_node(runner, node, what: str):
+    source = node["source"]
+    stranger = publet(KA, "2026-09-12T11:00:00Z", "empirical", "nobody declared this")
+    wrong_root = source.record(4, cid_of(b"another membership"))
+    other_root = runner.run("pub-merkle", stdin=(cid_of(stranger) + "\n").encode()).stdout.strip()
+    other_genesis = obj("generation", KA, "2026-09-12T10:00:00Z", [
+        ("domain", text(source.cid)), ("index", uint(0)), ("snapshot", text(other_root)),
+        ("added", arr([text(cid_of(stranger))])), ("removed", arr([])),
     ])
-
-    for data in [*objects, manifest]:
-        assert runner.run("pub-store", f"--store={store}", "add", f"--name={cid_of(data)}", stdin=data).code == 0
-    domain = cid_of(manifest)
-    assert runner.run(
-        "pub-store", f"--store={store}", "declare", domain,
-        stdin=("\n".join(members) + "\n").encode(),
-    ).code == 0
-
-    running = []
-    for index, member in enumerate(members, start=1):
-        running.append(member)
-        gen_root = runner.run(
-            "pub-merkle", stdin=("\n".join(sorted(running)) + "\n").encode()
-        )
-        record = obj("generation", author, "2026-09-12T10:00:00Z", [
-            ("domain", text(domain)),
-            ("index", uint(index)),
-            ("parent", text(cid_of(b"parent"))),
-            ("snapshot", text(gen_root.stdout.strip())),
-            ("added", arr([text(member)])),
-            ("removed", arr([])),
-        ])
-        assert runner.run(
-            "pub-store", f"--store={store}", "generation", stdin=record
-        ).code == 0
-        if publisher:
-            signer = forged[1] if forged and index >= forged[0] else publisher
-            for data in (signer.object, signer.sign(record)):
-                assert runner.run("pub-store", f"--store={store}", "add", f"--name={cid_of(data)}", stdin=data).code == 0
-
-    port = free_port()
-    proc = subprocess.Popen(
-        [str(bin_dir / "pub-serve"), f"--store={store}", f"--bind=127.0.0.1:{port}"],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-    )
-    base = f"http://127.0.0.1:{port}"
-    for _ in range(100):
-        try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.1):
-                break
-        except OSError:
-            time.sleep(0.05)
-    else:
-        proc.kill()
-        pytest.fail("server did not start")
-
-    yield {"base": base, "domain": domain, "members": members,
-           "replica": tmp_path / "replica.redb", "proc": proc}
-    proc.kill()
-    proc.wait(timeout=5)
+    node["peer"].tamper = {
+        "all but one member": lambda sent: [o for o in sent if o != source.objects[2]],
+        "an object no record adds": lambda sent: [*sent, stranger],
+        "all but one record": lambda sent: [o for o in sent if o != source.records[2]],
+        "a record that declares another membership":
+            lambda sent: [wrong_root if o == source.records[4] else o for o in sent],
+        "no manifest": lambda sent: [o for o in sent if o != source.manifest],
+        "a history of other objects": lambda sent: [source.manifest, other_genesis, stranger],
+        "two records of one generation":
+            lambda sent: [*sent, source.record(4, cid_of(b"another membership"))],
+    }[what]
 
 
-@when("a client synchronizes from generation 0", target_fixture="result")
-def sync_from_zero(runner, node):
-    return runner.run(
-        "pub-sync", f"--peer={node['base']}", f"--domain={node['domain']}",
-        f"--store={node['replica']}", "--from=0", "--to=5",
-    )
+def _pub_sync(runner, node):
+    return runner.run("pub-sync", f"--peer={node['base']}", f"--domain={node['domain']}",
+                      f"--store={node['replica']}")
+
+
+def _held(runner, node) -> list[str]:
+    listed = runner.run("pub-store", f"--store={node['replica']}", "list")
+    assert listed.code == 0, listed.stderr
+    return listed.lines
+
+
+@when("a client synchronizes", target_fixture="result")
+def client_syncs(runner, node):
+    return _pub_sync(runner, node)
+
+
+@when(parsers.parse("a client synchronizes to generation {n:d}"), target_fixture="result")
+def client_syncs_to(runner, node, n: int):
+    return runner.run("pub-sync", f"--peer={node['base']}", f"--domain={node['domain']}",
+                      f"--store={node['replica']}", f"--to={n}")
+
+
+@when(parsers.parse('a client synchronizes with "{command}"'), target_fixture="result")
+def client_syncs_with(runner, node, command: str):
+    if command == "pub-sync":
+        return _pub_sync(runner, node)
+    assert runner.run("pub", "init").code == 0
+    node["replica"] = runner.cwd / ".publet" / "objects.redb"
+    node["held"] = _held(runner, node)
+    return runner.run("pub", "sync", f"--peer={node['base']}", f"--domain={node['domain']}")
 
 
 @when("the declared set is requested", target_fixture="result")
@@ -178,23 +340,43 @@ def read_accepting_routes(pubtest_ctx):
 @then("the requests carry the domain identifier")
 def requests_carry_domain(result, node):
     assert result.code == 0, result.stderr
-    assert node["domain"] in result.stdout
+    asked = node["peer"].asked
+    assert asked and all(node["domain"] in path for path in asked), asked
 
 
 @then("no request carries any other identifier")
-def no_other_identifiers(result, node):
-    # The client is the only thing that could leak holdings, and the sync
-    # path sends a domain and two integers.
-    payload = json.loads(result.stdout)
-    assert payload["domain"] == node["domain"]
-    assert set(payload) == {"domain", "from", "to", "stored"}
+def no_other_identifiers(node):
+    for path in node["peer"].asked:
+        assert "pub:" not in path.replace(node["domain"], ""), path
+
+
+@then("the node was asked for its checkpoints and one delta, and nothing else")
+def two_requests(node):
+    base = f"/pub/v1/domain/{node['domain']}"
+    head = len(node["source"].records) - 1
+    assert node["peer"].asked == [f"{base}/checkpoints", f"{base}/delta/0/{head}"]
+
+
+@then("the replica holds every member of the domain")
+def replica_is_whole(runner, node, result):
+    assert result.code == 0, result.stderr
+    assert set(node["source"].members) <= set(_held(runner, node))
+
+
+@then("the replica holds the genesis")
+def replica_has_genesis(runner, node):
+    assert cid_of(node["source"].records[0]) in _held(runner, node)
+
+
+@then("the replica holds what it held before")
+def replica_unchanged(runner, node):
+    assert _held(runner, node) == node["held"]
 
 
 @then(parsers.parse("the replica holds {n:d} objects"))
 def replica_holds(runner, node, n: int):
-    listed = runner.run("pub-store", f"--store={node['replica']}", "list")
-    assert listed.code == 0, listed.stderr
-    assert len(listed.lines) == n, listed.lines
+    held = _held(runner, node)
+    assert len(held) == n, held
 
 
 @then("every stored object verifies against its identifier")
@@ -225,15 +407,13 @@ def fetch_is_not_found(result):
 def checkpoints_spaced(result):
     points = [int(line) for line in result.lines if line.strip()]
     assert points, result.stdout
-    gaps = {5 - p for p in points}
+    gaps = {4 - p for p in points}
     assert gaps <= {1, 2, 4, 8, 16}, gaps
 
 
 @then("it is refused, and nothing is stored")
 def sync_refused(runner, result, node):
-    assert result.code == 1, (result.stdout, result.stderr)
+    assert result.code != 0, (result.stdout, result.stderr)
     assert "refused, so nothing was stored" in result.stderr, result.stderr
-    listed = runner.run("pub-store", f"--store={node['replica']}", "list")
-    assert listed.stdout.split() == [], listed.stdout
-
-
+    # A workspace holds an object of its own from the start.
+    assert _held(runner, node) == node.get("held", [])

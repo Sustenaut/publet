@@ -606,20 +606,23 @@ may rise in a release that bumps the second number of the version (`y` in
 
 ```sh
 pub-serve --store=s.redb --bind=127.0.0.1:8787
-pub-sync  --peer=http://host:8787 --domain=CID --store=replica.redb --from=0 --to=20
+pub-sync  --peer=http://host:8787 --domain=CID --store=replica.redb
 ```
 
-**A sync request carries a domain identifier and two integers.** It carries
+**A sync carries a domain identifier and at most two integers.** The first
+one takes in the whole domain, and each later one asks for what came after
+the generation held. It carries
 nothing about what the client holds, and there is no endpoint that accepts
 such a list. `have`/`want` negotiation would let a peer compute a smaller
 transfer at the cost of learning what the reader has been working with,
 which forfeits most of what local-first operation provides. The route table
 is the conformance surface, and a test asserts over it.
 
-Each object received is stored under the identifier of its bytes, so a
-peer serving altered bytes cannot pass them off as the object they alter:
-they have an identifier of their own. `pub-sync` does not check the objects
-received against the domain's generation records. `--proxy=URL`
+The peer need not be trusted. `pub-sync` and `pub sync` replay the domain's
+generation records, from the genesis its manifest commits to, and store
+nothing unless the publisher signed the records, every membership root is the
+one declared, every member is there and nothing else came. Records from before a
+publisher began to sign are taken in with a warning. `--proxy=URL`
 routes through an anonymizing transport: which domains a reader follows is
 visible to whoever serves them, and a proxy is what separates that from who
 they are.

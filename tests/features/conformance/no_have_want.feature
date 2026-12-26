@@ -16,6 +16,6 @@ Feature: Synchronization discloses one integer
 
     Scenario: A sync request carries no object identifiers
       Given a node serving a domain of five objects
-      When a client synchronizes from generation 0
+      When a client synchronizes
       Then the requests carry the domain identifier
       And no request carries any other identifier

@@ -10,7 +10,9 @@
 
 mod client;
 mod server;
+mod sync;
 pub mod wire;
 
 pub use client::{Client, ClientError};
 pub use server::{Node, router};
+pub use sync::{Refusal, SyncError, Synced, sync};

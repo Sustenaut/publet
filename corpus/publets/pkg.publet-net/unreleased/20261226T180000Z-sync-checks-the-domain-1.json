@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`sync` brings a replica of a domain up to date without trusting the peer: it stores nothing unless what arrived, with what is held, is the whole domain and nothing else, signed by its publisher"
+}

@@ -10,7 +10,7 @@ Feature: A singular is one particular thing, and a fact is a value about it
     Given a workspace with the Tallinn basement
 
   @rule:publet-graph.quantity.singular
-  Rule: A singular has a name and a class, and may state what it is part of and the H3 cell it is in
+  Rule: A singular with no name or class, or with a `part_of` or an H3 cell that is not one, is refused
 
     @must-5.9.1
     Scenario Outline: A singular of the wrong shape is refused

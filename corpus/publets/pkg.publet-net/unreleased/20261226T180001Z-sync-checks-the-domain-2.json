@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "A domain's pack also carries its manifest, its generation records, their signatures and keys, and what later generations added, so a reader with no history can check it"
+}

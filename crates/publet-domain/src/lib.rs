@@ -12,7 +12,7 @@ mod manifest;
 mod signature;
 mod witness;
 
-pub use delta::{DeltaError, apply, checkpoints, fetches_required, hex};
+pub use delta::{DeltaError, apply, checkpoints, fetches_required, hex, replay};
 pub use generation::{Generation, GenerationError, Removal, RemovalCause};
 pub use manifest::{Manifest, ManifestError, check_depends_closure, check_equivalence_closure};
 pub use signature::{
