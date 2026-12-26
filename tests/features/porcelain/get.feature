@@ -8,94 +8,109 @@ Feature: pub get finds the current value of a fact by its path key
   Background:
     Given a workspace with the Tallinn basement
 
-  Scenario: The owner's figure for the basement is confirmed
-    When I get "place.site.tallinn.basement.floor_area"
-    Then it succeeds
-    And it prints "place.site.tallinn.basement.floor_area"
-    And it prints "value     value 50"
-    And it prints "unit      m2"
-    And it prints "measure   exact value"
-    And it prints "evidence  method, statement"
-    And it prints "status    confirmed"
-    And it prints "[local]"
+  @rule:publet-cli.get.head
+  Rule: A path gives the fact at the head of its lineage, and every head when the lineage branched
 
-  Scenario: A singular's path without a concept gives every fact about it
-    When I get "place.site.tallinn.basement"
-    Then it succeeds
-    And it prints "place.site.tallinn.basement.floor_area"
+    Scenario: The owner's figure for the basement is confirmed
+      When I get "place.site.tallinn.basement.floor_area"
+      Then it succeeds
+      And it prints "place.site.tallinn.basement.floor_area"
+      And it prints "value     value 50"
+      And it prints "unit      m2"
+      And it prints "measure   exact value"
+      And it prints "evidence  method, statement"
+      And it prints "status    confirmed"
+      And it prints "[local]"
 
-  Scenario: A revised fact is read at the head of its lineage
-    Given the floor area fact is revised to 52
-    When I get "place.site.tallinn.basement.floor_area"
-    Then it succeeds
-    And it prints "value     value 52"
-    And it does not print "value     value 50"
+    Scenario: A revised fact is read at the head of its lineage
+      Given the floor area fact is revised to 52
+      When I get "place.site.tallinn.basement.floor_area"
+      Then it succeeds
+      And it prints "value     value 52"
+      And it does not print "value     value 50"
 
-  Scenario: A range is an estimate
-    Given an estimate of the basement's ceiling height
-    When I get "place.site.tallinn.basement.ceiling_height"
-    Then it succeeds
-    And it prints "status    estimate"
+    Scenario: A branched lineage shows every head
+      Given the floor area fact is revised to 52
+      And the floor area fact is revised to 48
+      When I get "place.site.tallinn.basement.floor_area"
+      Then it succeeds
+      And it prints "lineage   branched: 2 heads"
+      And it prints "value     value 52"
+      And it prints "value     value 48"
 
-  Scenario: A disputed figure is to be verified
-    Given a dispute of the floor area fact
-    When I get "place.site.tallinn.basement.floor_area"
-    Then it succeeds
-    And it prints "status    to-verify (1 annotation(s) leave it open"
+  @rule:publet-cli.get.about
+  Rule: A path without a concept, or an H3 cell, gives the facts about what it names
 
-  Scenario: A cell finds the facts about the things located in it
-    When I get "place.87089b1a2ffffff"
-    Then it succeeds
-    And it prints "place.site.tallinn.basement.floor_area"
+    Scenario: A singular's path without a concept gives every fact about it
+      When I get "place.site.tallinn.basement"
+      Then it succeeds
+      And it prints "place.site.tallinn.basement.floor_area"
 
-  Scenario: A cell elsewhere finds nothing
-    When I get "place.813f7ffffffffff.floor_area"
-    Then it fails
-    And stderr mentions "nothing held here answers"
+    Scenario: A cell finds the facts about the things located in it
+      When I get "place.87089b1a2ffffff"
+      Then it succeeds
+      And it prints "place.site.tallinn.basement.floor_area"
 
-  Scenario: A path nothing has is answered by nothing
-    When I get "place.site.tartu.basement.floor_area"
-    Then it fails
-    And stderr mentions "nothing held here answers"
+  @rule:publet-cli.get.status
+  Rule: A fact given as a range is an estimate, and one with no value or an open dispute is to be verified
 
-  Scenario: A branched lineage shows every head
-    Given the floor area fact is revised to 52
-    And the floor area fact is revised to 48
-    When I get "place.site.tallinn.basement.floor_area"
-    Then it succeeds
-    And it prints "lineage   branched: 2 heads"
-    And it prints "value     value 52"
-    And it prints "value     value 48"
+    Scenario: A range is an estimate
+      Given an estimate of the basement's ceiling height
+      When I get "place.site.tallinn.basement.ceiling_height"
+      Then it succeeds
+      And it prints "status    estimate"
 
-  Scenario: A value not yet known is to be verified
-    Given the floor area fact is revised to unknown
-    When I get "place.site.tallinn.basement.floor_area"
-    Then it succeeds
-    And it prints "value     null: not yet known"
-    And it prints "status    to-verify (no value is stated yet"
+    Scenario: A disputed figure is to be verified
+      Given a dispute of the floor area fact
+      When I get "place.site.tallinn.basement.floor_area"
+      Then it succeeds
+      And it prints "status    to-verify (1 annotation(s) leave it open"
 
-  Scenario Outline: A malformed lookup is refused
-    When I run pub get with <arguments>
-    Then it fails
-    And stderr mentions "<reason>"
+    Scenario: A value not yet known is to be verified
+      Given the floor area fact is revised to unknown
+      When I get "place.site.tallinn.basement.floor_area"
+      Then it succeeds
+      And it prints "value     null: not yet known"
+      And it prints "status    to-verify (no value is stated yet"
 
-    Examples:
-      | arguments                                         | reason                          |
-      | no arguments                                      | usage: pub get PATH             |
-      | "place..basement"                                 | a path is segments joined by dots |
-      | "place.site" and "place.site"                     | one path at a time              |
-      | "--json"                                          | unknown argument: --json        |
-      | "place.87089b1a2ffffff.floor_area.extra"          | after an H3 cell, a path names at most a concept |
+    Scenario: A retracted assessment no longer leaves the figure open
+      Given an assessment leaving the floor area fact undetermined
+      And its author retracts the assessment
+      When I get "place.site.tallinn.basement.floor_area"
+      Then it succeeds
+      And it prints "status    confirmed"
 
-  Scenario: A class whose code has concepts of two names has no path
-    Given a shed whose class has concepts named "Place" and "Area"
-    When I get "place.shed"
-    Then it fails
-    And stderr mentions "nothing held here answers"
+  @rule:publet-cli.get.nothing
+  Rule: A path that nothing held answers fails, and says so
 
-  Scenario: A retracted assessment no longer leaves the figure open
-    Given an assessment leaving the floor area fact undetermined
-    And its author retracts the assessment
-    When I get "place.site.tallinn.basement.floor_area"
-    Then it succeeds
-    And it prints "status    confirmed"
+    Scenario: A cell elsewhere finds nothing
+      When I get "place.813f7ffffffffff.floor_area"
+      Then it fails
+      And stderr mentions "nothing held here answers"
+
+    Scenario: A path nothing has is answered by nothing
+      When I get "place.site.tartu.basement.floor_area"
+      Then it fails
+      And stderr mentions "nothing held here answers"
+
+    Scenario: A class whose code has concepts of two names has no path
+      Given a shed whose class has concepts named "Place" and "Area"
+      When I get "place.shed"
+      Then it fails
+      And stderr mentions "nothing held here answers"
+
+  @rule:publet-cli.get.malformed
+  Rule: A malformed lookup is refused, saying why
+
+    Scenario Outline: A malformed lookup is refused
+      When I run pub get with <arguments>
+      Then it fails
+      And stderr mentions "<reason>"
+
+      Examples:
+        | arguments                                         | reason                          |
+        | no arguments                                      | usage: pub get PATH             |
+        | "place..basement"                                 | a path is segments joined by dots |
+        | "place.site" and "place.site"                     | one path at a time              |
+        | "--json"                                          | unknown argument: --json        |
+        | "place.87089b1a2ffffff.floor_area.extra"          | after an H3 cell, a path names at most a concept |
