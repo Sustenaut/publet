@@ -119,7 +119,8 @@
       },
       "code": [
         "crates/publet-net/"
-      ]
+      ],
+      "semver-checks": true
     },
     {
       "name": "publet-settle",

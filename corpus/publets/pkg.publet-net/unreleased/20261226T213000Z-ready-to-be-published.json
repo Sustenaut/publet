@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "The crate ships its LICENSE, a README, SECURITY.md, SUPPLY-CHAIN.md and TESTING.md, every public function has an example, and it asks for the publet-domain that has `replay`, where it accepted 0.6.1, which does not build with it"
+}

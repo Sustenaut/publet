@@ -4,7 +4,7 @@
 //! object. **There is deliberately no endpoint that accepts a list of
 //! identifiers a client holds.** `have`/`want` negotiation would let a peer
 //! compute a minimal transfer, and would also hand it a fingerprint of what
-//! the reader has been working with -- forfeiting most of what local-first
+//! the reader has been working with, forfeiting most of what local-first
 //! operation provides (Section 14.3.2). Synchronization discloses one
 //! integer instead: the generation the reader is at.
 
@@ -19,7 +19,7 @@ use publet_algorithms::membership::{Membership, verify as verify_membership};
 use publet_core::{Cid, HashAlg, Object};
 use publet_store::Store;
 
-/// State shared by the handlers.
+/// A node that serves what a store holds, for [`router`].
 #[derive(Clone)]
 pub struct Node {
     store: Arc<Store>,
@@ -27,17 +27,68 @@ pub struct Node {
 
 impl Node {
     /// Serve from `store`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    ///
+    /// use publet_net::Node;
+    /// use publet_store::Store;
+    ///
+    /// # let dir = tempfile::tempdir()?;
+    /// let store = Arc::new(Store::open(&dir.path().join("store.redb"))?);
+    /// // The store stays usable here, and what is put in it is served at once.
+    /// let node = Node::new(Arc::clone(&store));
+    /// # let _ = node;
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn new(store: Arc<Store>) -> Self {
         Self { store }
     }
 }
 
-/// Build the router.
+/// The retrieval interface over `node`, as an [`axum::Router`].
 ///
-/// The route table is the conformance surface: adding a route that accepts
-/// client-supplied identifiers would violate Section 14.3.2, and the test
+/// | Request | Answer |
+/// |---|---|
+/// | `GET /pub/v1/set` | The domains served, one identifier a line |
+/// | `GET /pub/v1/object/{cid}` | One object |
+/// | `POST /pub/v1/object` | `202` if the object offered was taken, `409` if it was held |
+/// | `GET /pub/v1/domain/{cid}` | The domain's manifest |
+/// | `GET /pub/v1/domain/{cid}/pack` | The whole domain, as a [pack](crate::wire) |
+/// | `GET /pub/v1/domain/{cid}/generation/{index}` | One generation record |
+/// | `GET /pub/v1/domain/{cid}/delta/{from}/{to}` | What came after `from`, up to `to`, as a pack |
+/// | `GET /pub/v1/domain/{cid}/checkpoints` | The generations a reader may continue from, one a line |
+/// | `GET /pub/v1/domain/{cid}/proof/{member}` | Whether `member` is in the domain, as JSON |
+///
+/// What is not held is `404`, and a malformed identifier is `400`.
+///
+/// This table is the conformance surface. A route that accepts a list of
+/// identifiers from the client would violate Section 14.3.2, and the test
 /// suite asserts over this list.
+///
+/// # Examples
+///
+/// ```
+/// # use std::sync::Arc;
+/// # use publet_net::{Client, Node, router};
+/// # use publet_store::Store;
+/// # #[tokio::main]
+/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # let dir = tempfile::tempdir()?;
+/// # let store = Store::open(&dir.path().join("store.redb"))?;
+/// let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+/// let peer = format!("http://{}", listener.local_addr()?);
+/// let app = router(Node::new(Arc::new(store)));
+/// tokio::spawn(async move { axum::serve(listener, app).await });
+///
+/// // An empty store serves no domain.
+/// assert!(Client::new(&peer)?.declared_set().await?.is_empty());
+/// # Ok(())
+/// # }
+/// ```
 pub fn router(node: Node) -> Router {
     Router::new()
         .route("/pub/v1/set", get(declared_set))

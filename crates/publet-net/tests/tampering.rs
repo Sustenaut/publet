@@ -1,0 +1,134 @@
+//! A peer that changes what it sends: for each thing it could leave out, and
+//! for something it could add, the replica stores nothing.
+#![allow(clippy::unwrap_used)]
+
+use publet_algorithms::membership::Membership;
+use publet_core::{Cid, HashAlg, Object, cbor::Value};
+use publet_net::{Client, Refusal, SyncError, Synced, sync, wire};
+use publet_store::Store;
+
+fn text(value: &(impl ToString + ?Sized)) -> Value {
+    Value::Text(value.to_string())
+}
+
+fn object(kind: &str, fields: Vec<(&str, Value)>) -> Vec<u8> {
+    let author = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
+    let mut builder = Object::builder(kind, &author).created("2026-10-05T00:00:00Z");
+    for (field, value) in fields {
+        builder = builder.field(field, value);
+    }
+    builder.build().unwrap()
+}
+
+fn claim(n: usize) -> Vec<u8> {
+    object(
+        "claim.prose",
+        vec![
+            ("class", text("definitional")),
+            ("lang", text("en")),
+            ("content", text(&format!("claim {n}"))),
+        ],
+    )
+}
+
+fn root(members: &[Cid]) -> Cid {
+    let root = Membership::new(members.iter().map(ToString::to_string)).root();
+    Cid::from_digest(HashAlg::Sha2_256, &root).unwrap()
+}
+
+/// A domain of three claims and two later generations of one claim each: its
+/// name, and everything a peer sends of it.
+fn domain() -> (Cid, Vec<Vec<u8>>) {
+    let claims: Vec<Vec<u8>> = (0..5).map(claim).collect();
+    let members: Vec<Cid> = claims
+        .iter()
+        .map(|bytes| Cid::of(bytes, HashAlg::DEFAULT))
+        .collect();
+    let manifest = object(
+        "domain",
+        vec![
+            ("label", text("tides")),
+            ("snapshot", text(&root(members.get(..3).unwrap()))),
+            ("bound", Value::Uint(1_000_000)),
+            ("size", Value::Uint(1000)),
+        ],
+    );
+    let name = Cid::of(&manifest, HashAlg::Sha2_256);
+    let mut sent = vec![manifest];
+    let mut parent: Option<Cid> = None;
+    for (index, (from, to)) in (0u64..).zip([(0, 3), (3, 4), (4, 5)]) {
+        let added = members.get(from..to).unwrap().iter().map(text).collect();
+        let mut fields = vec![
+            ("domain", text(&name)),
+            ("index", Value::Uint(index)),
+            ("snapshot", text(&root(members.get(..to).unwrap()))),
+            ("added", Value::Array(added)),
+        ];
+        fields.extend(parent.map(|parent| ("parent", text(&parent))));
+        let record = object("generation", fields);
+        parent = Some(Cid::of(&record, HashAlg::Sha2_256));
+        sent.push(record);
+    }
+    sent.extend(claims);
+    (name, sent)
+}
+
+/// Copy `domain` into an empty replica, from a peer that sends `objects`
+/// whatever it is asked.
+async fn take_in(domain: &Cid, objects: &[Vec<u8>]) -> (Result<Synced, SyncError>, Store) {
+    let pack = wire::pack(objects);
+    let app = axum::Router::new().fallback(move || async move { pack });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let client = Client::new(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+
+    let dir = tempfile::tempdir().unwrap();
+    let replica = Store::open(&dir.path().join("replica.redb")).unwrap();
+    (sync(&client, &replica, domain, None).await, replica)
+}
+
+#[tokio::test]
+async fn a_whole_domain_is_stored() {
+    let (domain, sent) = domain();
+    let (synced, replica) = take_in(&domain, &sent).await;
+    let synced = synced.unwrap();
+    assert_eq!((synced.from, synced.to, synced.members), (None, 2, 5));
+    assert_eq!(synced.stored, sent.len());
+    assert_eq!(replica.cids().unwrap().len(), sent.len());
+}
+
+#[tokio::test]
+async fn whatever_is_left_out_is_noticed() {
+    let (domain, sent) = domain();
+    let last_record = 3;
+    for left_out in 0..sent.len() {
+        let mut objects = sent.clone();
+        objects.remove(left_out);
+        let (result, replica) = take_in(&domain, &objects).await;
+        assert!(
+            matches!(result, Err(SyncError::Refused(_))),
+            "left out object {left_out}: {result:?}"
+        );
+        assert!(replica.is_empty().unwrap(), "stored without {left_out}");
+        if left_out == last_record {
+            // The claim it added is then one that nothing accounts for.
+            assert!(matches!(
+                result,
+                Err(SyncError::Refused(Refusal::NotInDomain { .. }))
+            ));
+        }
+    }
+}
+
+#[tokio::test]
+async fn whatever_is_added_is_noticed() {
+    let (domain, sent) = domain();
+    for extra in [claim(99), b"not an object".to_vec()] {
+        let (result, replica) = take_in(&domain, &[sent.clone(), vec![extra]].concat()).await;
+        assert!(
+            matches!(result, Err(SyncError::Refused(Refusal::NotInDomain { .. }))),
+            "{result:?}"
+        );
+        assert!(replica.is_empty().unwrap());
+    }
+}

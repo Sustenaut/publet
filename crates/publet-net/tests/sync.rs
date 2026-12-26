@@ -216,6 +216,7 @@ async fn synchronization_transmits_no_object_identifiers() {
     }
 }
 
+// covers: router
 #[test]
 fn no_route_accepts_a_list_of_held_identifiers() {
     // The route table is the conformance surface. A route taking a body of
@@ -278,6 +279,7 @@ async fn offering_an_object_twice_is_reported_as_already_held() {
     );
 }
 
+// covers: wire::pack, wire::unpack
 #[test]
 fn packs_round_trip() {
     let objects: Vec<Vec<u8>> = (1..=5).map(|n| claim(n).1).collect();
@@ -285,6 +287,7 @@ fn packs_round_trip() {
     assert_eq!(publet_net::wire::unpack(&packed).unwrap(), objects);
 }
 
+// covers: wire::unpack
 #[test]
 fn a_truncated_pack_is_refused() {
     let objects: Vec<Vec<u8>> = (1..=3).map(|n| claim(n).1).collect();

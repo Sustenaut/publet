@@ -117,6 +117,82 @@ pub enum Refusal {
 /// Returns [`SyncError`] if the peer cannot be asked, the store cannot be
 /// used, or what arrived is not the domain. In the last case nothing was
 /// stored.
+///
+/// # Examples
+///
+/// ```
+/// # use std::sync::Arc;
+/// #
+/// # use publet_algorithms::membership::Membership;
+/// # use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// # use publet_net::{Client, Node, router};
+/// # use publet_store::Store;
+/// # use publet_net::sync;
+/// # /// Stores a domain with one claim, and returns its name and the claim's.
+/// # fn publish(store: &Store) -> Result<(Cid, Cid), Box<dyn std::error::Error>> {
+/// #     let alice = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
+/// #     let object = |kind| Object::builder(kind, &alice).created("2026-10-05T00:00:00Z");
+/// #     let text = |value: &str| Value::Text(value.to_owned());
+/// #
+/// #     let claim = object("claim.prose")
+/// #         .field("class", text("definitional"))
+/// #         .field("lang", text("en"))
+/// #         .field("content", text("spring tide: a tide of greatest range"))
+/// #         .build()?;
+/// #     let member = Cid::of(&claim, HashAlg::DEFAULT);
+/// #     let root = Membership::new([member.to_string()]).root();
+/// #     let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).ok_or("no digest")?;
+/// #     let manifest = object("domain")
+/// #         .field("label", text("tides"))
+/// #         .field("snapshot", text(&snapshot.to_string()))
+/// #         .field("bound", Value::Uint(1_000_000))
+/// #         .field("size", Value::Uint(claim.len() as u64))
+/// #         .build()?;
+/// #     let domain = Cid::of(&manifest, HashAlg::Sha2_256);
+/// #     let genesis = object("generation")
+/// #         .field("domain", text(&domain.to_string()))
+/// #         .field("index", Value::Uint(0))
+/// #         .field("snapshot", text(&snapshot.to_string()))
+/// #         .field("added", Value::Array(vec![text(&member.to_string())]))
+/// #         .build()?;
+/// #
+/// #     store.put(&member, &claim)?;
+/// #     store.put(&domain, &manifest)?;
+/// #     store.declare(&domain, &[member.to_string()])?;
+/// #     store.put_generation(&domain, 0, &genesis)?;
+/// #     Ok((domain, member))
+/// # }
+/// # /// Serves a store on a free port, and returns its address.
+/// # async fn serve(store: Store) -> Result<String, Box<dyn std::error::Error>> {
+/// #     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+/// #     let peer = format!("http://{}", listener.local_addr()?);
+/// #     let app = router(Node::new(Arc::new(store)));
+/// #     tokio::spawn(async move { axum::serve(listener, app).await });
+/// #     Ok(peer)
+/// # }
+/// # #[tokio::main]
+/// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # let dir = tempfile::tempdir()?;
+/// # let store = Store::open(&dir.path().join("peer.redb"))?;
+/// // `publish` and `serve` are in the crate's own example.
+/// let (domain, claim) = publish(&store)?;
+/// let client = Client::new(&serve(store).await?)?;
+///
+/// let replica = Store::open(&dir.path().join("replica.redb"))?;
+/// let first = sync(&client, &replica, &domain, None).await?;
+/// assert_eq!((first.from, first.to, first.members), (None, 0, 1));
+/// assert!(replica.contains(&claim)?);
+///
+/// // Asked again, it continues from the generation it holds.
+/// let again = sync(&client, &replica, &domain, None).await?;
+/// assert_eq!((again.from, again.stored), (Some(0), 0));
+///
+/// // A peer that does not have the generation asked for is an error.
+/// let ahead = sync(&client, &replica, &domain, Some(5)).await;
+/// assert!(ahead.is_err());
+/// # Ok(())
+/// # }
+/// ```
 pub async fn sync(
     client: &Client,
     store: &Store,
