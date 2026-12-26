@@ -31,6 +31,17 @@ Feature: Verdicts respect claim classes
         | attributive |
         | archival    |
 
+    Scenario Outline: A provenance-only class accepts a verdict on its provenance
+      Given a "<class>" publet
+      And a verdict annotation targeting it with aspect "provenance"
+      When I load the store
+      Then it succeeds
+
+      Examples:
+        | class       |
+        | attributive |
+        | archival    |
+
     Scenario Outline: Truth-apt classes accept verdicts
       Given a "<class>" publet
       And a verdict annotation targeting it with no aspect

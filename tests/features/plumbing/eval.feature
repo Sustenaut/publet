@@ -22,7 +22,7 @@ Feature: The acceptance predicate reaches every outcome
         | 10-retracted    | rejected      |
 
   @rule:publet-eval.standing.disputes
-  Rule: A dispute raises the divergence factor by the weight behind it, so an unvouched one adds nothing
+  Rule: A dispute raises the divergence factor only with weight behind it, so an unvouched one adds nothing
 
     Scenario: Unvouched disputes contribute nothing to the divergence factor
       Given the "07-dispute-spam" vector
