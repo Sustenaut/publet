@@ -6,14 +6,17 @@ Feature: Definitional divergence is separated from staleness
   Background:
     Given a store where two claims presuppose terms differently
 
-  Scenario: Two generations of one definition are reported as staleness
-    When I run "pub-divergence" on the two claims
-    Then a finding of "stale" names the term "heritability"
+  @rule:publet-graph.divergence.stale-or-divergent
+  Rule: Two readings of a term are stale when they are generations of one definition, divergent when they are unrelated, and never both
 
-  Scenario: Two unrelated definitions are reported as divergence
-    When I run "pub-divergence" on the two claims
-    Then a finding of "divergent" names the term "theory"
+    Scenario: Two generations of one definition are reported as staleness
+      When I run "pub-divergence" on the two claims
+      Then a finding of "stale" names the term "heritability"
 
-  Scenario: The two outcomes are never conflated
-    When I run "pub-divergence" on the two claims
-    Then no term appears as both "stale" and "divergent"
+    Scenario: Two unrelated definitions are reported as divergence
+      When I run "pub-divergence" on the two claims
+      Then a finding of "divergent" names the term "theory"
+
+    Scenario: The two outcomes are never conflated
+      When I run "pub-divergence" on the two claims
+      Then no term appears as both "stale" and "divergent"

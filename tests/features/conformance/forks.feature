@@ -5,13 +5,16 @@ Feature: An undeclared fork is conspicuous
   one visible, and give the legitimate case -- disagreement about
   composition -- somewhere to be stated.
 
-  Scenario: Two documents sharing their citations without declaring it
-    Given two documents citing the same publets
-    When I look for undeclared forks
-    Then the pair is reported
+  @rule:publet-graph.graph.undeclared-fork
+  Rule: Two documents that share their citations are reported unless one declares it derives from the other
 
-  Scenario: A declared derivation is not reported
-    Given two documents citing the same publets
-    And the second declares it derives from the first
-    When I look for undeclared forks
-    Then nothing is reported
+    Scenario: Two documents sharing their citations without declaring it
+      Given two documents citing the same publets
+      When I look for undeclared forks
+      Then the pair is reported
+
+    Scenario: A declared derivation is not reported
+      Given two documents citing the same publets
+      And the second declares it derives from the first
+      When I look for undeclared forks
+      Then nothing is reported
