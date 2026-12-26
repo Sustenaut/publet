@@ -22,11 +22,18 @@ Feature: ML-DSA-87 signs new work, and a key held elsewhere signs through a requ
       Then the verification fails
 
   @rule:pub-sign.legacy
-  Rule: Ed25519 is used only when asked for as legacy
+  Rule: Ed25519 makes keys and signatures only when asked for as legacy
 
     Scenario: ML-DSA-87 is the default; Ed25519 is made only when asked for as legacy
       Given a well-formed object
       When I generate a key with "--alg=ed25519"
+      Then it fails
+      And stderr mentions "needs --legacy"
+
+    Scenario: A legacy Ed25519 key signs nothing without --legacy
+      Given a well-formed object
+      And a legacy Ed25519 key
+      When I sign it with that key with "--alg=ed25519" alone
       Then it fails
       And stderr mentions "needs --legacy"
 

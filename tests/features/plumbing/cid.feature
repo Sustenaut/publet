@@ -44,4 +44,7 @@ Feature: Content identifiers name bytes exactly
         | an indefinite-length array |
         | a float value              |
         | text in NFD                |
+        | a non-text map key         |
+        | invalid UTF-8              |
+        | a CBOR tag                 |
         | trailing data              |
