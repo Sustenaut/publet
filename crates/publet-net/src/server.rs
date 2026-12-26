@@ -279,9 +279,13 @@ async fn delta(
 /// The `sig` objects held whose target is one of `records`, and the key
 /// objects of their authors: read from the store's signature index, so a
 /// delta costs what it sends, not a walk of everything held.
+///
+/// A key that took over from another comes with that one, and with both
+/// signatures of the rotation (Section 10.5), so a client can follow the keys
+/// back to the one the domain's manifest names.
 fn signatures_of(store: &Store, records: &[String]) -> Result<Vec<Vec<u8>>, StatusCode> {
     let mut out = Vec::new();
-    let mut keys = BTreeSet::new();
+    let mut keys = Vec::new();
     for record in records {
         for (sig, author) in store
             .signatures_of(record)
@@ -291,15 +295,37 @@ fn signatures_of(store: &Store, records: &[String]) -> Result<Vec<Vec<u8>>, Stat
                 continue;
             };
             if let Ok(Some(bytes)) = store.get(&cid) {
-                keys.insert(author);
+                keys.push(author);
                 out.push(bytes);
             }
         }
     }
-    for key in keys.iter().filter_map(|k| k.parse::<Cid>().ok()) {
-        if let Ok(Some(bytes)) = store.get(&key) {
-            out.push(bytes);
+    let mut sent = BTreeSet::new();
+    while let Some(key) = keys.pop() {
+        if !sent.insert(key.clone()) {
+            continue;
         }
+        let Ok(cid) = key.parse::<Cid>() else {
+            continue;
+        };
+        let Ok(Some(bytes)) = store.get(&cid) else {
+            continue;
+        };
+        if let Some(previous) = crate::sync::rotated_from(&bytes) {
+            for (sig, author) in store
+                .signatures_of(&key)
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            {
+                if (author == key || author == previous)
+                    && let Ok(cid) = sig.parse::<Cid>()
+                    && let Ok(Some(bytes)) = store.get(&cid)
+                {
+                    out.push(bytes);
+                }
+            }
+            keys.push(previous);
+        }
+        out.push(bytes);
     }
     Ok(out)
 }

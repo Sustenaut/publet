@@ -5,7 +5,7 @@ Feature: A replica checks who signed the records of a domain
   the records.
 
   @rule:pub-sync.signed-records
-  Rule: A replica takes in unsigned records with a warning, and stores nothing when another key signed one than signed those before it
+  Rule: A replica takes in signed records only from the domain's publisher, and unsigned ones with a warning
 
     Scenario: Records signed by the publisher are taken in
       Given a node serving a domain of five objects whose records are signed
@@ -26,3 +26,39 @@ Feature: A replica checks who signed the records of a domain
       When a client synchronizes
       Then it is refused, and nothing is stored
       And stderr mentions "generation 2"
+
+    Scenario Outline: A whole history that another key signed is refused
+      Given a node serving a domain of five objects whose records are <how>
+      When a client synchronizes
+      Then it is refused, and nothing is stored
+      And stderr mentions "the author of the domain's manifest"
+
+      Examples:
+        | how                                                            |
+        | all signed by another key than its manifest's                  |
+        | all signed by a key that only says it rotates the publisher's  |
+
+    Scenario: Another key that takes over is refused
+      Given a node serving a domain of five objects whose records are signed from the third by another key
+      When a client synchronizes
+      Then it is refused, and nothing is stored
+      And stderr mentions "does not continue"
+
+    Scenario Outline: A key that the publisher's was rotated to is the publisher's
+      Given a node serving a domain of five objects whose records are <how>
+      When a client synchronizes
+      Then it succeeds
+      And stderr does not mention "warning"
+      And the replica holds <count> objects
+
+      Examples:
+        | how                                                         | count |
+        | signed from the third by a key that rotates the publisher's | 20    |
+        | all signed by a key that rotates the publisher's            | 20    |
+
+    Scenario: A publisher that had no key at first is taken in with a warning
+      Given a node serving a domain of five objects whose records are signed from the third, the first by nobody
+      When a client synchronizes
+      Then it succeeds
+      And stderr mentions "generation 1"
+      And stderr mentions "nothing shows that this key continues"

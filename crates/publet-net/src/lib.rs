@@ -80,8 +80,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 * [`sync`] brings a replica of a domain up to date. It stores nothing unless
   what arrived, with what is held, is the whole domain and nothing else. It
-  refuses a signature that does not verify, and an unsigned record after a
-  signed one. Records that nobody signed are taken in, with a warning each in
+  refuses a genesis signed by another key than the domain's publisher, a
+  signature that does not verify, and an unsigned record after a signed one.
+  Records that nobody signed are taken in, with a warning each in
   [`Synced::warnings`].
 * [`Client`] asks one peer for objects, for a domain or for part of its
   history. [`Client::object`] checks the bytes against the identifier asked

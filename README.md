@@ -622,9 +622,11 @@ is the conformance surface, and a test asserts over it.
 The peer need not be trusted. `pub-sync` and `pub sync` replay the domain's
 generation records, from the genesis its manifest commits to, and store
 nothing unless every membership root is the one declared, every member is there
-and nothing else came. A signature that does not verify is refused, and so is
-one by a key that does not continue the last, or a record left unsigned after a
-signed one. Records that nobody signed are taken in with a warning each. A peer
+and nothing else came. The publisher is the author of the manifest, which the
+domain's identifier commits to. A genesis signed by a key that is not the
+publisher's, and does not continue it by rotation, is refused. So is a later
+record by a key that does not continue the last, a signature that does not
+verify, and a record left unsigned after a signed one. Records that nobody signed are taken in with a warning each. A peer
 can leave the signatures out of a first copy, and the warnings are then the only
 sign of it. `--proxy=URL`
 routes through an anonymizing transport: which domains a reader follows is

@@ -8,6 +8,8 @@
 //!
 //! * no record has a signature that does not verify, or is unsigned after one
 //!   that is signed, or is signed by a key that does not continue the last;
+//! * the key that signed the genesis is the author of the domain's manifest, or
+//!   continues it;
 //! * each record follows the one before it, and the changes it states give
 //!   the membership root it declares;
 //! * the history passes through the root the domain's manifest names, whose
@@ -20,8 +22,11 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use publet_algorithms::membership::Membership;
 use publet_core::{Cid, HashAlg, Object, cbor::Value};
-use publet_domain::{DeltaError, Generation, GenerationError, Manifest, SignatureError};
+use publet_domain::{
+    DeltaError, Generation, GenerationError, Manifest, RecordSignature, SignatureError,
+};
 use publet_store::{Store, StoreError};
 use thiserror::Error;
 
@@ -41,8 +46,9 @@ pub struct Synced {
     /// How many members the domain has.
     pub members: usize,
     /// What a reader should know about the records: each one that nobody
-    /// signed. A peer can leave the signatures out of a first copy, and this
-    /// is then the only sign of it.
+    /// signed, and a first signature by a key that does not continue the
+    /// author of the domain's manifest. A peer can leave signatures out of a
+    /// first copy, and this is then the only sign of it.
     pub warnings: Vec<String>,
 }
 
@@ -68,6 +74,18 @@ pub enum Refusal {
     /// A record's signature does not hold.
     #[error(transparent)]
     Signature(#[from] SignatureError),
+    /// The genesis is signed by a key that is not the author of the domain's
+    /// manifest, and does not continue it (Section 10.5).
+    #[error(
+        "the genesis is signed by {found}, which does not continue {publisher}, the author of \
+         the domain's manifest"
+    )]
+    NotThePublisher {
+        /// The author of the manifest.
+        publisher: String,
+        /// The key that signed the genesis.
+        found: String,
+    },
     /// The records do not make one history of the domain.
     #[error(transparent)]
     History(#[from] DeltaError),
@@ -359,17 +377,52 @@ fn check(
         }
     }
 
-    let snapshot = manifest
+    let (publisher, snapshot) = manifest
         .and_then(|bytes| {
             let parsed = Object::parse(&bytes).ok()?;
-            Manifest::from_object(parsed.peek()).ok()
+            let stated = Manifest::from_object(parsed.peek()).ok()?;
+            Some((parsed.peek().author().clone(), stated.snapshot))
         })
-        .ok_or(Refusal::NoManifest)?
-        .snapshot;
+        .ok_or(Refusal::NoManifest)?;
     let history: Vec<(Cid, Generation)> = held.records.values().cloned().collect();
     let membership = publet_domain::replay(&history, &snapshot).map_err(Refusal::from)?;
     let to = history.last().map_or(0, |(_, record)| record.index);
 
+    account_for(&history, signatures, others, held, &mut objects)?;
+
+    let graph = publet_domain::signature_graph(&held.signing);
+    let chain: Vec<Cid> = history.into_iter().map(|(cid, _)| cid).collect();
+    let mut warnings = publet_domain::check_records(&graph, &chain).map_err(Refusal::from)?;
+    let first_signed = chain
+        .iter()
+        .find(|record| publet_domain::record_signature(&graph, record) == RecordSignature::Signed)
+        .and_then(|record| Some((record.clone(), graph.object(record)?.author().clone())));
+    warnings.extend(check_publisher(
+        &publisher,
+        first_signed.as_ref(),
+        chain.first(),
+        |signer| graph.continues_key(&publisher, signer),
+    )?);
+
+    all_members_there(store, &membership, &objects)?;
+    Ok(Checked {
+        to,
+        members: membership.len(),
+        objects,
+        warnings,
+    })
+}
+
+/// Name each object that arrived beside the records, and refuse one that the
+/// domain's records do not account for: a member, a signature over a record,
+/// the key that made it, and the keys which that one took over from.
+fn account_for(
+    history: &[(Cid, Generation)],
+    signatures: Vec<Vec<u8>>,
+    others: Vec<Vec<u8>>,
+    held: &mut Held,
+    objects: &mut Vec<(Cid, Vec<u8>)>,
+) -> Result<(), SyncError> {
     // An object is named by one of two hashes, and it is what refers to it
     // that says which: a record its member, a signature its key.
     let mut names: BTreeSet<String> = history
@@ -377,14 +430,28 @@ fn check(
         .flat_map(|(_, record)| record.added.iter().map(ToString::to_string))
         .collect();
     let records: BTreeSet<String> = history.iter().map(|(cid, _)| cid.to_string()).collect();
+    let signers: BTreeSet<String> = signatures
+        .iter()
+        .filter_map(|bytes| match target_and_author(bytes) {
+            (Some(target), author) if records.contains(&target) => author,
+            _ => None,
+        })
+        .collect();
+    let rotations = rotations_behind(&signers, &others);
+    names.extend(signers);
+    names.extend(rotations.values().cloned());
     for bytes in signatures {
-        let (target, author) = target_and_author(&bytes);
-        let of_record = target.is_some_and(|target| records.contains(&target));
-        if of_record {
-            names.extend(author);
-        }
+        let accounted = match target_and_author(&bytes) {
+            (Some(target), Some(author)) => {
+                records.contains(&target)
+                    || rotations
+                        .get(&target)
+                        .is_some_and(|previous| author == target || author == *previous)
+            }
+            _ => false,
+        };
         let member = named(&bytes, &names);
-        if !of_record && member.is_none() {
+        if !accounted && member.is_none() {
             return Err(not_in_domain(&bytes));
         }
         let cid = member.unwrap_or_else(|| Cid::of(&bytes, HashAlg::DEFAULT));
@@ -398,11 +465,15 @@ fn check(
         }
         objects.push((cid, bytes));
     }
+    Ok(())
+}
 
-    let graph = publet_domain::signature_graph(&held.signing);
-    let chain: Vec<Cid> = history.into_iter().map(|(cid, _)| cid).collect();
-    let warnings = publet_domain::check_records(&graph, &chain).map_err(Refusal::from)?;
-
+/// Refuse a domain with a member that neither arrived nor is held.
+fn all_members_there(
+    store: &Store,
+    membership: &Membership,
+    objects: &[(Cid, Vec<u8>)],
+) -> Result<(), SyncError> {
     let arrived: BTreeSet<String> = objects.iter().map(|(cid, _)| cid.to_string()).collect();
     let mut missing = Vec::new();
     for member in membership.members() {
@@ -421,12 +492,78 @@ fn check(
         }
         .into());
     }
-    Ok(Checked {
-        to,
-        members: membership.len(),
-        objects,
-        warnings,
-    })
+    Ok(())
+}
+
+/// Whether the first key that signed a record is the domain's publisher: the
+/// author of its manifest, which the domain's identifier commits to, or a key
+/// that `continues` it. `first_signed` is the first signed record and its key.
+///
+/// A genesis signed by any other is refused. After unsigned records, another
+/// key is a warning: a domain whose publisher had no key yet names an author
+/// that no key can continue, and its records are signed from when it had one.
+fn check_publisher(
+    publisher: &Cid,
+    first_signed: Option<&(Cid, Cid)>,
+    genesis: Option<&Cid>,
+    continues: impl Fn(&Cid) -> bool,
+) -> Result<Option<String>, Refusal> {
+    let Some((record, signer)) = first_signed else {
+        return Ok(None);
+    };
+    if continues(signer) {
+        return Ok(None);
+    }
+    if genesis == Some(record) {
+        return Err(Refusal::NotThePublisher {
+            publisher: publisher.to_string(),
+            found: signer.to_string(),
+        });
+    }
+    Ok(Some(format!(
+        "the first signed record ({record}) is signed by {signer}, and nothing shows that this \
+         key continues {publisher}, the author of the domain's manifest"
+    )))
+}
+
+/// The keys that `signers` took over from, directly or not: each key that
+/// rotates another, with the one it rotates, among the key objects in
+/// `objects`. Whether both signed the rotation is not checked here.
+fn rotations_behind(signers: &BTreeSet<String>, objects: &[Vec<u8>]) -> BTreeMap<String, String> {
+    let rotated: BTreeMap<String, String> = objects
+        .iter()
+        .filter_map(|bytes| Some((bytes, rotated_from(bytes)?)))
+        .flat_map(|(bytes, previous)| {
+            [HashAlg::DEFAULT, HashAlg::Sha2_256]
+                .map(|alg| (Cid::of(bytes, alg).to_string(), previous.clone()))
+        })
+        .collect();
+    let mut behind = BTreeMap::new();
+    for signer in signers {
+        let mut key = signer;
+        while let Some(previous) = rotated.get(key) {
+            if behind.insert(key.clone(), previous.clone()).is_some() {
+                break;
+            }
+            key = previous;
+        }
+    }
+    behind
+}
+
+/// The key that the `key` object in `bytes` says it rotates.
+pub(crate) fn rotated_from(bytes: &[u8]) -> Option<String> {
+    let parsed = Object::parse(bytes).ok()?;
+    let object = parsed.peek();
+    (object.kind() == "key")
+        .then(|| {
+            object
+                .body()
+                .get("rotates")?
+                .as_text()
+                .map(ToOwned::to_owned)
+        })
+        .flatten()
 }
 
 /// The record `bytes` holds, if it is one of `domain`'s.

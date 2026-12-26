@@ -25,14 +25,20 @@ def bstr(data: bytes) -> bytes:
 class Key:
     """A key named by `seed`, with its `key` object (Section 10.1)."""
 
-    def __init__(self, seed: str, principal: str | None = "human"):
+    def __init__(self, seed: str, principal: str | None = "human", rotates: Key | None = None):
         self.private = Ed25519PrivateKey.from_private_bytes(hashlib.sha256(seed.encode()).digest())
         public = self.private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
         fields = [("alg", text("ed25519")), ("pubkey", bstr(public))]
         if principal is not None:
             fields.append(("principal", text(principal)))
+        if rotates is not None:
+            fields.append(("rotates", text(rotates.cid)))
         self.object = obj("key", cid_of(public), CREATED, fields)
         self.cid = cid_of(self.object)
+        # Both keys sign a rotation (Section 10.5).
+        self.rotation = [] if rotates is None else [
+            rotates.object, *(key.sign(self.object, "rotation") for key in (rotates, self))
+        ]
 
     def sign(self, target: bytes, purpose: str = "authored", value: bytes | None = None) -> bytes:
         """A `sig` object over `target`, or with `value` as its signature instead."""
