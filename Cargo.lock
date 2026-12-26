@@ -1245,6 +1245,7 @@ dependencies = [
 name = "publet-domain"
 version = "0.6.2"
 dependencies = [
+ "proptest",
  "publet-algorithms",
  "publet-core",
  "publet-graph",

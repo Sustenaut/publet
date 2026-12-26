@@ -456,9 +456,10 @@ start at 0.6.2, the first version after the last release made together
 (0.6.1; every name is already on crates.io at that version). Their first
 release is 0.6.2 whatever its category, and is made once something other
 than an `internal` change is recorded for them; from then on the category
-drives the bump. Their API check (`semver-checks`) and their place in
-`pubrules.json`'s `published` list come with that first release, because
-there is no per-crate baseline tag before it.
+drives the bump. Their API check (`semver-checks`) is asked for before that
+first release and starts after it, because there is no per-crate baseline tag
+to check against before it. Their place in `pubrules.json`'s `published` list
+comes with that first release.
 
 `Cargo.toml` and `Cargo.lock` are in `publet-cli`'s `code` and in no other
 package's: the lock is the porcelain's binary, so a dependency bump

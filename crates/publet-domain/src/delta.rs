@@ -66,6 +66,34 @@ pub enum DeltaError {
 
 /// Apply a contiguous run of generation records to a membership.
 ///
+/// # Examples
+///
+/// ```
+/// use publet_algorithms::membership::Membership;
+/// use publet_core::{Cid, HashAlg};
+/// use publet_domain::{DeltaError, Generation, apply};
+///
+/// let name = |text: &str| Cid::of(text.as_bytes(), HashAlg::Sha2_256);
+/// let start = Membership::new([name("one").to_string()]);
+/// let both = Membership::new([name("one").to_string(), name("two").to_string()]);
+///
+/// // Generation 1 adds `two`, and declares the root of the two together.
+/// let mut record = Generation {
+///     domain: name("the domain"),
+///     index: 1,
+///     parent: Some(name("the genesis")),
+///     snapshot: Cid::from_digest(HashAlg::Sha2_256, &both.root()).ok_or("no digest")?,
+///     added: vec![name("two")],
+///     removed: vec![],
+/// };
+/// assert_eq!(apply(&start, 0, &[record.clone()])?, both);
+///
+/// // A peer that leaves the addition out is found by the root.
+/// record.added.clear();
+/// assert!(matches!(apply(&start, 0, &[record]), Err(DeltaError::RootMismatch { .. })));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
 /// # Errors
 ///
 /// Returns [`DeltaError`] if the records are not contiguous or if the
@@ -126,6 +154,52 @@ fn change(start: &Membership, records: &[Generation]) -> Result<Membership, Delt
 /// the later state extends the earlier one, as a consistency proof would show
 /// (Section 14.1.1).
 ///
+/// # Examples
+///
+/// ```
+/// use publet_algorithms::membership::Membership;
+/// use publet_core::{Cid, HashAlg};
+/// use publet_domain::{DeltaError, Generation, replay};
+///
+/// let name = |text: &str| Cid::of(text.as_bytes(), HashAlg::Sha2_256);
+/// let root = |members: &[&str]| {
+///     let members = Membership::new(members.iter().map(|m| name(m).to_string()));
+///     Cid::from_digest(HashAlg::Sha2_256, &members.root()).ok_or("no digest")
+/// };
+/// let genesis = Generation {
+///     domain: name("the domain"),
+///     index: 0,
+///     parent: None,
+///     snapshot: root(&["one"])?,
+///     added: vec![name("one")],
+///     removed: vec![],
+/// };
+/// let next = Generation {
+///     index: 1,
+///     parent: Some(name("the genesis record")),
+///     snapshot: root(&["one", "two"])?,
+///     added: vec![name("two")],
+///     ..genesis.clone()
+/// };
+/// let history = [
+///     (name("the genesis record"), genesis),
+///     (name("the next record"), next),
+/// ];
+///
+/// // The domain's manifest names the root of the genesis here.
+/// let members = replay(&history, &root(&["one"])?)?;
+/// assert_eq!(members.len(), 2);
+///
+/// // The same history is not that of a domain whose manifest names another root.
+/// let other = replay(&history, &root(&["three"])?);
+/// assert!(matches!(other, Err(DeltaError::NotTheDomain { .. })));
+///
+/// // Nor is a history that begins after the genesis.
+/// let late = replay(&history[1..], &root(&["one"])?);
+/// assert_eq!(late, Err(DeltaError::NoGenesis { found: 1 }));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
 /// # Errors
 ///
 /// Returns [`DeltaError`] if a record is missing, does not follow the one
@@ -168,6 +242,15 @@ pub fn replay(records: &[(Cid, Generation)], snapshot: &Cid) -> Result<Membershi
 }
 
 /// Render a root for comparison and display.
+///
+/// # Examples
+///
+/// ```
+/// use publet_algorithms::membership::Membership;
+///
+/// let root = Membership::new(["one".to_owned()]).root();
+/// assert_eq!(publet_domain::hex(&root).len(), 64);
+/// ```
 #[must_use]
 pub fn hex(root: &publet_algorithms::log::Hash) -> String {
     publet_algorithms::log::to_hex(root)

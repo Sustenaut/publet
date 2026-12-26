@@ -94,7 +94,8 @@
       },
       "code": [
         "crates/publet-domain/"
-      ]
+      ],
+      "semver-checks": true
     },
     {
       "name": "publet-store",

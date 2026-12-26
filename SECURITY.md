@@ -22,6 +22,7 @@ Fixes go into the next release of each package:
 | `publet-algorithms` | the latest | `publet-algorithms-vX.Y.Z` |
 | `publet-graph` | the latest 0.6.x | `publet-graph-vX.Y.Z` |
 | `publet-lint` | the latest 0.6.x | `publet-lint-vX.Y.Z` |
+| `publet-domain` | the latest 0.6.x | `publet-domain-vX.Y.Z` |
 
 Below 1.0 there are no backports. A security fix is released as the next
 version of the package that needs it.
@@ -51,8 +52,9 @@ whether it runs code at build time, and says how its code is vouched for. It
 ships in the crate package, so it describes exactly what you install. See
 [publet-core](https://github.com/Sustenaut/publet/blob/main/crates/publet-core/SUPPLY-CHAIN.md),
 [publet-algorithms](https://github.com/Sustenaut/publet/blob/main/crates/publet-algorithms/SUPPLY-CHAIN.md),
-[publet-graph](https://github.com/Sustenaut/publet/blob/main/crates/publet-graph/SUPPLY-CHAIN.md) and
-[publet-lint](https://github.com/Sustenaut/publet/blob/main/crates/publet-lint/SUPPLY-CHAIN.md).
+[publet-graph](https://github.com/Sustenaut/publet/blob/main/crates/publet-graph/SUPPLY-CHAIN.md),
+[publet-lint](https://github.com/Sustenaut/publet/blob/main/crates/publet-lint/SUPPLY-CHAIN.md) and
+[publet-domain](https://github.com/Sustenaut/publet/blob/main/crates/publet-domain/SUPPLY-CHAIN.md).
 
 **In every release:** the checks above run again before the release is cut,
 and the release is not cut if one fails. What ran is recorded as a `security`
@@ -68,10 +70,10 @@ missing or unsigned.
 
 **Fuzzing:** these parts of the code that read untrusted input are fuzzed
 on every change (`fuzz/`): the canonical CBOR decoder, object parsing,
-identifier parsing, a definition's `defines` (families and editions), Merkle
-log proof checking, and signature checking by both algorithms, with
+identifier parsing, a definition's `defines` (families and editions), a
+domain's generation records, manifests and witnesses, Merkle log proof checking, and signature checking by both algorithms, with
 attaching a signature to a prepared request. pubsign, which publet calls
-for ML-DSA-87, fuzzes the algorithm itself; publet's target reaches the
+for ML-DSA-87, fuzzes the algorithm itself. publet's target reaches the
 purpose check, the signed message and the target check around it. Two readers of
 untrusted input have no fuzz target yet: the wire format `pub sync` and
 `pub-sync` read from a peer (`publet_net::wire::unpack`), and the attestation

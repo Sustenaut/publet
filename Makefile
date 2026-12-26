@@ -86,7 +86,7 @@ release-pr: ## Cut a release: publish the package publet and open a release PR
 
 # The crates released on their own: what each would publish, packaged and
 # compiled exactly as crates.io would receive it.
-PUBLISHED := publet-core publet-algorithms publet-graph publet-lint
+PUBLISHED := publet-core publet-algorithms publet-graph publet-lint publet-domain
 # pubrules.mk writes and checks SUPPLY-CHAIN.md for these.
 SUPPLY_CHAIN_CRATES = $(PUBLISHED)
 

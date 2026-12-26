@@ -12,7 +12,8 @@
       "plugin": "crates-io.publish",
       "paths": [
         "crates/publet-algorithms/src/lib.rs",
-        "crates/publet-core/src/lib.rs"
+        "crates/publet-core/src/lib.rs",
+        "crates/publet-domain/src/lib.rs"
       ],
       "mode": "required"
     },
