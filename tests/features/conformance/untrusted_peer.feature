@@ -18,6 +18,13 @@ Feature: A replica need not trust the peer it synchronizes from
         | pub-sync |
         | pub sync |
 
+    Scenario: A replica that lacks the genesis takes in the whole domain
+      Given a node serving a domain of five objects
+      And a replica that holds all of it but the genesis and its member
+      When a client synchronizes
+      Then the replica holds every member of the domain
+      And the replica holds the genesis
+
     Scenario Outline: A peer that sends anything else is refused
       Given a node serving a domain of five objects
       And the node sends <what>

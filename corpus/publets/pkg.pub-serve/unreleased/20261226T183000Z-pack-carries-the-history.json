@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "A domain's pack carries its manifest, generation records, signatures and keys beside the members, so a client can check it: a new `pub-sync` or `pub sync` refuses the pack of an older `pub-serve`"
+}

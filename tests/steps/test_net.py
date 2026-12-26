@@ -222,6 +222,16 @@ def domain_grew(node, n: int):
     node["peer"].serve(node["source"])
 
 
+@given("a replica that holds all of it but the genesis and its member")
+def replica_without_genesis(runner, node):
+    """What the 0.6 client left: it asked for what came after generation 0."""
+    source = node["source"]
+    for data in [*source.objects[1:], *source.records[1:]]:
+        out = runner.run("pub-store", f"--store={node['replica']}", "add",
+                         f"--name={cid_of(data)}", stdin=data)
+        assert out.code == 0, out.stderr
+
+
 @given("the node now serves a generation that follows another history")
 def another_history(node):
     source = node["source"]
@@ -351,6 +361,11 @@ def two_requests(node):
 def replica_is_whole(runner, node, result):
     assert result.code == 0, result.stderr
     assert set(node["source"].members) <= set(_held(runner, node))
+
+
+@then("the replica holds the genesis")
+def replica_has_genesis(runner, node):
+    assert cid_of(node["source"].records[0]) in _held(runner, node)
 
 
 @then("the replica holds what it held before")

@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "A replica that an earlier client left without the genesis takes in the whole domain, where it could never continue"
+}

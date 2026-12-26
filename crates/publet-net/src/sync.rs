@@ -1,7 +1,7 @@
 //! Bringing a replica of a domain up to date, without trusting the peer
 //! (Sections 14.1.1, 14.3.1 and 14.4).
 //!
-//! A replica that holds nothing of a domain takes in the whole of it. One
+//! A replica without the domain's genesis takes in the whole of it. One
 //! that holds its history up to some generation asks for what came after.
 //! Either way the history is replayed from its genesis, with the records held
 //! before the ones that arrived, and nothing is stored unless:
@@ -30,7 +30,8 @@ use crate::{Client, ClientError};
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Synced {
-    /// The generation the replica held before, or none if it held nothing.
+    /// The generation the replica held before, or none if it held no history
+    /// from the genesis.
     pub from: Option<u64>,
     /// The generation it holds now.
     pub to: u64,
@@ -106,7 +107,7 @@ pub enum Refusal {
 /// Bring `store`'s replica of `domain` up to generation `to`, or to the
 /// latest `client`'s peer has.
 ///
-/// A replica holding nothing of the domain asks for the whole domain, which
+/// A replica that does not hold the genesis asks for the whole domain, which
 /// ends at the peer's latest generation. The requests carry the domain and at
 /// most two integers, and nothing about which objects are held (Section
 /// 14.3.2).
@@ -123,7 +124,13 @@ pub async fn sync(
     to: Option<u64>,
 ) -> Result<Synced, SyncError> {
     let mut held = Held::read(store, domain)?;
-    let from = held.records.keys().next_back().copied();
+    // publet-net 0.6 left replicas with every record but the genesis, which no
+    // delta sends. They take in the whole domain, as a new replica does.
+    let from = if held.records.contains_key(&0) {
+        held.records.keys().next_back().copied()
+    } else {
+        None
+    };
     let received = match from {
         None => client.pack(domain).await?,
         Some(from) => {
