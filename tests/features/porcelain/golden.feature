@@ -6,8 +6,11 @@ Feature: The same input composes to the same bytes, release after release
   tests/golden/tallinn.json, so a change to what compose writes fails here
   unless it is deliberate.
 
-  Scenario: The Tallinn fixtures compose to the committed identifiers
-    Given a workspace authored by a fixed key
-    And pub's dates are pinned to "2026-09-12T00:00:00Z"
-    When I compose the Tallinn basement and its floor area
-    Then each object composed has the identifier committed for it
+  @rule:publet-cli.compose.golden
+  Rule: The same input composes to the identifiers committed for it
+
+    Scenario: The Tallinn fixtures compose to the committed identifiers
+      Given a workspace authored by a fixed key
+      And pub's dates are pinned to "2026-09-12T00:00:00Z"
+      When I compose the Tallinn basement and its floor area
+      Then each object composed has the identifier committed for it

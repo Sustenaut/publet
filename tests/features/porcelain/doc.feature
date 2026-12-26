@@ -8,24 +8,30 @@ Feature: A document is built from a manifest, and says how to show data
   Background:
     Given a workspace with a budget claim
 
-  Scenario: A manifest with a view is built into a document
-    When I build a document from a manifest viewing the budget as "table"
-    Then it succeeds
-    And reading the document shows "view   table"
-    And reading the document shows "gloss  Planned spend for the first phase."
+  @rule:publet-cli.document.view
+  Rule: A manifest says how the document shows an item, and another document may show the same claim differently
 
-  Scenario: The same data may be shown differently in another document
-    When I build a document from a manifest viewing the budget as "table"
-    And I build a document from a manifest viewing the budget as "bar-chart"
-    Then the two documents are different objects citing the same claim
+    Scenario: A manifest with a view is built into a document
+      When I build a document from a manifest viewing the budget as "table"
+      Then it succeeds
+      And reading the document shows "view   table"
+      And reading the document shows "gloss  Planned spend for the first phase."
 
-  Scenario: A view without a renderer is refused and nothing is stored
-    When I build a document from a manifest whose view has no renderer
-    Then it fails
-    And stderr mentions "items.view.renderer"
-    And nothing new is stored
+    Scenario: The same data may be shown differently in another document
+      When I build a document from a manifest viewing the budget as "table"
+      And I build a document from a manifest viewing the budget as "bar-chart"
+      Then the two documents are different objects citing the same claim
 
-  Scenario: A misspelled manifest key is refused rather than dropped
-    When I build a document from a manifest with an item key "glos"
-    Then it fails
-    And stderr mentions "unknown item key `glos`"
+  @rule:publet-cli.document.manifest-checked
+  Rule: A manifest with an unknown key, or a view with no renderer, is refused
+
+    Scenario: A view without a renderer is refused and nothing is stored
+      When I build a document from a manifest whose view has no renderer
+      Then it fails
+      And stderr mentions "items.view.renderer"
+      And nothing new is stored
+
+    Scenario: A misspelled manifest key is refused rather than dropped
+      When I build a document from a manifest with an item key "glos"
+      Then it fails
+      And stderr mentions "unknown item key `glos`"
