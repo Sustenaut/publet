@@ -248,6 +248,23 @@ fn no_route_accepts_a_list_of_held_identifiers() {
 }
 
 #[tokio::test]
+async fn a_delta_from_the_last_index_there_is_is_empty() {
+    // `from` is the client's to choose, and nothing comes after it.
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Store::open(&dir.path().join("s.redb")).unwrap());
+    let (domain, _) = publisher(&store);
+    let client = Client::new(&serve(store).await).unwrap();
+
+    let last = u64::MAX;
+    assert!(client.delta(&domain, last, last).await.unwrap().is_empty());
+    let beyond = client.delta(&domain, last - 1, last).await;
+    assert!(
+        matches!(beyond, Err(ClientError::Status { status: 404, .. })),
+        "{beyond:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_declared_set_is_published_as_domain_identifiers() {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open(&dir.path().join("s.redb")).unwrap());

@@ -70,18 +70,18 @@ missing or unsigned.
 **In the code:** every crate in the workspace forbids `unsafe`
 (`unsafe_code = "forbid"` in `Cargo.toml`).
 
-**Fuzzing:** these parts of the code that read untrusted input are fuzzed
-on every change (`fuzz/`): the canonical CBOR decoder, object parsing,
+**Fuzzing:** these parts of the code that read untrusted input are fuzzed on
+every change (`fuzz/`): the canonical CBOR decoder, object parsing,
 identifier parsing, a definition's `defines` (families and editions), a
-domain's generation records, manifests and witnesses, the stream of objects
-that `pub sync` and `pub-sync` read from a peer, Merkle log proof checking,
-and signature checking by both algorithms, with attaching a signature to a
-prepared request. pubsign, which publet calls for ML-DSA-87, fuzzes the
-algorithm itself. publet's target reaches the purpose check, the signed
-message and the target check around it. One reader of untrusted input has no
-fuzz target yet: the attestation reader
-(`publet_graph::attest::Attested::read`). Each run first replays
-every input that once found a bug (`fuzz/regressions/`). Fuzzing found
+domain's generation records, their signatures, manifests and witnesses, the
+stream of objects that `pub sync` and `pub-sync` read from a peer, Merkle
+log proof checking, and signature checking by both algorithms, with
+attaching a signature to a prepared request. pubsign, which publet calls for
+ML-DSA-87, fuzzes the algorithm itself. publet's target reaches the purpose
+check, the signed message and the target check around it. One reader of
+untrusted input has no fuzz target yet: the attestation reader
+(`publet_graph::attest::Attested::read`). Each run first replays every input
+that once found a bug (`fuzz/regressions/`). Fuzzing found
 five bugs, all fixed with regression tests: four before the first
 crates.io release, and one in 0.3.0:
 

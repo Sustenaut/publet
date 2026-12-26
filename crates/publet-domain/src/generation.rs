@@ -208,8 +208,12 @@ impl Generation {
     ///
     /// # Errors
     ///
-    /// Returns [`GenerationError`] if a field is absent or ill-typed, if a
-    /// removal names an unknown cause, or if a removal carries no `ref`.
+    /// Returns [`GenerationError`] if `domain`, `index` or `snapshot` is absent
+    /// or ill-typed, if `added` or `removed` is present and ill-typed, if a
+    /// removal names an unknown cause, or if a removal carries no `ref`. A
+    /// `parent` that is no identifier reads as none, which
+    /// [`follows`](Self::follows) and [`replay`](crate::replay) refuse after
+    /// the genesis.
     pub fn from_object(object: &Object) -> Result<Self, GenerationError> {
         let body = object.body();
         let cid = |field: &'static str| -> Result<Cid, GenerationError> {
@@ -346,7 +350,11 @@ impl Generation {
         Ok(())
     }
 
-    /// Check that this record follows `previous`.
+    /// Check that this record's index follows that of `previous`, and that it
+    /// names a parent.
+    ///
+    /// Whether the parent it names is `previous` is not checked, since a record
+    /// does not hold its own identifier. [`replay`](crate::replay) checks it.
     ///
     /// # Examples
     ///
@@ -378,7 +386,7 @@ impl Generation {
     /// Returns [`GenerationError`] if the index does not advance by one or
     /// if the parent is not named.
     pub fn follows(&self, previous: &Self) -> Result<(), GenerationError> {
-        if self.index != previous.index + 1 {
+        if previous.index.checked_add(1) != Some(self.index) {
             return Err(GenerationError::IndexGap {
                 previous: previous.index,
                 found: self.index,

@@ -1,9 +1,10 @@
 //! Reading a domain's records, manifest and witnesses on arbitrary values, and
-//! replaying the records.
+//! replaying the records, and checking who signed them.
 //!
 //! They arrive from any peer. Reading one must never panic, and a history
 //! that is accepted must begin at its genesis, have no gap, and end at the
-//! root its last record declares.
+//! root its last record declares. No signature here is by a key, so a record
+//! that carries one must be refused as forged.
 #![no_main]
 
 use std::collections::BTreeMap;
@@ -12,13 +13,20 @@ use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
 use publet_core::cbor::{Value, decode};
 use publet_core::{Cid, HashAlg, Object};
-use publet_domain::{Generation, Manifest, Witness, replay};
+use publet_domain::{
+    Generation, Manifest, PURPOSE, SignatureError, Witness, check_records, records_of, replay,
+    signature_graph,
+};
 
 /// Record-shaped input, so the fuzzer reaches the rules rather than spending
 /// its time on maps with no known field.
 #[derive(Arbitrary, Debug)]
 struct Input {
     records: Vec<Record>,
+    /// A signature of this record, with this value.
+    signature: Option<(u8, Vec<u8>)>,
+    /// An object that is not one of the above.
+    noise: Vec<u8>,
     /// Canonical CBOR for one more field, under a name these objects have.
     extra: (u8, Vec<u8>),
 }
@@ -88,6 +96,7 @@ fuzz_target!(|input: Input| {
 
     let mut members = std::collections::BTreeSet::new();
     let mut records: Vec<(Cid, Generation)> = Vec::new();
+    let mut objects = vec![(name(0), input.noise.clone())];
     for record in &input.records {
         for n in &record.added {
             members.insert(name(*n).to_string());
@@ -130,9 +139,36 @@ fuzz_target!(|input: Input| {
             return;
         };
         if let Ok(read) = Generation::from_object(parsed.peek()) {
-            records.push((Cid::of(&bytes, HashAlg::Sha2_256), read));
+            let cid = Cid::of(&bytes, HashAlg::Sha2_256);
+            objects.push((cid.clone(), bytes));
+            records.push((cid, read));
         }
     }
+
+    let chain: Vec<Cid> = records.iter().map(|(cid, _)| cid.clone()).collect();
+    let unsigned = check_records(&signature_graph(&objects), &chain);
+    assert_eq!(unsigned.map(|warnings| warnings.len()), Ok(chain.len()));
+    if let Some((of, value)) = &input.signature
+        && let Some(target) = chain.get(usize::from(*of))
+        && let Some(bytes) = object(
+            "sig",
+            vec![
+                ("target", text(target)),
+                ("alg", Value::Text(publet_core::SigAlg::DEFAULT.id().into())),
+                ("value", Value::Bytes(value.clone())),
+                ("purpose", Value::Text(PURPOSE.into())),
+            ],
+            None,
+        )
+    {
+        objects.push((Cid::of(&bytes, HashAlg::Sha2_256), bytes));
+        let forged = check_records(&signature_graph(&objects), &chain);
+        assert!(
+            matches!(forged, Err(SignatureError::Forged { .. })),
+            "a signature by nobody was accepted: {forged:?}"
+        );
+    }
+    assert!(records_of(&objects, &name(1)).len() <= chain.len());
 
     let Some((_, last)) = records.last() else {
         return;

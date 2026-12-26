@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "`Generation::follows` and `apply` refuse a record after the last index there is, where a debug build panicked and a release build took generation 0 for the next"
+}

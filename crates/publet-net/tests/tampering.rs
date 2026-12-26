@@ -73,14 +73,19 @@ fn domain() -> (Cid, Vec<Vec<u8>>) {
     (name, sent)
 }
 
+/// A client of a peer that answers as `app` does.
+async fn serve(app: axum::Router) -> Client {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let peer = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    Client::new(&peer).unwrap()
+}
+
 /// Copy `domain` into an empty replica, from a peer that sends `objects`
 /// whatever it is asked.
 async fn take_in(domain: &Cid, objects: &[Vec<u8>]) -> (Result<Synced, SyncError>, Store) {
     let pack = wire::pack(objects);
-    let app = axum::Router::new().fallback(move || async move { pack });
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let client = Client::new(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await });
+    let client = serve(axum::Router::new().fallback(move || async move { pack })).await;
 
     let dir = tempfile::tempdir().unwrap();
     let replica = Store::open(&dir.path().join("replica.redb")).unwrap();
@@ -131,4 +136,22 @@ async fn whatever_is_added_is_noticed() {
         );
         assert!(replica.is_empty().unwrap());
     }
+}
+
+#[tokio::test]
+async fn a_checkpoint_at_the_last_index_there_is_is_only_a_number() {
+    // A replica that holds the domain asks the peer how far it is. The peer
+    // names the last index there is as its checkpoint, and then has nothing.
+    let (domain, sent) = domain();
+    let (_, replica) = take_in(&domain, &sent).await;
+    let app = axum::Router::new()
+        .route(
+            "/pub/v1/domain/{cid}/checkpoints",
+            axum::routing::get(|| async { u64::MAX.to_string() }),
+        )
+        .fallback(|| async { wire::pack(&[]) });
+    let synced = sync(&serve(app).await, &replica, &domain, None)
+        .await
+        .unwrap();
+    assert_eq!((synced.from, synced.to, synced.stored), (Some(2), 2, 0));
 }

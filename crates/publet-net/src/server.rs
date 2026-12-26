@@ -172,7 +172,7 @@ async fn pack_domain(
         .head_generation(&domain)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let mut records = Vec::new();
-    for index in head.map_or(0..0, |head| 0..head + 1) {
+    for index in head.into_iter().flat_map(|head| 0..=head) {
         if let Some(record) = store
             .generation(&domain, index)
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
@@ -225,6 +225,11 @@ async fn delta(
     let domain: Cid = cid.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
     if to < from {
         return Err(StatusCode::BAD_REQUEST);
+    }
+    // Nothing comes after a generation up to itself. Below, `from` is less
+    // than `to`, so the one after it is a number too.
+    if to == from {
+        return Ok(crate::wire::pack(&[]));
     }
     let mut objects = Vec::new();
     let mut records = Vec::new();

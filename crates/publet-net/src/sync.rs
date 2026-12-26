@@ -252,7 +252,11 @@ pub async fn sync(
 /// genesis when there is none.
 async fn latest(client: &Client, domain: &Cid) -> Result<u64, ClientError> {
     let points = client.checkpoints(domain).await?;
-    Ok(points.iter().max().map_or(0, |nearest| nearest + 1))
+    // The number is the peer's, so it can be the last there is.
+    Ok(points
+        .iter()
+        .max()
+        .map_or(0, |nearest| nearest.saturating_add(1)))
 }
 
 /// What a replica holds that says which history of a domain it is at.
