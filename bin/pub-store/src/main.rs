@@ -17,13 +17,14 @@ const DOMAIN: Option<Operands> = Some(Operands {
     many: false,
 });
 
-/// The program's command line: its options, help, `--describe` and exit codes.
+/// The `--name` option `add` and `generation` take.
 const NAME: &[Opt] = &[Opt::value(
     "name",
     "CID",
     "store the object under this name, which its bytes must hash to (default: named by sha2-384, as pub names what it writes)",
 )];
 
+/// The program's command line: its options, help, `--describe` and exit codes.
 const PROGRAM: Program = Program {
     name: "pub-store",
     version: env!("CARGO_PKG_VERSION"),

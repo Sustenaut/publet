@@ -363,7 +363,7 @@ tool's identity claim and nothing else. What leaves is what is published
 and what it reaches -- the keys that signed it, a key's succession, the
 signatures over it. Anything else in the workspace's local store, such as an
 edit published on a branch since dropped or an annotation made by hand,
-stays local and is listed; `--with=CID` publishes such an object.
+stays local and is listed. `pub publish --with=CID` publishes such an object.
 
 **Making a record public.** Signing says who vouches for a record; it does
 not make the record public. A project keeps everything it signs in a
