@@ -1,4 +1,4 @@
 {
   "category": "fixed",
-  "change": "`pub sync` refuses a peer whose signed records are by another key than the domain's publisher, or that sends anything but the whole domain, where it stored whatever arrived. Records that nobody signed are taken in with a warning. A first copy needs a node that runs pub-serve 0.7.0 or later"
+  "change": "`pub sync` refuses a peer whose records are signed from the genesis by another key than the domain's publisher, or that sends anything but the whole domain, where it stored whatever arrived. Records that nobody signed are taken in with a warning, and so is another key after them. A first copy needs a node that runs pub-serve 0.7.0 or later"
 }

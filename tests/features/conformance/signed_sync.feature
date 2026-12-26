@@ -5,7 +5,7 @@ Feature: A replica checks who signed the records of a domain
   the records.
 
   @rule:pub-sync.signed-records
-  Rule: A replica takes in signed records only from the domain's publisher, and unsigned ones with a warning
+  Rule: A replica refuses a history that another key than the publisher's signed from its genesis, and warns of unsigned records and of another key after them
 
     Scenario: Records signed by the publisher are taken in
       Given a node serving a domain of five objects whose records are signed

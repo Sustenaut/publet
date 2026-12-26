@@ -82,8 +82,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   what arrived, with what is held, is the whole domain and nothing else. It
   refuses a genesis signed by another key than the domain's publisher, a
   signature that does not verify, and an unsigned record after a signed one.
-  Records that nobody signed are taken in, with a warning each in
-  [`Synced::warnings`].
+  Records that nobody signed are taken in, and so is another key after them,
+  with a warning in [`Synced::warnings`].
 * [`Client`] asks one peer for objects, for a domain or for part of its
   history. [`Client::object`] checks the bytes against the identifier asked
   for. [`Client::pack`] and [`Client::delta`] return what the peer sent, which

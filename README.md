@@ -626,7 +626,8 @@ and nothing else came. The publisher is the author of the manifest, which the
 domain's identifier commits to. A genesis signed by a key that is not the
 publisher's, and does not continue it by rotation, is refused. So is a later
 record by a key that does not continue the last, a signature that does not
-verify, and a record left unsigned after a signed one. Records that nobody signed are taken in with a warning each. A peer
+verify, and a record left unsigned after a signed one. Records that nobody signed are taken in with a warning each, and so is
+another key than the publisher's after them. A peer
 can leave the signatures out of a first copy, and the warnings are then the only
 sign of it. `--proxy=URL`
 routes through an anonymizing transport: which domains a reader follows is
