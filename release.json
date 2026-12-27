@@ -58,7 +58,8 @@
       },
       "code": [
         "crates/publet-graph/"
-      ]
+      ],
+      "semver-checks": true
     },
     {
       "name": "publet-lint",
@@ -70,7 +71,8 @@
       },
       "code": [
         "crates/publet-lint/"
-      ]
+      ],
+      "semver-checks": true
     },
     {
       "name": "publet-eval",
