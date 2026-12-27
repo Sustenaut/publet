@@ -130,8 +130,8 @@ jobs:
   release:
     needs: ci
     if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}
-    uses: Sustenaut/pubrel/.github/workflows/release.yml@65a632e36a91b3e272b6f4bf90167181b51a8341 # v0.10.3
-    with: {"pubrel-version": "v0.10.3", "semver-checks-version": "0.51.0"}
+    uses: Sustenaut/pubrel/.github/workflows/release.yml@ec2d3ad84f82f11854ca5c98fe7f1f92609333d0 # v0.11.1
+    with: {"pubrel-version": "v0.11.1", "semver-checks-version": "0.51.0"}
     secrets: { RELEASE_APP_CLIENT_ID: '${{ secrets.RELEASE_APP_CLIENT_ID || vars.RELEASE_APP_CLIENT_ID }}', RELEASE_APP_KEY: '${{ secrets.RELEASE_APP_KEY }}' }
     permissions:
       contents: write
