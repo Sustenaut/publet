@@ -44,8 +44,8 @@ user-login = "cuviper"
 user-name = "Josh Stone"
 
 [[publisher.proc-macro2]]
-version = "1.0.107"
-when = "2026-07-19"
+version = "1.0.112"
+when = "2026-12-26"
 user-id = 3618
 user-login = "dtolnay"
 user-name = "David Tolnay"
@@ -107,15 +107,15 @@ user-login = "dtolnay"
 user-name = "David Tolnay"
 
 [[publisher.thiserror]]
-version = "2.0.21"
-when = "2026-09-23"
+version = "2.0.24"
+when = "2026-12-23"
 user-id = 3618
 user-login = "dtolnay"
 user-name = "David Tolnay"
 
 [[publisher.thiserror-impl]]
-version = "2.0.21"
-when = "2026-09-23"
+version = "2.0.24"
+when = "2026-12-23"
 user-id = 3618
 user-login = "dtolnay"
 user-name = "David Tolnay"
