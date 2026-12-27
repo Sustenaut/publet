@@ -1,0 +1,64 @@
+# What `pubrel propose` makes of a pull request: the changes to record that
+# follow from the code alone, and a question for each part that doesn't
+# (pubrel's README, "Calculated changes"). It writes them in the run's summary,
+# to be read beside the changes the pull request records by hand. It refuses
+# nothing and isn't a required check: `pubrel check` still decides.
+name: change-notes
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: change-notes-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # A report that fails, as when crates.io doesn't answer, still shows here,
+    # and its run ends green: the nightly merges only when every run has.
+    continue-on-error: true
+    env:
+      SEMVER_CHECKS: 0.51.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A break is measured against each crate's last release.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.14' }
+      - name: The pubrel this repository releases with
+        id: pins
+        run: echo "pubrel=$(jq -er .ci.release.pubrel pubrules.json)" >> "$GITHUB_OUTPUT"
+      # The release job's own caches, by path and key: it fills them on main,
+      # where every pull request can read them.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          path: ~/.cargo/bin/pubrel
+          key: pubrel-v${{ steps.pins.outputs.pubrel }}-${{ runner.os }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          path: ~/.cargo/bin/cargo-semver-checks
+          key: cargo-semver-checks-${{ env.SEMVER_CHECKS }}-${{ runner.os }}
+      - name: Install pubrel and cargo-semver-checks
+        env:
+          PUBREL: ${{ steps.pins.outputs.pubrel }}
+        run: |
+          command -v pubrel >/dev/null || cargo install --locked pubrel --version "$PUBREL"
+          command -v cargo-semver-checks >/dev/null || cargo install --locked cargo-semver-checks --version "$SEMVER_CHECKS"
+      - name: Say what can be calculated, and what can't
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          set -o pipefail
+          make -s change-notes BASE="$BASE" | tee notes.txt
+          { echo '```text'; cat notes.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

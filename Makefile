@@ -81,6 +81,11 @@ $(LEAN_HOME)/bin/lake:
 release-check: ## Check this branch records its changes, or is a correct release (BASE=origin/main)
 	pubrel check $(or $(BASE),origin/main)
 
+# What pubrel can work out of this branch's changes: the notes that follow from
+# the code alone, and a question for each part that doesn't. It refuses nothing.
+change-notes: $(VENV) ## Say which changes to record can be calculated, and ask about the rest (BASE=origin/main)
+	@PATH="$$PWD/.venv/bin:$$PATH" pubrel propose $(or $(BASE),origin/main)
+
 release-pr: ## Cut a release: publish the package publet and open a release PR
 	pubrel prepare
 
