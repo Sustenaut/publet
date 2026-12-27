@@ -4,7 +4,8 @@ Retrieval for the
 [Publet Protocol](https://github.com/Sustenaut/publet/blob/main/design/spec/specification.md):
 an HTTP client and server for signed, content-addressed objects. Its `sync`
 copies a bounded collection of them from a peer that need not be trusted, and
-tells the peer nothing about what the reader holds.
+tells the peer which generation the reader is at and nothing else about what it
+holds.
 
 Licensed under Apache-2.0.
 

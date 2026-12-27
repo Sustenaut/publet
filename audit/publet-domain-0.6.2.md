@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-26
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: d63208e62a6ed728ae5ca11a99dbed6f0c060042
+commit: 3304291e0bbe0b49f1cbb91a5e444a8cad689903
 last-release: none
 ---
 
@@ -20,6 +20,8 @@ Every rule a machine can decide was decided by `pubrules audit prepare`. The 18 
 What this release adds is `replay`, which follows a history from its genesis and ties it to the domain's manifest, and the documentation, tests and fuzzing that the other published crates have.
 
 When first judged, five things fell short, and all are fixed in Sustenaut/publet#211: an index at the end of `u64` overflowed in `Generation::follows` and `apply` (a debug build panicked, and a release build took generation 0 for the next), four `# Errors` sections claimed more than the code checks, no function stated its cost, the fuzz target did not reach the signature checks, and manifests, closures, witnesses and `records_of` had no test but their examples.
+
+The tree is recorded again after the audits of publet-net, pub-serve, pub-sync and publet-cli. What changed is tests of publet-net, and the steps and one feature of `pub-sync`. The two verdicts that depend on the workspace's tests, §3.1 and §3.3, stand: neither adds a source or an implementation of what this crate computes.
 
 ## Blocks a release
 
@@ -293,7 +295,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "d63208e62a6ed728ae5ca11a99dbed6f0c060042",
+ "commit": "3304291e0bbe0b49f1cbb91a5e444a8cad689903",
  "files": {
   "each:docs": {
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319",
@@ -387,7 +389,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "f88d3ebb354415dbf90f2dc34f372aa34900fb6903a972d02f2d81e069f5920e"
+    "tests": "8b9c7d0b5fef82fad45d08a75a132fc8fa9f6449191d56810285a10401b2b16c"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -402,7 +404,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "1907fd79150996326947dfa4ce6ed71ea4621bd4319e972a767d8704b42d488e",
-    "tests": "f88d3ebb354415dbf90f2dc34f372aa34900fb6903a972d02f2d81e069f5920e"
+    "tests": "8b9c7d0b5fef82fad45d08a75a132fc8fa9f6449191d56810285a10401b2b16c"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"

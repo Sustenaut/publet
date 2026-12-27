@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "The line it prints has `members`, the number of members the domain has, and its `from` is null when the replica held no history of the domain"
+}

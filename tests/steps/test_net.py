@@ -57,12 +57,14 @@ def packed(objects: list[bytes]) -> bytes:
 
 class Domain:
     """A domain with one member and one generation record for each, the first
-    of them its genesis. With a `publisher`, the records are its and it signs
-    them, except that from index `forged[0]` on, the key `forged[1]` does."""
+    of them its genesis. With a `publisher`, the manifest and the records are
+    its and it signs the records, except that from index `forged[0]` on, the
+    key `forged[1]` signs them. From index `later[0]` on, the records are
+    `later[1]`'s and it signs them, whoever the publisher is."""
 
-    def __init__(self, runner, count: int, publisher=None, forged=None):
+    def __init__(self, runner, count: int, publisher=None, forged=None, later=None):
         self.runner = runner
-        self.publisher, self.forged = publisher, forged
+        self.publisher, self.forged, self.later = publisher, forged, later
         self.objects, self.members, self.records = [], [], []
         self.manifest, self.cid = None, None
         for _ in range(count):
@@ -81,7 +83,7 @@ class Domain:
         self.members.append(cid_of(member))
         root = self.root()
         if self.manifest is None:
-            self.manifest = obj("domain", KA, "2026-09-12T10:00:00Z", [
+            self.manifest = obj("domain", self.publisher.cid if self.publisher else KA, "2026-09-12T10:00:00Z", [
                 ("label", text("physics")), ("snapshot", text(root)),
                 ("bound", uint(1_000_000)), ("size", uint(500)),
             ])
@@ -90,11 +92,16 @@ class Domain:
 
     def record(self, index: int, root: str, parent: bytes | None = None) -> bytes:
         before = parent or (self.records[index - 1] if index else None)
-        return obj("generation", self.publisher.cid if self.publisher else KA, "2026-09-12T10:00:00Z", [
+        author = self.author(index)
+        return obj("generation", author.cid if author else KA, "2026-09-12T10:00:00Z", [
             ("domain", text(self.cid)), ("index", uint(index)),
             *([("parent", text(cid_of(before)))] if before else []),
             ("snapshot", text(root)), ("added", arr([text(self.members[index])])), ("removed", arr([])),
         ])
+
+    def author(self, index: int):
+        """The key whose record `index` is, or none before there is one."""
+        return self.later[1] if self.later and index >= self.later[0] else self.publisher
 
     def write(self, store: Path) -> None:
         """A store that serves the domain: its manifest declares the genesis,
@@ -108,9 +115,9 @@ class Domain:
         run("declare", self.cid, stdin=(self.members[0] + "\n").encode())
         for index, record in enumerate(self.records):
             run("generation", stdin=record)
-            if self.publisher:
-                signer = self.forged[1] if self.forged and index >= self.forged[0] else self.publisher
-                for data in (signer.object, signer.sign(record)):
+            signer = self.forged[1] if self.forged and index >= self.forged[0] else self.author(index)
+            if signer:
+                for data in (signer.object, *signer.rotation, signer.sign(record)):
                     run("add", f"--name={cid_of(data)}", stdin=data)
 
 
@@ -201,8 +208,24 @@ def serving_node(runner, peer, tmp_path: Path):
 @given(parsers.parse("a node serving a domain of five objects whose records are {how}"),
        target_fixture="node")
 def serving_signed_node(runner, peer, tmp_path: Path, how: str):
-    forged = {"signed": None, "forged from the third": (2, Key("someone else"))}[how]
-    return _node(peer, tmp_path, Domain(runner, 5, Key("the publisher"), forged))
+    publisher, other = Key("the publisher"), Key("someone else")
+    pretender = Key("a pretender", rotates=publisher)
+    # The publisher did not sign this rotation: the first signature is its.
+    del pretender.rotation[1]
+    source = {
+        "signed": {"publisher": publisher},
+        "forged from the third": {"publisher": publisher, "forged": (2, other)},
+        "all signed by another key than its manifest's": {"publisher": publisher, "later": (0, other)},
+        "all signed by a key that only says it rotates the publisher's":
+            {"publisher": publisher, "later": (0, pretender)},
+        "signed from the third by another key": {"publisher": publisher, "later": (2, other)},
+        "signed from the third by a key that rotates the publisher's":
+            {"publisher": publisher, "later": (2, Key("the next", rotates=publisher))},
+        "all signed by a key that rotates the publisher's":
+            {"publisher": publisher, "later": (0, Key("the next", rotates=publisher))},
+        "signed from the third, the first by nobody": {"later": (2, publisher)},
+    }[how]
+    return _node(peer, tmp_path, Domain(runner, 5, **source))
 
 
 @given("a node serving a domain of one object that a replica holds", target_fixture="node")

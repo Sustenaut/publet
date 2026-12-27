@@ -312,3 +312,68 @@ fn a_truncated_pack_is_refused() {
     packed.truncate(packed.len() - 10);
     assert!(publet_net::wire::unpack(&packed).is_err());
 }
+
+/// What the peer at `base` answers a request for a proof with.
+async fn proof(base: &str, domain: &Cid, member: &str) -> (u16, String) {
+    let url = format!("{base}/pub/v1/domain/{domain}/proof/{member}");
+    let answer = reqwest::get(url).await.unwrap();
+    (answer.status().as_u16(), answer.text().await.unwrap())
+}
+
+#[tokio::test]
+async fn a_proof_is_about_the_latest_generation() {
+    // The manifest declares the first claim. The generation after it adds the
+    // second and removes the first.
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Store::open(&dir.path().join("s.redb")).unwrap());
+    let ((first, _), (second, _), (third, _)) = (claim(1), claim(2), claim(3));
+    let (domain, manifest) = manifest_for(&[first.to_string()]);
+    store.put(&domain, &manifest).unwrap();
+    store.declare(&domain, &[first.to_string()]).unwrap();
+    let root = Membership::new([second.to_string()]).root();
+    let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).unwrap();
+    let removal = Value::Map(
+        [
+            ("cid", first.to_string()),
+            ("ref", key("tombstone")),
+            ("cause", "tombstone".to_owned()),
+        ]
+        .into_iter()
+        .map(|(field, value)| (field.to_owned(), Value::Text(value)))
+        .collect(),
+    );
+    let record = Object::builder("generation", &key("author"))
+        .created("2026-09-12T10:00:00Z")
+        .field("domain", Value::Text(domain.to_string()))
+        .field("index", Value::Uint(1))
+        .field("parent", Value::Text(key("parent")))
+        .field("snapshot", Value::Text(snapshot.to_string()))
+        .field("added", Value::Array(vec![Value::Text(second.to_string())]))
+        .field("removed", Value::Array(vec![removal]))
+        .build()
+        .unwrap();
+    store.put_generation(&domain, 1, &record).unwrap();
+    let base = serve(store).await;
+
+    let hex = publet_algorithms::log::to_hex(&root);
+    for (member, finding) in [(first, "absent"), (second, "present"), (third, "absent")] {
+        let expected = format!(
+            r#"{{"member":"{member}","finding":"{finding}","verified":true,"root":"{hex}"}}"#
+        );
+        assert_eq!(
+            proof(&base, &domain, &member.to_string()).await,
+            (200, expected)
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_proof_of_what_is_no_identifier_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Arc::new(Store::open(&dir.path().join("s.redb")).unwrap());
+    let (domain, _) = publisher(&store);
+    let base = serve(store).await;
+    // Written into the answer as it came, this would add a field to it.
+    let quoted = "x%22,%22finding%22:%22present";
+    assert_eq!(proof(&base, &domain, quoted).await.0, 400);
+}

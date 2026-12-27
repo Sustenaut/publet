@@ -613,7 +613,7 @@ pub-sync  --peer=http://host:8787 --domain=CID --store=replica.redb
 **A sync carries a domain identifier and at most two integers.** The first
 one takes in the whole domain, and each later one asks for what came after
 the generation held. It carries
-nothing about what the client holds, and there is no endpoint that accepts
+nothing else about what the client holds, and there is no endpoint that accepts
 such a list. `have`/`want` negotiation would let a peer compute a smaller
 transfer at the cost of learning what the reader has been working with,
 which forfeits most of what local-first operation provides. The route table
@@ -621,9 +621,15 @@ is the conformance surface, and a test asserts over it.
 
 The peer need not be trusted. `pub-sync` and `pub sync` replay the domain's
 generation records, from the genesis its manifest commits to, and store
-nothing unless the publisher signed the records, every membership root is the
-one declared, every member is there and nothing else came. Records from before a
-publisher began to sign are taken in with a warning. `--proxy=URL`
+nothing unless every membership root is the one declared, every member is there
+and nothing else came. The publisher is the author of the manifest, which the
+domain's identifier commits to. A genesis signed by a key that is not the
+publisher's, and does not continue it by rotation, is refused. So is a later
+record by a key that does not continue the last, a signature that does not
+verify, and a record left unsigned after a signed one. Records that nobody signed are taken in with a warning each, and so is
+another key than the publisher's after them. A peer
+can leave the signatures out of a first copy, and the warnings are then the only
+sign of it. `--proxy=URL`
 routes through an anonymizing transport: which domains a reader follows is
 visible to whoever serves them, and a proxy is what separates that from who
 they are.
@@ -687,8 +693,7 @@ A `Rule` in a feature says what one module promises, and its tag names that
 module: `@rule:publet-core.sig.one-purpose`. `make rules` runs the suite on a
 build that records which function each scenario ran, and fails if a rule's
 scenarios never reach the module it names. After it, `make retest` runs the
-scenarios of what has changed since. `pubdep rules` lists the rules. Most
-of the `pub` commands have no ids yet.
+scenarios of what has changed since. `pubdep rules` lists the rules.
 
 `conformance/verify-suite.sh` breaks one specification rule at a time,
 rebuilds, and asserts the suite notices. A suite never shown to fail is not

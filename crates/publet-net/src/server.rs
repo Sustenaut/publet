@@ -8,6 +8,7 @@
 //! operation provides (Section 14.3.2). Synchronization discloses one
 //! integer instead: the generation the reader is at.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::Router;
@@ -55,13 +56,13 @@ impl Node {
 /// |---|---|
 /// | `GET /pub/v1/set` | The domains served, one identifier a line |
 /// | `GET /pub/v1/object/{cid}` | One object |
-/// | `POST /pub/v1/object` | `202` if the object offered was taken, `409` if it was held |
+/// | `POST /pub/v1/object` | `202` if the object offered was taken, `409` if it was held, `400` if it is no object |
 /// | `GET /pub/v1/domain/{cid}` | The domain's manifest |
 /// | `GET /pub/v1/domain/{cid}/pack` | The whole domain, as a [pack](crate::wire) |
 /// | `GET /pub/v1/domain/{cid}/generation/{index}` | One generation record |
 /// | `GET /pub/v1/domain/{cid}/delta/{from}/{to}` | What came after `from`, up to `to`, as a pack |
 /// | `GET /pub/v1/domain/{cid}/checkpoints` | The generations a reader may continue from, one a line |
-/// | `GET /pub/v1/domain/{cid}/proof/{member}` | Whether `member` is in the domain, as JSON |
+/// | `GET /pub/v1/domain/{cid}/proof/{member}` | Whether `member` is in the domain at its latest generation, and the membership root there, as JSON |
 ///
 /// What is not held is `404`, and a malformed identifier is `400`.
 ///
@@ -157,40 +158,17 @@ async fn pack_domain(
 ) -> Result<Vec<u8>, StatusCode> {
     let domain: Cid = cid.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
     let store = &node.store;
-    let mut members: std::collections::BTreeSet<String> = store
-        .members_of(&domain)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?
-        .into_iter()
-        .collect();
+    let (members, history) = history_of(store, &domain)?;
 
     let mut objects = Vec::new();
     if let Ok(Some(manifest)) = store.get(&domain) {
         objects.push(manifest);
     }
-    let head = store
-        .head_generation(&domain)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let mut records = Vec::new();
-    for index in head.into_iter().flat_map(|head| 0..=head) {
-        if let Some(record) = store
-            .generation(&domain, index)
-            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        {
-            // What the later generations added is not in the declared set,
-            // which is the manifest's.
-            if let Ok(Ok(stated)) =
-                Object::parse(&record).map(|o| publet_domain::Generation::from_object(o.peek()))
-            {
-                members.extend(stated.added.iter().map(ToString::to_string));
-                for removal in &stated.removed {
-                    members.remove(&removal.cid.to_string());
-                }
-            }
-            records.push(Cid::of(&record, HashAlg::Sha2_256).to_string());
-            objects.push(record);
-        }
-    }
+    let records: Vec<String> = history
+        .iter()
+        .map(|record| Cid::of(record, HashAlg::Sha2_256).to_string())
+        .collect();
+    objects.extend(history);
     let mut signatures = signatures_of(store, &records)?;
     objects.append(&mut signatures);
     objects.extend(
@@ -200,6 +178,41 @@ async fn pack_domain(
             .filter_map(|member| store.get(&member).ok().flatten()),
     );
     Ok(crate::wire::pack(&objects))
+}
+
+/// A domain's members at its latest generation, and its generation records.
+///
+/// What the later generations added is not in the declared set, which is the
+/// manifest's, so the records' changes are made to it.
+fn history_of(store: &Store, domain: &Cid) -> Result<(BTreeSet<String>, Vec<Vec<u8>>), StatusCode> {
+    let mut members: BTreeSet<String> = store
+        .members_of(domain)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?
+        .into_iter()
+        .collect();
+    let head = store
+        .head_generation(domain)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let mut records = Vec::new();
+    for index in head.into_iter().flat_map(|head| 0..=head) {
+        let Some(record) = store
+            .generation(domain, index)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        else {
+            continue;
+        };
+        if let Ok(Ok(stated)) =
+            Object::parse(&record).map(|o| publet_domain::Generation::from_object(o.peek()))
+        {
+            members.extend(stated.added.iter().map(ToString::to_string));
+            for removal in &stated.removed {
+                members.remove(&removal.cid.to_string());
+            }
+        }
+        records.push(record);
+    }
+    Ok((members, records))
 }
 
 /// One generation record, by index.
@@ -266,9 +279,13 @@ async fn delta(
 /// The `sig` objects held whose target is one of `records`, and the key
 /// objects of their authors: read from the store's signature index, so a
 /// delta costs what it sends, not a walk of everything held.
+///
+/// A key that took over from another comes with that one, and with both
+/// signatures of the rotation (Section 10.5), so a client can follow the keys
+/// back to the one the domain's manifest names.
 fn signatures_of(store: &Store, records: &[String]) -> Result<Vec<Vec<u8>>, StatusCode> {
     let mut out = Vec::new();
-    let mut keys = std::collections::BTreeSet::new();
+    let mut keys = Vec::new();
     for record in records {
         for (sig, author) in store
             .signatures_of(record)
@@ -278,15 +295,37 @@ fn signatures_of(store: &Store, records: &[String]) -> Result<Vec<Vec<u8>>, Stat
                 continue;
             };
             if let Ok(Some(bytes)) = store.get(&cid) {
-                keys.insert(author);
+                keys.push(author);
                 out.push(bytes);
             }
         }
     }
-    for key in keys.iter().filter_map(|k| k.parse::<Cid>().ok()) {
-        if let Ok(Some(bytes)) = store.get(&key) {
-            out.push(bytes);
+    let mut sent = BTreeSet::new();
+    while let Some(key) = keys.pop() {
+        if !sent.insert(key.clone()) {
+            continue;
         }
+        let Ok(cid) = key.parse::<Cid>() else {
+            continue;
+        };
+        let Ok(Some(bytes)) = store.get(&cid) else {
+            continue;
+        };
+        if let Some(previous) = crate::sync::rotated_from(&bytes) {
+            for (sig, author) in store
+                .signatures_of(&key)
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            {
+                if (author == key || author == previous)
+                    && let Ok(cid) = sig.parse::<Cid>()
+                    && let Ok(Some(bytes)) = store.get(&cid)
+                {
+                    out.push(bytes);
+                }
+            }
+            keys.push(previous);
+        }
+        out.push(bytes);
     }
     Ok(out)
 }
@@ -311,17 +350,18 @@ async fn checkpoints(
         + "\n")
 }
 
-/// An inclusion or absence proof for one member.
+/// Whether one member is in a domain at its latest generation.
 async fn proof(
     State(node): State<Node>,
     Path((cid, member)): Path<(String, String)>,
 ) -> Result<String, StatusCode> {
     let domain: Cid = cid.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
-    let members = node
-        .store
-        .members_of(&domain)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-        .ok_or(StatusCode::NOT_FOUND)?;
+    // Parsed, so that what is written into the answer is an identifier.
+    let member = member
+        .parse::<Cid>()
+        .map_err(|_| StatusCode::BAD_REQUEST)?
+        .to_string();
+    let (members, _) = history_of(&node.store, &domain)?;
     let membership = Membership::new(members);
     let proof = membership.prove(&member);
     let holds = verify_membership(&member, &proof, &membership.root());
