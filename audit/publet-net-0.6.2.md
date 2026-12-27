@@ -5,13 +5,13 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-27
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 0e041fe92806ecae09ea7a6f8ede428515f02548
+commit: 37cddd9d4792070ae4ec9903323555a2ce2258b4
 last-release: none
 ---
 
 # Quality audit: publet-net 0.6.2
 
-Prepared by `pubrules audit prepare` at `0e041fe` plus uncommitted changes, against the Rust crate standard named above. publet-net is a library. 0.6.2 is the version to release (`pubrel next --package publet-net`), after no earlier release.
+Prepared by `pubrules audit prepare` at `37cddd9`, against the Rust crate standard named above. publet-net is a library. 0.6.2 is the version to release (`pubrel next --package publet-net`), after no earlier release.
 
 The header says "last-release: none", but crates.io has publet-net 0.6.1, released with the rest of the publet family. 0.6.2 is its first release under its own version.
 
@@ -314,7 +314,7 @@ What the machine found:
 | `cargo test --doc -p publet-net` | pass (16 doctests) |
 | crates.io: the newest release of each Related crates row | 2 asked: 0 newer |
 | docs.rs build | packaging fails |
-| `cargo publish --dry-run --locked -p publet-net` (with --allow-dirty: the tree has uncommitted changes) | fails |
+| `cargo publish --dry-run --locked -p publet-net` | fails |
 | `cargo +1.98 check --locked -p publet-net` (MSRV) | pass |
 | `make doc-coverage-check` (whole repository) | pass |
 | `make vectors-check` (whole repository) | pass |
@@ -335,7 +335,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "0e041fe92806ecae09ea7a6f8ede428515f02548",
+ "commit": "37cddd9d4792070ae4ec9903323555a2ce2258b4",
  "files": {
   "each:docs": {
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319",
@@ -433,7 +433,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "00e513c38e982ed2d4fef6f05bfd312c8914599fd4722309b1aaafd215e70c03"
+    "tests": "40cd2355bf65f8bd933af4b9ac187ce3b9d133465ffc59510c553e826ee14886"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -448,7 +448,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "aca5132db5c7e08c37ed37f1415b3c91ecd734faa2359884f522254b3760dcac",
-    "tests": "00e513c38e982ed2d4fef6f05bfd312c8914599fd4722309b1aaafd215e70c03"
+    "tests": "40cd2355bf65f8bd933af4b9ac187ce3b9d133465ffc59510c553e826ee14886"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
