@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`pub build` and `pub corpus upgrade` refuse a parent corpus with a generation that its domain's manifest does not cover, unless the manifest's author, or a key that continues it, signed that generation or a later one up to the pinned one. Before, an unsigned generation was only a warning. To repair such a parent, sign its pinned generation with its own key: `pub corpus import`, then `pub publish --with=\"$(pub sign --purpose=authored --target=CID)\"`"
+}

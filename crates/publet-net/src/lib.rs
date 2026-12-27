@@ -68,7 +68,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let synced = publet_net::sync(&client, &replica, &domain, None).await?;
     assert_eq!(synced.members, 1);
     assert!(replica.contains(&claim)?);
-    // Nobody signed these records, and a reader should know it.
+    // Nobody signed the genesis. The manifest covers it, so that is a warning.
     assert_eq!(synced.warnings.len(), 1);
     Ok(())
 }
@@ -80,10 +80,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 * [`sync`] brings a replica of a domain up to date. It stores nothing unless
   what arrived, with what is held, is the whole domain and nothing else. It
-  refuses a genesis signed by another key than the domain's publisher, a
-  signature that does not verify, and an unsigned record after a signed one.
-  Records that nobody signed are taken in, and so is another key after them,
-  with a warning in [`Synced::warnings`].
+  takes in the records that the domain's manifest covers, and after those only
+  what the author of the manifest vouches for, by a signature on the record or
+  on a later one. An unsigned record that it takes in is a warning in
+  [`Synced::warnings`].
 * [`Client`] asks one peer for objects, for a domain or for part of its
   history. [`Client::object`] checks the bytes against the identifier asked
   for. [`Client::pack`] and [`Client::delta`] return what the peer sent, which

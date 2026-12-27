@@ -3,21 +3,21 @@ package: publet-cli
 version: 0.10.0
 standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
-date: 2026-12-26
+date: 2026-12-27
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 3304291e0bbe0b49f1cbb91a5e444a8cad689903
+commit: 0e041fe92806ecae09ea7a6f8ede428515f02548
 last-release: v0.9.0
 ---
 
 # Quality audit: publet-cli 0.10.0
 
-Prepared by `pubrules audit prepare` at `3304291` plus uncommitted changes, against the Rust crate standard named above. publet-cli is a command-line tool (binary only): section 9 applies. 0.10.0 is the version to release (`pubrel next --package publet-cli`), after `v0.9.0`.
+Prepared by `pubrules audit prepare` at `0e041fe` plus uncommitted changes, against the Rust crate standard named above. publet-cli is a command-line tool (binary only): section 9 applies. 0.10.0 is the version to release (`pubrel next --package publet-cli`), after `v0.9.0`.
 
 Every rule a machine can decide was decided by `pubrules audit prepare`. The 11 rules that need judgement were then judged by Claude for what changed since 0.9.0, and four verdicts are carried.
 
-What changed in the program is `pub sync`, in `porcelain/src/main.rs` (Sustenaut/publet#207). It checks what a peer sends against the domain asked for, through `publet_net::sync`, and stores nothing unless it is the whole domain. It takes no `--from`, and refuses an option it does not know and a `--to` that is not a number, which it passed over before.
+What changed in the program is `pub sync`, in `porcelain/src/main.rs` (Sustenaut/publet#207), and what is asked of a parent corpus, in `porcelain/src/corpus.rs`. `pub sync` checks what a peer sends against the domain asked for, through `publet_net::sync`, and stores nothing unless it is the whole domain. It takes no `--from`, and refuses an option it does not know and a `--to` that is not a number, which it passed over before.
 
-Its row said that a peer is refused when the publisher did not sign the records. Records that nobody signed are taken in with a warning, and the pull request with this report corrects the row. The same pull request has `publet_net::sync` refuse a genesis signed by another key than the publisher's, and warn of another key after unsigned records.
+A record that the domain's manifest does not cover is refused unless the author of the manifest, or a key that continues it, signed it or a later one. `pub build` and `pub corpus upgrade` hold a parent corpus to the same rule, which is a `changed` row. The corpus that Sustenaut's projects have as a parent, publet-corpus, has three generations that nobody signed. It needs its key's signature on the newest before a project moves to this release.
 
 ## Blocks a release
 
@@ -61,7 +61,7 @@ Verdict: Worth considering, as at 0.9.0 (finding 5). What `pub sync` lost to pub
 The standard, section 3. Tests, and showing how each item is tested: **Property tests** (proptest) cover invariants over many inputs: round-trips, and consistency at random sizes.
 
 What the machine found:
-- changed since 0.9.0, so to judge again: `porcelain/src/main.rs`, `tests/features/command_line.feature`
+- changed since 0.9.0, so to judge again: `porcelain/src/corpus.rs`, `porcelain/src/main.rs`, `tests/features/command_line.feature`
 - for every other file, 0.9.0's verdict stands: Verdict: Worth considering, unchanged (finding 5): proptest is not a dev-dependency of publet-cli. Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source): what changed is command behaviour (which objects leave a corpus, when a source is refused, how a date is chosen), and each is tested by scenarios that run the built `pub` (§9.4), not by an invariant over random input. The standard, section 3. Tests, and showing how each item is tested: **...
 <!-- /rule -->
 
@@ -79,14 +79,14 @@ What the machine found:
 <!-- rule 3.4 review -->
 ### §3.4 Every test says what it covers
 
-Verdict: Met, as at 0.9.0 (optional for a program, §9.7). The change adds no Rust test. The scenarios that run `pub sync` check what their titles say.
+Verdict: Met, as at 0.9.0 (optional for a program, §9.7). The change adds no Rust test. The scenarios that run `pub sync` and those on a parent corpus check what their titles say.
 
 The standard, section 3. Tests, and showing how each item is tested: **Every test says what it covers** with a `// covers: module::item` comment. A test claims only items in its own module's area.
 
 To judge: is the claim true?
 
 What the machine found:
-- changed since 0.9.0, so to judge again: `porcelain/src/main.rs`, `tests/features/command_line.feature`
+- changed since 0.9.0, so to judge again: `porcelain/src/corpus.rs`, `porcelain/src/main.rs`, `tests/features/command_line.feature`
 - for every other file, 0.9.0's verdict stands: Verdict: Met (optional for a program, §9.7). Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source): no `// covers:` comments are added. The new tests were read: the three unit tests of `reader_trust` (#187) exercise the warning they name, and each new scenario (created.feature's two outlines over seven commands, build.feature's refusal, publish.feature's dropped branch, `--with` and key succession, attest.feature's three parent scenarios) ...
 - 0 `// covers:` comments in all; spot-check that each test exercises what it claims
 <!-- /rule -->
@@ -139,12 +139,12 @@ What the machine found:
 <!-- rule 9.2 review -->
 ### §9.2 Module docs still matter
 
-Verdict: Met for module docs, as at 0.9.0, with undocumented private items worth considering (finding 6). Their number is still 328. `sync` in `main.rs` is shorter, and has no new item.
+Verdict: Met for module docs, as at 0.9.0, with undocumented private items worth considering (finding 6). Their number is still 328. `sync` in `main.rs` is shorter, and has no new item. The two new functions in `corpus.rs` are documented.
 
 The standard, section 9. Crates that are command-line tools: **Module docs still matter.** `//!` docs on `main.rs` and each module say what it does and why, for whoever maintains it. Section 2's rules apply to anything `pub` that another module relies on, with these changes: - `#![deny(missing_docs)]` checks nothing in a binary, because nothing is exported. Find undocumented items with `cargo clippy -- -W clippy::missing_docs_in_private_items`. - Doctests do not run in a binary target, so section 2's example rule does not apply. The README's example commands and the functional scenarios take their place.
 
 What the machine found:
-- changed since 0.9.0, so to judge again: `porcelain/src/main.rs`
+- changed since 0.9.0, so to judge again: `porcelain/src/corpus.rs`, `porcelain/src/main.rs`
 - for every other file, 0.9.0's verdict stands: Verdict: Met for module docs, with undocumented private items worth considering (finding 6). Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source): every file in `porcelain/src/` still opens with `//!` docs. The new functions (`leave`, `named_objects`, `stays_local`, `reader_trust`, `PublishArgs::parse`) carry `///` docs saying why. The new structs' fields do not, which is most of the rise from 321 to 328 undocumented private items. 0.8.0'...
 - `porcelain/src/attest.rs:259`: missing documentation for a function
 - `porcelain/src/build.rs:37`: missing documentation for a constant
@@ -161,12 +161,12 @@ What the machine found:
 <!-- rule 9.4 review -->
 ### §9.4 Its behaviour is tested end to end
 
-Verdict: Falls short, narrower than at 0.9.0 (finding 8): only `pub witness` is run by no scenario. `untrusted_peer.feature` runs `pub sync` against a peer that sends the whole domain, all but one member, an object no record adds, and a record that declares another membership.
+Verdict: Falls short, narrower than at 0.9.0 (finding 8): only `pub witness` is run by no scenario. `untrusted_peer.feature` runs `pub sync` against a peer that sends the whole domain, all but one member, an object no record adds, and a record that declares another membership. `corpus.feature` runs `pub corpus upgrade` on a parent whose later generation nobody signed, and on one repaired with a signature.
 
 The standard, section 9. Crates that are command-line tools: **Its behaviour is tested end to end.** That means a functional suite (pubrules' Gherkin plugin) that runs the built binary as a user would, in addition to unit tests.
 
 What the machine found:
-- changed since 0.9.0, so to judge again: `porcelain/src/main.rs`, `tests/features/command_line.feature`
+- changed since 0.9.0, so to judge again: `porcelain/src/corpus.rs`, `porcelain/src/main.rs`, `tests/features/command_line.feature`
 - for every other file, 0.9.0's verdict stands: Verdict: Falls short, carried (finding 8), but narrower: `pub document` now runs end to end (created.feature's outlines run it and `pub domain`), so the gap is `pub sync` and `pub witness`. Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source): each change has scenarios that run the built `pub`, listed under §3.4. The full functional suite passed at each PR's head (754 to 756 scenarios), and at 70d970a in CI. 0.8.0's finding 15 stands as w...
 - tests/features has 3 feature files
 <!-- /rule -->
@@ -179,7 +179,7 @@ Verdict: Met, as at 0.9.0: optional for a program, and none are added in `porcel
 The standard, section 9. Crates that are command-line tools: **`// covers:` comments** may name module-private items by their module path (`api::allowed`). `TESTING.md` and the doc-coverage guard are for libraries, and are not required of a binary.
 
 What the machine found:
-- changed since 0.9.0, so to judge again: `porcelain/src/main.rs`, `tests/features/command_line.feature`
+- changed since 0.9.0, so to judge again: `porcelain/src/corpus.rs`, `porcelain/src/main.rs`, `tests/features/command_line.feature`
 - for every other file, 0.9.0's verdict stands: Verdict: Met: optional for a program, and none are added in `porcelain/`. Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source). See §3.4. The standard, section 9. Crates that are command-line tools: **`// covers:` comments** may name module-private items by their module path (`api::allowed`). `TESTING.md` and the doc-coverage guard are for libraries, and are not required of a binary. What the machine found: - changed since 0.8.0, so to ju...
 <!-- /rule -->
 
@@ -191,7 +191,7 @@ Verdict: Falls short, as at 0.9.0 (finding 10): README paragraphs join two ideas
 The standard, section 10. Writing: Plain, specific sentences. Say what something does and why. No marketing, no "simply" or "just", no claims nobody checked. - One idea per sentence. If a sentence needs a semicolon to carry two, split it. - Name things exactly: the type, the function, the RFC section. - Never describe something that is planned as done.
 
 What the machine found:
-- changed since 0.9.0, so to judge again: `README.md`, `SECURITY.md`, `porcelain/src/main.rs`
+- changed since 0.9.0, so to judge again: `README.md`, `SECURITY.md`, `porcelain/src/corpus.rs`, `porcelain/src/main.rs`
 - for every other file, 0.9.0's verdict stands: Verdict: Falls short, carried (finding 10): README paragraphs that join two ideas with a semicolon, the lines listed. Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source): the new text is plain and names things exactly, but README.md:366 adds one more such join ("stays local and is listed; `--with=CID` publishes such an object"). 0.8.0's note on `warn_if_legacy`'s doc is resolved: that sentence is gone. The new error messages name the fil...
 - `README.md:28`: two ideas joined by a semicolon
 - `README.md:31`: two ideas joined by a semicolon
@@ -311,10 +311,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "3304291e0bbe0b49f1cbb91a5e444a8cad689903",
+ "commit": "0e041fe92806ecae09ea7a6f8ede428515f02548",
  "files": {
   "each:docs": {
-   "README.md": "de314b63f8f84fd9c9e722023b83ef3c2850e572c601cca853c7eaea1772e5fa",
+   "README.md": "0e52ba47b52eceac7eb3d1ece9d0da73c82a565412dc22dea3c5ce32c543b3ba",
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
   },
   "each:features": {
@@ -328,7 +328,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "porcelain/src/build.rs": "d2386f55c220bbd342d00e1bfe1940205ad5008dffcd079f7b45d7ec0fa5f6ea",
    "porcelain/src/bundle.rs": "335353f3d573b79c459a050b157ec45aa664cf366aaef53a6c954317513c0ba3",
    "porcelain/src/compose.rs": "b4068c792b8557598b742010bc7e9df81577adbead956ca357da02eee6037d7d",
-   "porcelain/src/corpus.rs": "dedcf87eee7027da436d2ad2e79d182fc007d883834c380de1060dc3d18096a3",
+   "porcelain/src/corpus.rs": "c964eef6049fbaac0d783aeae4ed439494307bae634aa251bc754c3561a3b0b2",
    "porcelain/src/document.rs": "b1969544672e221335197fe205050cf21d7053577c4970bfc8b114324a1e8398",
    "porcelain/src/domain.rs": "da79ec6c31f20fef96690911ecc126d1c78e0f47c40708e56bd9b32f98d48bbc",
    "porcelain/src/env.rs": "63dbce21cd6c2149eabb570695bd9a312e7ce11688127e2ac438a1f2bddfcfe5",
@@ -358,7 +358,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "59a236651709d9d6e32103aed6d3498510af37536da19e85584cba9ee1460645"
+    "tests": "1fe4fae3e994010260bd2abdfe39d1aefc16e93f32b2f3308b2d9b6f52802287"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -373,7 +373,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "db9329acead744a739ba19ec0968888659d2a7c336db867dd5d90a714dfde593",
-    "tests": "59a236651709d9d6e32103aed6d3498510af37536da19e85584cba9ee1460645"
+    "tests": "1fe4fae3e994010260bd2abdfe39d1aefc16e93f32b2f3308b2d9b6f52802287"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -385,7 +385,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "4.1": {
    "parts": {
-    "fuzz": "325a2d6daca5c6fd312200cbc987542a7b0a45c1b1ced9d792d19d0c5c409d34"
+    "fuzz": "1ce5051294ef9e0cc3850e9708b3943a0005680bf2ff103f130783bf5dbf6cd9"
    },
    "status": "judged",
    "text": "651367403b232fa539376a23d8b55530ec08c2039e9b20be9611c13a82102e3b"
@@ -393,7 +393,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "de314b63f8f84fd9c9e722023b83ef3c2850e572c601cca853c7eaea1772e5fa"
+    "readme": "0e52ba47b52eceac7eb3d1ece9d0da73c82a565412dc22dea3c5ce32c543b3ba"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"

@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`check_publisher` checks that a domain's publisher, the author of its manifest, vouches for every record that the manifest does not cover"
+}

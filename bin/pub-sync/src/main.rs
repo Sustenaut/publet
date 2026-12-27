@@ -8,9 +8,9 @@
 //!
 //! Nothing is stored until what arrived, with what is held, is known to be the
 //! domain: giving the membership root each record declares, with every member
-//! there and nothing else (`publet_net::sync`). A genesis signed by
-//! another key than the publisher's is refused. A record that nobody signed is
-//! a warning, and so is another key after such records.
+//! there and nothing else (`publet_net::sync`). A record that the domain's
+//! manifest does not cover is refused unless the author of the manifest signed
+//! it or a later one. An unsigned record that is taken in is a warning.
 
 use std::process::ExitCode;
 

@@ -3,7 +3,8 @@
 #![allow(clippy::unwrap_used)]
 
 use publet_algorithms::membership::Membership;
-use publet_core::{Cid, HashAlg, Object, cbor::Value};
+use publet_core::{Cid, HashAlg, Object, SigAlg, cbor::Value, sign, verifying_key};
+use publet_domain::PURPOSE;
 use publet_net::{Client, Refusal, SyncError, Synced, sync, wire};
 use publet_store::Store;
 
@@ -11,9 +12,25 @@ fn text(value: &(impl ToString + ?Sized)) -> Value {
     Value::Text(value.to_string())
 }
 
+const SEED: [u8; 32] = [7; 32];
+
+/// Alice's key, whose author is the public key in it.
+fn key() -> Vec<u8> {
+    let public = verifying_key(SigAlg::DEFAULT, &SEED).unwrap();
+    let fields = vec![
+        ("alg", text(SigAlg::DEFAULT.id())),
+        ("pubkey", Value::Bytes(public.clone())),
+        ("principal", text("human")),
+    ];
+    object_by(&Cid::of(&public, HashAlg::DEFAULT), "key", fields)
+}
+
 fn object(kind: &str, fields: Vec<(&str, Value)>) -> Vec<u8> {
-    let author = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
-    let mut builder = Object::builder(kind, &author).created("2026-10-05T00:00:00Z");
+    object_by(&Cid::of(&key(), HashAlg::DEFAULT), kind, fields)
+}
+
+fn object_by(author: &Cid, kind: &str, fields: Vec<(&str, Value)>) -> Vec<u8> {
+    let mut builder = Object::builder(kind, &author.to_string()).created("2026-10-05T00:00:00Z");
     for (field, value) in fields {
         builder = builder.field(field, value);
     }
@@ -36,8 +53,8 @@ fn root(members: &[Cid]) -> Cid {
     Cid::from_digest(HashAlg::Sha2_256, &root).unwrap()
 }
 
-/// A domain of three claims and two later generations of one claim each: its
-/// name, and everything a peer sends of it.
+/// A domain of three claims and two later generations of one claim each, the
+/// last of them signed: its name, and everything a peer sends of it.
 fn domain() -> (Cid, Vec<Vec<u8>>) {
     let claims: Vec<Vec<u8>> = (0..5).map(claim).collect();
     let members: Vec<Cid> = claims
@@ -69,7 +86,21 @@ fn domain() -> (Cid, Vec<Vec<u8>>) {
         parent = Some(Cid::of(&record, HashAlg::Sha2_256));
         sent.push(record);
     }
+    let last = sent.last().unwrap();
+    let signature = object(
+        "sig",
+        vec![
+            ("target", text(&parent.unwrap())),
+            ("alg", text(SigAlg::DEFAULT.id())),
+            (
+                "value",
+                Value::Bytes(sign(SigAlg::DEFAULT, &SEED, PURPOSE, last).unwrap()),
+            ),
+            ("purpose", text(PURPOSE)),
+        ],
+    );
     sent.extend(claims);
+    sent.extend([key(), signature]);
     (name, sent)
 }
 

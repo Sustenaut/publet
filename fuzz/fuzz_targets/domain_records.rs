@@ -4,7 +4,8 @@
 //! They arrive from any peer. Reading one must never panic, and a history
 //! that is accepted must begin at its genesis, have no gap, and end at the
 //! root its last record declares. No signature here is by a key, so a record
-//! that carries one must be refused as forged.
+//! that carries one must be refused as forged, and one after those that the
+//! manifest covers as vouched for by nobody.
 #![no_main]
 
 use std::collections::BTreeMap;
@@ -14,8 +15,8 @@ use libfuzzer_sys::fuzz_target;
 use publet_core::cbor::{Value, decode};
 use publet_core::{Cid, HashAlg, Object};
 use publet_domain::{
-    Generation, Manifest, PURPOSE, SignatureError, Witness, check_records, records_of, replay,
-    signature_graph,
+    Generation, Manifest, PURPOSE, SignatureError, Witness, check_publisher, check_records,
+    records_of, replay, signature_graph,
 };
 
 /// Record-shaped input, so the fuzzer reaches the rules rather than spending
@@ -170,9 +171,21 @@ fuzz_target!(|input: Input| {
     }
     assert!(records_of(&objects, &name(1)).len() <= chain.len());
 
-    let Some((_, last)) = records.last() else {
+    let (Some((_, first)), Some((_, last))) = (records.first(), records.last()) else {
         return;
     };
+    // A manifest that names the first root covers the first record alone.
+    let vouched = check_publisher(
+        &signature_graph(&objects),
+        &name(0),
+        &first.snapshot,
+        &records,
+    );
+    assert_eq!(
+        vouched.is_ok(),
+        records.len() == 1,
+        "a record that nobody vouches for was accepted: {vouched:?}"
+    );
     if let Ok(result) = replay(&records, &last.snapshot) {
         assert!(
             (0u64..).zip(&records).all(|(n, (_, r))| r.index == n),

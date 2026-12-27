@@ -46,7 +46,9 @@ without telling anyone what, and find everything that refers to an object.
 * [`replay`] follows a history from its first record, and [`apply`] continues
   one from a membership already held. Both compute each root they accept, so
   the peer that sent the records need not be trusted.
-* [`check_records`] checks that the domain's publisher signed the records, in
+* [`check_publisher`] checks that the author of the domain's manifest vouches
+  for each record that the manifest does not cover.
+* [`check_records`] checks that one publisher signed the records, in
   a graph that [`signature_graph`] makes from the objects held.
 * [`Witness`] is what an observer saw of a domain, and [`detect_split_views`]
   finds a publisher that showed different histories to different observers.
@@ -165,8 +167,8 @@ pub use delta::{DeltaError, apply, checkpoints, fetches_required, hex, replay};
 pub use generation::{Generation, GenerationError, Removal, RemovalCause};
 pub use manifest::{Manifest, ManifestError, check_depends_closure, check_equivalence_closure};
 pub use signature::{
-    PURPOSE, RecordSignature, SignatureError, check_records, record_signature, records_of,
-    signature_graph, unsigned_accepted,
+    PURPOSE, RecordSignature, SignatureError, check_publisher, check_records, record_signature,
+    records_of, signature_graph, unsigned_accepted,
 };
 pub use witness::{SplitView, Witness, detect_split_views};
 

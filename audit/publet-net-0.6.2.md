@@ -3,15 +3,15 @@ package: publet-net
 version: 0.6.2
 standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
-date: 2026-12-26
+date: 2026-12-27
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 3304291e0bbe0b49f1cbb91a5e444a8cad689903
+commit: 37cddd9d4792070ae4ec9903323555a2ce2258b4
 last-release: none
 ---
 
 # Quality audit: publet-net 0.6.2
 
-Prepared by `pubrules audit prepare` at `3304291` plus uncommitted changes, against the Rust crate standard named above. publet-net is a library. 0.6.2 is the version to release (`pubrel next --package publet-net`), after no earlier release.
+Prepared by `pubrules audit prepare` at `37cddd9`, against the Rust crate standard named above. publet-net is a library. 0.6.2 is the version to release (`pubrel next --package publet-net`), after no earlier release.
 
 The header says "last-release: none", but crates.io has publet-net 0.6.1, released with the rest of the publet family. 0.6.2 is its first release under its own version.
 
@@ -19,7 +19,9 @@ Every rule a machine can decide was decided by `pubrules audit prepare`. The 20 
 
 What this release adds is `sync`, which copies a domain from a peer and stores nothing unless it is whole, and the documentation, tests and fuzzing that the other published crates have.
 
-Reading it for this audit, and the review of the audit, found five faults, which the pull request with this report fixes. The server answered whether an object is in a domain from the manifest's set, so an object added later was "absent" and one removed later "present". It wrote a malformed member into the JSON of that answer as it came, where its documentation promises a 400. The crate's page, and `sync`'s module, said that the publisher signed what a client takes in, though records that nobody signed are taken in with a warning. A first copy took whichever key signed first for the publisher, so a peer could sign the whole history with its own key: the genesis's signer must now be the author of the domain's manifest, or continue it. Another key after unsigned records is a warning. And a node did not send the rotations of a key, so a client refused a domain whose publisher had rotated its key.
+Reading it for this audit, and the review of the audit, found five faults, which Sustenaut/publet#216 fixed. The server answered whether an object is in a domain from the manifest's set, so an object added later was "absent" and one removed later "present". It wrote a malformed member into the JSON of that answer as it came, where its documentation promises a 400. The crate's page, and `sync`'s module, said that the publisher signed what a client takes in, though records that nobody signed are taken in with a warning. A first copy took whichever key signed first for the publisher, so a peer could sign the whole history with its own key. And a node did not send the rotations of a key, so a client refused a domain whose publisher had rotated its key.
+
+That pull request still took in unsigned records, and another key after them, with a warning. The one with this report closes that: a record that the domain's manifest does not cover needs the signature of the manifest's author, or of a key that continues it, on itself or on a later record.
 
 ## Blocks a release
 
@@ -36,7 +38,7 @@ None.
 3. **§2.7 `usize` for a length from a peer** (`crates/publet-net/src/wire.rs`). `WireError::FrameTooLarge::size` is a `usize`. The length is a `u32` in the stream, so no value is lost on a 32-bit machine. A `u32` would say so, and is a breaking change.
 4. **§3.4 `// covers:` comments** (`crates/publet-net/tests/sync.rs`, `tests/tampering.rs`). The asynchronous tests have none, because the pinned pubrules does not count asynchronous functions. Sustenaut/pubrules#474 fixes that, and the comments follow when publet moves to it.
 5. **§4.1 the checks of `sync` as a whole** (`crates/publet-net/src/sync.rs`). Each parser they call is fuzzed. What puts the results together is tested by example, not fuzzed.
-6. **A first copy with signatures left out** (`crates/publet-net/src/sync.rs`). Section 14.1.1 accepts unsigned records before the first signed one, so a peer can leave signatures out, and `Synced::warnings` is the only sign. A client cannot yet ask that they be refused.
+6. **The newest records can be left out** (`crates/publet-net/src/sync.rs`). A peer that sends a domain up to an older generation is believed, unless the caller names the generation it wants. Section 14.1.2 has witnesses for this, and `sync` consults none.
 
 ## Judged rules
 
@@ -53,7 +55,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 1.2 review -->
 ### §1.2 Overview
 
-Verdict: Met. `sync`, `Client`, `Node`, `router` and `wire` are each linked, with what they check and what they leave to `sync`. The invariant of `sync` is stated, with whose key must have signed the genesis and what it does about unsigned records.
+Verdict: Met. `sync`, `Client`, `Node`, `router` and `wire` are each linked, with what they check and what they leave to `sync`. The invariant of `sync` is stated, with which records need the publisher's signature and what it does about unsigned ones.
 
 The standard, section 1. Crate documentation, in `lib.rs`: **Overview:** the main types and functions, each linked, and the invariants they keep. A table works well for a crate of modules.
 
@@ -125,7 +127,7 @@ What the machine found:
 - `crates/publet-net/src/client.rs:630`: `Client::offer`'s example hides 9 setup line(s), from `# /// Serves a store on a free port, and returns its address.`
 - `crates/publet-net/src/server.rs:40`: `Node::new`'s example hides 2 setup line(s), from `# let dir = tempfile::tempdir()?;`
 - `crates/publet-net/src/server.rs:80`: `router`'s example hides 3 setup line(s), from `# async fn main() -> Result<(), Box<dyn std::error::Error>> {`
-- `crates/publet-net/src/sync.rs:158`: `sync`'s example hides 39 setup line(s), from `# /// Stores a domain with one claim, and returns its name and the cla`
+- `crates/publet-net/src/sync.rs:143`: `sync`'s example hides 39 setup line(s), from `# /// Stores a domain with one claim, and returns its name and the cla`
 <!-- /rule -->
 
 <!-- rule 2.3 review -->
@@ -223,7 +225,7 @@ What the machine found:
 <!-- rule 4.1 review -->
 ### §4.1 Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a cargo-fuzz target in `fuzz/`
 
-Verdict: Met. `wire_unpack` reads a stream and asserts that an accepted one packs to the same bytes. What the stream holds goes to `Object::parse`, `Generation::from_object`, `Manifest::from_object`, `replay` and `check_records`, which `object_parse` and `domain_records` fuzz. Checkpoints and the declared set are lines, and one that is not a number is passed over. The server reads identifiers with `Cid`, which `cid_parse` fuzzes, and integers. The checks that join these are in private functions (see Worth considering).
+Verdict: Met. `wire_unpack` reads a stream and asserts that an accepted one packs to the same bytes. What the stream holds goes to `Object::parse`, `Generation::from_object`, `Manifest::from_object`, `replay`, `check_records` and `check_publisher`, which `object_parse` and `domain_records` fuzz. Checkpoints and the declared set are lines, and one that is not a number is passed over. The server reads identifiers with `Cid`, which `cid_parse` fuzzes, and integers. The checks that join these are in private functions (see Worth considering).
 
 The standard, section 4. Untrusted input: Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a **cargo-fuzz target** in `fuzz/`.
 
@@ -286,12 +288,12 @@ Verdict: Met. The sentences are plain, and each states one thing. The semicolon 
 The standard, section 10. Writing: Plain, specific sentences. Say what something does and why. No marketing, no "simply" or "just", no claims nobody checked. - One idea per sentence. If a sentence needs a semicolon to carry two, split it. - Name things exactly: the type, the function, the RFC section. - Never describe something that is planned as done.
 
 What the machine found:
-- `crates/publet-net/src/sync.rs:16`: two ideas joined by a semicolon
+- `crates/publet-net/src/sync.rs:17`: two ideas joined by a semicolon
 <!-- /rule -->
 
 ## Sections met
 
-- **RS-PKG-01, `make publish-check`: met once publet-domain 0.6.2 is on crates.io.** The prepare for this version found `cargo publish --dry-run -p publet-net` failing, because crates.io has publet-domain only up to 0.6.1 and this crate calls `replay`, which 0.6.2 adds. Packaged together, as in `cargo publish --dry-run --locked -p publet-domain -p publet-net`, both build, publet-net against the package of publet-domain and not against the workspace. The release cuts publet-domain first. Publish it before publet-net.
+- **RS-PKG-01, `make publish-check`: met once publet-domain 0.6.2 is on crates.io.** The prepare for this version found `cargo publish --dry-run -p publet-net` failing, because crates.io has publet-domain only up to 0.6.1 and this crate calls `replay` and `check_publisher`, which 0.6.2 adds. Packaged together, as in `cargo publish --dry-run --locked -p publet-domain -p publet-net`, both build, publet-net against the package of publet-domain and not against the workspace. The release cuts publet-domain first. Publish it before publet-net.
 - **§1, features:** the Crate features section names every feature Cargo.toml declares.
 - **§1, MSRV:** the section states 1.98 and the policy.
 - **§1, versioning:** Cargo's convention, and the API checked by cargo-semver-checks, as release.json sets.
@@ -312,7 +314,7 @@ What the machine found:
 | `cargo test --doc -p publet-net` | pass (16 doctests) |
 | crates.io: the newest release of each Related crates row | 2 asked: 0 newer |
 | docs.rs build | packaging fails |
-| `cargo publish --dry-run --locked -p publet-net` (with --allow-dirty: the tree has uncommitted changes) | fails |
+| `cargo publish --dry-run --locked -p publet-net` | fails |
 | `cargo +1.98 check --locked -p publet-net` (MSRV) | pass |
 | `make doc-coverage-check` (whole repository) | pass |
 | `make vectors-check` (whole repository) | pass |
@@ -333,7 +335,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "3304291e0bbe0b49f1cbb91a5e444a8cad689903",
+ "commit": "37cddd9d4792070ae4ec9903323555a2ce2258b4",
  "files": {
   "each:docs": {
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319",
@@ -347,9 +349,9 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "each:sources": {
    "crates/publet-net/src/client.rs": "a9d7b22a9fdc0720f3884e1193f0cef02092fe901cb08499fd1e894ea8ff90dc",
-   "crates/publet-net/src/lib.rs": "454d91da0e24c278ee65c8402af7b3bc603ad48c6dfb554b5a6ad47236003bc0",
+   "crates/publet-net/src/lib.rs": "70f7fb6a0b00474816cc53f0b6b7a39da6c373ce4f1d86826c1371a483e82a9f",
    "crates/publet-net/src/server.rs": "1f78dffdccbf5205a49739d626be788b41922a2e6e97d62d57b66e0229d2d16c",
-   "crates/publet-net/src/sync.rs": "75e2e0ae9cae5556eb5eb74884103da262efd3f44ce1b738976747dcdbbe76af",
+   "crates/publet-net/src/sync.rs": "a0e1abb12dcec74a77b870f13938b2894163751e9bed0cadc1998b74803f9fe5",
    "crates/publet-net/src/wire.rs": "f5a657b7070673308c42ab32b85207ec8bc3ff5a0d82a3b394e19450c86e2420"
   }
  },
@@ -357,35 +359,35 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
  "rules": {
   "1.1": {
    "parts": {
-    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
+    "crate-docs": "924619321ab7c14d12169a9f659d675828f644a4a544a7218a1ed306b27aaf3d"
    },
    "status": "judged",
    "text": "30cc041162470a359b198d701dd3aa28420347da206fd415c8967e1088966d3f"
   },
   "1.2": {
    "parts": {
-    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
+    "crate-docs": "924619321ab7c14d12169a9f659d675828f644a4a544a7218a1ed306b27aaf3d"
    },
    "status": "judged",
    "text": "cddcb43582fd8411f5c0e662a089f2d8bea32f8e941b898e533d61b4f0ab86e1"
   },
   "1.3": {
    "parts": {
-    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
+    "crate-docs": "924619321ab7c14d12169a9f659d675828f644a4a544a7218a1ed306b27aaf3d"
    },
    "status": "judged",
    "text": "f6019b988d7e79ae7a4516440550adbde3ecf5aad35112dec0f292677954c9a6"
   },
   "1.4": {
    "parts": {
-    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
+    "crate-docs": "924619321ab7c14d12169a9f659d675828f644a4a544a7218a1ed306b27aaf3d"
    },
    "status": "judged",
    "text": "edaba4667e35e2984ee6b555eaf4043a0322d43f5000ee3e8cd1e2fba8a047be"
   },
   "1.5": {
    "parts": {
-    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70"
+    "crate-docs": "924619321ab7c14d12169a9f659d675828f644a4a544a7218a1ed306b27aaf3d"
    },
    "status": "judged",
    "text": "cc05f17216f008bc1e3867682f9471758f9eb53b00112403142d1ad8bb7103fd"
@@ -431,7 +433,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "09669bd278bb645ea5d6c9be9586a771519e26994dbd87e80614685443798385"
+    "tests": "40cd2355bf65f8bd933af4b9ac187ce3b9d133465ffc59510c553e826ee14886"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -446,7 +448,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "aca5132db5c7e08c37ed37f1415b3c91ecd734faa2359884f522254b3760dcac",
-    "tests": "09669bd278bb645ea5d6c9be9586a771519e26994dbd87e80614685443798385"
+    "tests": "40cd2355bf65f8bd933af4b9ac187ce3b9d133465ffc59510c553e826ee14886"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -458,7 +460,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "4.1": {
    "parts": {
-    "fuzz": "325a2d6daca5c6fd312200cbc987542a7b0a45c1b1ced9d792d19d0c5c409d34"
+    "fuzz": "1ce5051294ef9e0cc3850e9708b3943a0005680bf2ff103f130783bf5dbf6cd9"
    },
    "status": "judged",
    "text": "651367403b232fa539376a23d8b55530ec08c2039e9b20be9611c13a82102e3b"
@@ -473,7 +475,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "5.5": {
    "parts": {
-    "crate-docs": "4b7802b49b3bccce541674481af91bad4775f2ee3facf84ee0dea9ae4238bd70",
+    "crate-docs": "924619321ab7c14d12169a9f659d675828f644a4a544a7218a1ed306b27aaf3d",
     "readme": "364de084d7d76b4e72e964dfed0be140940abba494e1fe9e889d7fd74bf2a054"
    },
    "status": "judged",

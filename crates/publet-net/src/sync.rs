@@ -8,7 +8,8 @@
 //!
 //! * no record has a signature that does not verify, or is unsigned after one
 //!   that is signed, or is signed by a key that does not continue the last;
-//! * the key that signed the genesis is the author of the domain's manifest, or
+//! * each record after the membership that the domain's manifest names is
+//!   signed, or a later one is, by the author of the manifest or a key that
 //!   continues it;
 //! * each record follows the one before it, and the changes it states give
 //!   the membership root it declares;
@@ -24,9 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use publet_algorithms::membership::Membership;
 use publet_core::{Cid, HashAlg, Object, cbor::Value};
-use publet_domain::{
-    DeltaError, Generation, GenerationError, Manifest, RecordSignature, SignatureError,
-};
+use publet_domain::{DeltaError, Generation, GenerationError, Manifest, SignatureError};
 use publet_store::{Store, StoreError};
 use thiserror::Error;
 
@@ -46,9 +45,7 @@ pub struct Synced {
     /// How many members the domain has.
     pub members: usize,
     /// What a reader should know about the records: each one that nobody
-    /// signed, and a first signature by a key that does not continue the
-    /// author of the domain's manifest. A peer can leave signatures out of a
-    /// first copy, and this is then the only sign of it.
+    /// signed. The domain's manifest covers it, or a later signature does.
     pub warnings: Vec<String>,
 }
 
@@ -71,21 +68,9 @@ pub enum SyncError {
 #[derive(Debug, Error, PartialEq, Eq, Clone)]
 #[non_exhaustive]
 pub enum Refusal {
-    /// A record's signature does not hold.
+    /// A record's signature does not hold, or a record needs one and has none.
     #[error(transparent)]
     Signature(#[from] SignatureError),
-    /// The genesis is signed by a key that is not the author of the domain's
-    /// manifest, and does not continue it (Section 10.5).
-    #[error(
-        "the genesis is signed by {found}, which does not continue {publisher}, the author of \
-         the domain's manifest"
-    )]
-    NotThePublisher {
-        /// The author of the manifest.
-        publisher: String,
-        /// The key that signed the genesis.
-        found: String,
-    },
     /// The records do not make one history of the domain.
     #[error(transparent)]
     History(#[from] DeltaError),
@@ -391,18 +376,10 @@ fn check(
     account_for(&history, signatures, others, held, &mut objects)?;
 
     let graph = publet_domain::signature_graph(&held.signing);
-    let chain: Vec<Cid> = history.into_iter().map(|(cid, _)| cid).collect();
-    let mut warnings = publet_domain::check_records(&graph, &chain).map_err(Refusal::from)?;
-    let first_signed = chain
-        .iter()
-        .find(|record| publet_domain::record_signature(&graph, record) == RecordSignature::Signed)
-        .and_then(|record| Some((record.clone(), graph.object(record)?.author().clone())));
-    warnings.extend(check_publisher(
-        &publisher,
-        first_signed.as_ref(),
-        chain.first(),
-        |signer| graph.continues_key(&publisher, signer),
-    )?);
+    let chain: Vec<Cid> = history.iter().map(|(cid, _)| cid.clone()).collect();
+    let warnings = publet_domain::check_records(&graph, &chain).map_err(Refusal::from)?;
+    publet_domain::check_publisher(&graph, &publisher, &snapshot, &history)
+        .map_err(Refusal::from)?;
 
     all_members_there(store, &membership, &objects)?;
     Ok(Checked {
@@ -493,37 +470,6 @@ fn all_members_there(
         .into());
     }
     Ok(())
-}
-
-/// Whether the first key that signed a record is the domain's publisher: the
-/// author of its manifest, which the domain's identifier commits to, or a key
-/// that `continues` it. `first_signed` is the first signed record and its key.
-///
-/// A genesis signed by any other is refused. After unsigned records, another
-/// key is a warning: a domain whose publisher had no key yet names an author
-/// that no key can continue, and its records are signed from when it had one.
-fn check_publisher(
-    publisher: &Cid,
-    first_signed: Option<&(Cid, Cid)>,
-    genesis: Option<&Cid>,
-    continues: impl Fn(&Cid) -> bool,
-) -> Result<Option<String>, Refusal> {
-    let Some((record, signer)) = first_signed else {
-        return Ok(None);
-    };
-    if continues(signer) {
-        return Ok(None);
-    }
-    if genesis == Some(record) {
-        return Err(Refusal::NotThePublisher {
-            publisher: publisher.to_string(),
-            found: signer.to_string(),
-        });
-    }
-    Ok(Some(format!(
-        "the first signed record ({record}) is signed by {signer}, and nothing shows that this \
-         key continues {publisher}, the author of the domain's manifest"
-    )))
 }
 
 /// The keys that `signers` took over from, directly or not: each key that
