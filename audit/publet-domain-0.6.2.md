@@ -3,25 +3,23 @@ package: publet-domain
 version: 0.6.2
 standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
-date: 2026-12-26
+date: 2026-12-27
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 3304291e0bbe0b49f1cbb91a5e444a8cad689903
+commit: 0e041fe92806ecae09ea7a6f8ede428515f02548
 last-release: none
 ---
 
 # Quality audit: publet-domain 0.6.2
 
-Prepared by `pubrules audit prepare` at `d63208e`, against the Rust crate standard named above. publet-domain is a library. 0.6.2 is the version to release (`pubrel next --package publet-domain`), after no earlier release.
+Prepared by `pubrules audit prepare` at `0e041fe`, against the Rust crate standard named above. publet-domain is a library. 0.6.2 is the version to release (`pubrel next --package publet-domain`), after no earlier release.
 
 The header says "last-release: none", but crates.io has publet-domain 0.6.1, released with the rest of the publet family. 0.6.2 is its first release under its own version.
 
 Every rule a machine can decide was decided by `pubrules audit prepare`. The 18 rules that need judgement were then judged by Claude, reading the whole of the crate's `src/`, `tests/`, README and `TESTING.md`, `SECURITY.md` and `fuzz/fuzz_targets/domain_records.rs`.
 
-What this release adds is `replay`, which follows a history from its genesis and ties it to the domain's manifest, and the documentation, tests and fuzzing that the other published crates have.
+What this release adds is `replay`, which follows a history from its genesis and ties it to the domain's manifest, `check_publisher`, which refuses a record that the manifest does not cover and its author did not vouch for, and the documentation, tests and fuzzing that the other published crates have.
 
 When first judged, five things fell short, and all are fixed in Sustenaut/publet#211: an index at the end of `u64` overflowed in `Generation::follows` and `apply` (a debug build panicked, and a release build took generation 0 for the next), four `# Errors` sections claimed more than the code checks, no function stated its cost, the fuzz target did not reach the signature checks, and manifests, closures, witnesses and `records_of` had no test but their examples.
-
-The tree is recorded again after the audits of publet-net, pub-serve, pub-sync and publet-cli. What changed is tests of publet-net, and the steps and one feature of `pub-sync`. The two verdicts that depend on the workspace's tests, §3.1 and §3.3, stand: neither adds a source or an implementation of what this crate computes.
 
 ## Blocks a release
 
@@ -67,18 +65,18 @@ Verdict: Met. The list links Examples, Why this crate?, Related crates, Crate fe
 The standard, section 1. Crate documentation, in `lib.rs`: **A map of the rest of the page**, with links to its sections.
 
 What the machine found:
-- `crates/publet-domain/src/lib.rs:59`: 5 line(s) link to sections of the page before Examples: does the map cover the page?
+- `crates/publet-domain/src/lib.rs:61`: 5 line(s) link to sections of the page before Examples: does the map cover the page?
 <!-- /rule -->
 
 <!-- rule 1.4 review -->
 ### §1.4 Examples
 
-Verdict: Met. The crate page shows a declared removal and how many records a reader far behind fetches. The failures are in the items' own examples, which run too: an unaccounted removal, a hidden one, a skipped index, a left-out addition, another domain's history, a missing genesis, a domain over its bound, a missing dependency, a missing translation, a signature that stops, and a split view.
+Verdict: Met. The crate page shows a declared removal and how many records a reader far behind fetches. The failures are in the items' own examples, which run too: an unaccounted removal, a hidden one, a skipped index, a left-out addition, another domain's history, a missing genesis, a domain over its bound, a missing dependency, a missing translation, a signature that stops, a later record that nobody signed, and a split view.
 
 The standard, section 1. Crate documentation, in `lib.rs`: **Examples:** a cookbook of `## Example: <what it does>` blocks. They show edge cases and failures, not only the happy path: a rejected input, a boundary, a cycle, saturation.
 
 What the machine found:
-- `crates/publet-domain/src/lib.rs:70`: the Examples section
+- `crates/publet-domain/src/lib.rs:72`: the Examples section
 <!-- /rule -->
 
 <!-- rule 1.5 review -->
@@ -89,7 +87,7 @@ Verdict: Met. It says concretely what a Merkle root alone leaves out: what chang
 The standard, section 1. Crate documentation, in `lib.rs`: **Why this crate?** What it does that a general-purpose crate would get wrong for this use. Say why, concretely.
 
 What the machine found:
-- `crates/publet-domain/src/lib.rs:108`: the Why this crate? section
+- `crates/publet-domain/src/lib.rs:110`: the Why this crate? section
 <!-- /rule -->
 
 <!-- rule 1.6 review -->
@@ -100,9 +98,9 @@ Verdict: Met. The claims are about what each crate records, so reading is the ch
 The standard, section 1. Crate documentation, in `lib.rs`: **Related crates:** a table of crates doing similar jobs. Give the version checked and why this crate takes another approach. Every claim rests on a check that was actually run: an input tried, a root compared. A crate adopted rather than reimplemented is named too, as something this one builds on.
 
 What the machine found:
-- `crates/publet-domain/src/lib.rs:120`: the Related crates section
-- `crates/publet-domain/src/lib.rs:127`: `tough` 0.24.1; not a dependency; crates.io: 0.24.1: is the claim checked by a run?
-- `crates/publet-domain/src/lib.rs:128`: `ct-merkle` 0.3.0; Cargo.lock: 0.3.0; crates.io: 0.3.0: is the claim checked by a run?
+- `crates/publet-domain/src/lib.rs:122`: the Related crates section
+- `crates/publet-domain/src/lib.rs:129`: `tough` 0.24.1; not a dependency; crates.io: 0.24.1: is the claim checked by a run?
+- `crates/publet-domain/src/lib.rs:130`: `ct-merkle` 0.3.0; Cargo.lock: 0.3.0; crates.io: 0.3.0: is the claim checked by a run?
 <!-- /rule -->
 
 <!-- rule 2.3 review -->
@@ -128,7 +126,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 2.5 review -->
 ### §2.5 Domain sections where they matter
 
-Verdict: Met. `replay`, `apply`, `check_depends_closure` and `check_equivalence_closure` state their cost, and it matches their loops: `replay` copies the membership and computes a root for every record. The others make one pass over their input. No result depends on the platform: sets are `BTreeSet`s, and there is no float.
+Verdict: Met. `replay`, `apply`, `check_depends_closure` and `check_equivalence_closure` state their cost, and it matches their loops: `replay` copies the membership and computes a root for every record. The others make one pass over their input, `check_publisher` over the records it is given. No result depends on the platform: sets are `BTreeSet`s, and there is no float.
 
 The standard, section 2. Item documentation: Domain sections where they matter: `# Complexity` for traversals and proofs, `# Platform behavior` when results could differ.
 
@@ -189,18 +187,18 @@ The standard, section 3. Tests, and showing how each item is tested: **Every tes
 To judge: is the claim true?
 
 What the machine found:
-- `crates/publet-domain/src/signature.rs:417`: // covers: check_records, record_signature, signature_graph
-- `crates/publet-domain/src/signature.rs:440`: // covers: check_records, unsigned_accepted
-- `crates/publet-domain/src/signature.rs:458`: // covers: check_records, record_signature
-- `crates/publet-domain/src/signature.rs:481`: // covers: check_records
-- `crates/publet-domain/tests/domain.rs:62`: // covers: Generation::from_object
-- 27 `// covers:` comments in all; spot-check that each test exercises what it claims
+- `crates/publet-domain/src/signature.rs:566`: // covers: check_records, record_signature, signature_graph
+- `crates/publet-domain/src/signature.rs:589`: // covers: check_records, unsigned_accepted
+- `crates/publet-domain/src/signature.rs:607`: // covers: check_records, record_signature
+- `crates/publet-domain/src/signature.rs:630`: // covers: check_records
+- `crates/publet-domain/src/signature.rs:684`: // covers: check_publisher
+- 29 `// covers:` comments in all; spot-check that each test exercises what it claims
 <!-- /rule -->
 
 <!-- rule 4.1 review -->
 ### §4.1 Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a cargo-fuzz target in `fuzz/`
 
-Verdict: Met. `domain_records` reads generation records, manifests and witnesses, replays the records, and calls `signature_graph`, `check_records` and `records_of`. It asserts that an accepted history has no gap and ends at the declared root, and that a signature by nobody is refused. The closure checks take a graph the caller already built, whose objects `object_parse` covers.
+Verdict: Met. `domain_records` reads generation records, manifests and witnesses, replays the records, and calls `signature_graph`, `check_records`, `check_publisher` and `records_of`. It asserts that an accepted history has no gap and ends at the declared root, that a signature by nobody is refused, and that a record nobody vouches for is. The closure checks take a graph the caller already built, whose objects `object_parse` covers.
 
 The standard, section 4. Untrusted input: Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a **cargo-fuzz target** in `fuzz/`.
 
@@ -271,10 +269,10 @@ The machine found nothing to check here: read the code and docs.
 
 | Check | Result |
 |---|---|
-| public items read (pubrules) | 30 items, 19 functions, 0 hidden setup line(s) |
+| public items read (pubrules) | 31 items, 20 functions, 0 hidden setup line(s) |
 | `cargo doc -p publet-domain --no-deps` | pass |
 | `cargo clippy -p publet-domain --all-targets` | pass |
-| `cargo test --doc -p publet-domain` | pass (23 doctests) |
+| `cargo test --doc -p publet-domain` | pass (24 doctests) |
 | crates.io: the newest release of each Related crates row | 2 asked: 0 newer |
 | docs.rs build: packaged crate, `cargo +nightly doc --no-deps --all-features` with `--cfg docsrs -Z unstable-options --generate-link-to-definition -D warnings` | pass, no warnings |
 | `cargo publish --dry-run --locked -p publet-domain` | pass |
@@ -295,7 +293,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "3304291e0bbe0b49f1cbb91a5e444a8cad689903",
+ "commit": "0e041fe92806ecae09ea7a6f8ede428515f02548",
  "files": {
   "each:docs": {
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319",
@@ -310,9 +308,9 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "each:sources": {
    "crates/publet-domain/src/delta.rs": "34022ff8fa98005e9cfcfe4eeaa30072bf02643aeacc149d9967f7eb577bb096",
    "crates/publet-domain/src/generation.rs": "2754b25920441fdcfce42981dbd5b6ff1c816e47ce9d57510e738f02eeed01d1",
-   "crates/publet-domain/src/lib.rs": "4cb9962aff9ff4875b1f07cb2723a8691751d642065387d342cfb933a8dc20f8",
+   "crates/publet-domain/src/lib.rs": "0b157fd625a3df9c8f47c677434e3c2690e3ca3c1418bf30ddd959d3f7c757cd",
    "crates/publet-domain/src/manifest.rs": "1e250e056363b449473ed813c64c6009f6d8751a056463d55601608d5f947980",
-   "crates/publet-domain/src/signature.rs": "46e8e98c523d3e6a5d2be8557b0d6804779c6220104450ebf8ecadfff66ccfee",
+   "crates/publet-domain/src/signature.rs": "b36a0774d0a25bb76db93392119fc72390bebf239536ad4a504182679e9573b6",
    "crates/publet-domain/src/witness.rs": "aa10d93b5c451a84c3a8dad1005986d1aa2af012e4df6c19c9fad27aad6265ae"
   }
  },
@@ -320,35 +318,35 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
  "rules": {
   "1.1": {
    "parts": {
-    "crate-docs": "0b62738ceeb9f56403e02c62188f85bb55019560abf4343be22ddb879f77aa1c"
+    "crate-docs": "c863b27c1a26a7458f58d1cb5269ccaeb80a0e311f99258a80e4e514e93eec45"
    },
    "status": "judged",
    "text": "30cc041162470a359b198d701dd3aa28420347da206fd415c8967e1088966d3f"
   },
   "1.2": {
    "parts": {
-    "crate-docs": "0b62738ceeb9f56403e02c62188f85bb55019560abf4343be22ddb879f77aa1c"
+    "crate-docs": "c863b27c1a26a7458f58d1cb5269ccaeb80a0e311f99258a80e4e514e93eec45"
    },
    "status": "judged",
    "text": "cddcb43582fd8411f5c0e662a089f2d8bea32f8e941b898e533d61b4f0ab86e1"
   },
   "1.3": {
    "parts": {
-    "crate-docs": "0b62738ceeb9f56403e02c62188f85bb55019560abf4343be22ddb879f77aa1c"
+    "crate-docs": "c863b27c1a26a7458f58d1cb5269ccaeb80a0e311f99258a80e4e514e93eec45"
    },
    "status": "judged",
    "text": "f6019b988d7e79ae7a4516440550adbde3ecf5aad35112dec0f292677954c9a6"
   },
   "1.4": {
    "parts": {
-    "crate-docs": "0b62738ceeb9f56403e02c62188f85bb55019560abf4343be22ddb879f77aa1c"
+    "crate-docs": "c863b27c1a26a7458f58d1cb5269ccaeb80a0e311f99258a80e4e514e93eec45"
    },
    "status": "judged",
    "text": "edaba4667e35e2984ee6b555eaf4043a0322d43f5000ee3e8cd1e2fba8a047be"
   },
   "1.5": {
    "parts": {
-    "crate-docs": "0b62738ceeb9f56403e02c62188f85bb55019560abf4343be22ddb879f77aa1c"
+    "crate-docs": "c863b27c1a26a7458f58d1cb5269ccaeb80a0e311f99258a80e4e514e93eec45"
    },
    "status": "judged",
    "text": "cc05f17216f008bc1e3867682f9471758f9eb53b00112403142d1ad8bb7103fd"
@@ -389,7 +387,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "8b9c7d0b5fef82fad45d08a75a132fc8fa9f6449191d56810285a10401b2b16c"
+    "tests": "45f01ccc1cf87ca7379593807d97ccc298542f7741ab429087cd1f17e2af7a74"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -404,7 +402,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "1907fd79150996326947dfa4ce6ed71ea4621bd4319e972a767d8704b42d488e",
-    "tests": "8b9c7d0b5fef82fad45d08a75a132fc8fa9f6449191d56810285a10401b2b16c"
+    "tests": "45f01ccc1cf87ca7379593807d97ccc298542f7741ab429087cd1f17e2af7a74"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -416,14 +414,14 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "4.1": {
    "parts": {
-    "fuzz": "325a2d6daca5c6fd312200cbc987542a7b0a45c1b1ced9d792d19d0c5c409d34"
+    "fuzz": "1ce5051294ef9e0cc3850e9708b3943a0005680bf2ff103f130783bf5dbf6cd9"
    },
    "status": "judged",
    "text": "651367403b232fa539376a23d8b55530ec08c2039e9b20be9611c13a82102e3b"
   },
   "5.5": {
    "parts": {
-    "crate-docs": "0b62738ceeb9f56403e02c62188f85bb55019560abf4343be22ddb879f77aa1c",
+    "crate-docs": "c863b27c1a26a7458f58d1cb5269ccaeb80a0e311f99258a80e4e514e93eec45",
     "readme": "805ce561f66641844485de2b19d46cd5d111e68b4ea103b81e7fce663dc1ab8b"
    },
    "status": "judged",

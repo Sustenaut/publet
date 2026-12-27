@@ -3,15 +3,15 @@ package: pub-serve
 version: 0.7.0
 standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
-date: 2026-12-26
+date: 2026-12-27
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 3304291e0bbe0b49f1cbb91a5e444a8cad689903
+commit: 0e041fe92806ecae09ea7a6f8ede428515f02548
 last-release: pub-serve-v0.6.2
 ---
 
 # Quality audit: pub-serve 0.7.0
 
-Prepared by `pubrules audit prepare` at `3304291` plus uncommitted changes, against the Rust crate standard named above. pub-serve is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-serve`), after `pub-serve-v0.6.2`.
+Prepared by `pubrules audit prepare` at `0e041fe` plus uncommitted changes, against the Rust crate standard named above. pub-serve is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-serve`), after `pub-serve-v0.6.2`.
 
 Every rule a machine can decide was decided by `pubrules audit prepare`. The 13 rules that need judgement were then judged by Claude for what changed since 0.6.2, and two verdicts are carried.
 
@@ -282,10 +282,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "3304291e0bbe0b49f1cbb91a5e444a8cad689903",
+ "commit": "0e041fe92806ecae09ea7a6f8ede428515f02548",
  "files": {
   "each:docs": {
-   "README.md": "2e9c4b74e360a8f259b9295451a595f4e0e4b98eeafcf2b2fda11d5647a63a24",
+   "README.md": "4841aaf08a26e1dfc776ceeee3e512159cc1623feb0411983cb2fda7a46d53a9",
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
   },
   "each:features": {
@@ -307,7 +307,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.1": {
    "parts": {
     "testdata": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "tests": "59a236651709d9d6e32103aed6d3498510af37536da19e85584cba9ee1460645"
+    "tests": "1fe4fae3e994010260bd2abdfe39d1aefc16e93f32b2f3308b2d9b6f52802287"
    },
    "status": "judged",
    "text": "035eeea65fee6f16198a13e24157401aa09d4d06b4b73d317fd8fd57baebabd0"
@@ -322,7 +322,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "3.3": {
    "parts": {
     "manifest:dev-dependencies": "de602b621975225ce108f16075ceaba8cefc28f08125acdc115e36aa3479ebbb",
-    "tests": "59a236651709d9d6e32103aed6d3498510af37536da19e85584cba9ee1460645"
+    "tests": "1fe4fae3e994010260bd2abdfe39d1aefc16e93f32b2f3308b2d9b6f52802287"
    },
    "status": "judged",
    "text": "0d68534cd0642375f3ec136c4474fc1c8af2b375092a2dd13d200467a9568be2"
@@ -334,7 +334,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "4.1": {
    "parts": {
-    "fuzz": "325a2d6daca5c6fd312200cbc987542a7b0a45c1b1ced9d792d19d0c5c409d34"
+    "fuzz": "1ce5051294ef9e0cc3850e9708b3943a0005680bf2ff103f130783bf5dbf6cd9"
    },
    "status": "judged",
    "text": "651367403b232fa539376a23d8b55530ec08c2039e9b20be9611c13a82102e3b"
@@ -342,7 +342,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "2e9c4b74e360a8f259b9295451a595f4e0e4b98eeafcf2b2fda11d5647a63a24"
+    "readme": "4841aaf08a26e1dfc776ceeee3e512159cc1623feb0411983cb2fda7a46d53a9"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
