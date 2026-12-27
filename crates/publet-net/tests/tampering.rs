@@ -123,6 +123,7 @@ async fn take_in(domain: &Cid, objects: &[Vec<u8>]) -> (Result<Synced, SyncError
     (sync(&client, &replica, domain, None).await, replica)
 }
 
+// covers: sync, Synced
 #[tokio::test]
 async fn a_whole_domain_is_stored() {
     let (domain, sent) = domain();
@@ -133,6 +134,7 @@ async fn a_whole_domain_is_stored() {
     assert_eq!(replica.cids().unwrap().len(), sent.len());
 }
 
+// covers: sync, SyncError, Refusal
 #[tokio::test]
 async fn whatever_is_left_out_is_noticed() {
     let (domain, sent) = domain();
@@ -156,6 +158,7 @@ async fn whatever_is_left_out_is_noticed() {
     }
 }
 
+// covers: sync, SyncError, Refusal
 #[tokio::test]
 async fn whatever_is_added_is_noticed() {
     let (domain, sent) = domain();
@@ -169,6 +172,7 @@ async fn whatever_is_added_is_noticed() {
     }
 }
 
+// covers: sync, Synced
 #[tokio::test]
 async fn a_checkpoint_at_the_last_index_there_is_is_only_a_number() {
     // A replica that holds the domain asks the peer how far it is. The peer

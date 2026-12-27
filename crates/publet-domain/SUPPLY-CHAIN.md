@@ -37,7 +37,7 @@ procedural macro (P): code that runs while compiling.
 | `libc` | 0.2.190 | B | audited by bytecode-alliance |  |
 | `memchr` | 2.8.3 | - | not audited (exempt) |  |
 | `pkg-config` | 0.3.34 | - | audited by mozilla |  |
-| `proc-macro2` | 1.0.107 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `proc-macro2` | 1.0.112 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `pubsign` | 0.1.1 | - | trusted publisher (schryer) | First-party: pubsign is published by the same maintainer as publet, from Sustenaut/pubsign, whose own supply chain is vetted (it trusts the same aws-lc publisher); it forbids unsafe code. 0.1.1's .cargo_vcs_info.json names commit 5a75542, the v0.1.1 tag. |
 | `quote` | 1.0.47 | B | audited by mozilla |  |
 | `r-efi` | 6.0.0 | - | not audited (exempt) |  |
@@ -54,8 +54,8 @@ procedural macro (P): code that runs while compiling.
 | `subtle` | 2.6.1 | - | audited by isrg |  |
 | `syn` | 2.0.119 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `syn` | 3.0.10 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
-| `thiserror` | 2.0.21 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
-| `thiserror-impl` | 2.0.21 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `thiserror` | 2.0.24 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `thiserror-impl` | 2.0.24 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `tinyvec` | 1.13.3 | - | audited by mozilla |  |
 | `typenum` | 1.20.1 | - | not audited (exempt) | Mozilla and Zcash published safe-to-deploy deltas 1.15.0 to 1.17.0; nothing covers 1.17.0 to this version, and no set has a full audit. Most of the crate is generated code. As of 2026-10-05. |
 | `unicode-ident` | 1.0.27 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |

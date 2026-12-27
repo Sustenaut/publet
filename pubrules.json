@@ -23,7 +23,11 @@
   "bin": "publet",
   "published": [
     "publet-core",
-    "publet-algorithms"
+    "publet-algorithms",
+    "publet-graph",
+    "publet-lint",
+    "publet-domain",
+    "publet-net"
   ],
   "protect": {
     "checks": [

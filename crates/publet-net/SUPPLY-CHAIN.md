@@ -87,7 +87,7 @@ procedural macro (P): code that runs while compiling.
 | `pin-project-lite` | 0.2.19 | - | audited by this project | Delta read by Claude, not an expert review. src/lib.rs adds compile-time checks only: a hidden marker unsafe trait GeneratedDrop with no methods (impls only for the generated pinned destructor and the () fallback), a DetectDrop/verify_drop check rejecting a handwritten Drop beside PinnedDrop, PinnedDrop refused with project_replace, and MustNotImplDrop extended to ?Sized. The runtime unsafe Pin::new_unchecked(self) in drop is unchanged apart from moving into a block. Cargo.toml changes only dev-dependencies and a clippy lint. 0.2.17 and 0.2.18 were yanked for the parsing holes 0.2.19 fixes. Base 0.2.17 is exempt, not audited. |
 | `pkg-config` | 0.3.34 | - | audited by mozilla |  |
 | `potential_utf` | 0.1.6 | - | not audited (exempt) |  |
-| `proc-macro2` | 1.0.107 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `proc-macro2` | 1.0.112 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `pubsign` | 0.1.1 | - | trusted publisher (schryer) | First-party: pubsign is published by the same maintainer as publet, from Sustenaut/pubsign, whose own supply chain is vetted (it trusts the same aws-lc publisher); it forbids unsafe code. 0.1.1's .cargo_vcs_info.json names commit 5a75542, the v0.1.1 tag. |
 | `quote` | 1.0.47 | B | audited by mozilla |  |
 | `r-efi` | 6.0.0 | - | not audited (exempt) |  |
@@ -127,9 +127,9 @@ procedural macro (P): code that runs while compiling.
 | `sync_wrapper` | 1.0.2 | - | audited by mozilla |  |
 | `synstructure` | 0.13.2 | - | audited by mozilla |  |
 | `thiserror` | 1.0.69 | B | trusted publisher (its publisher) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
-| `thiserror` | 2.0.21 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `thiserror` | 2.0.24 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `thiserror-impl` | 1.0.69 | P | trusted publisher (its publisher) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
-| `thiserror-impl` | 2.0.21 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `thiserror-impl` | 2.0.24 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `tinystr` | 0.8.4 | - | not audited (exempt) |  |
 | `tinyvec` | 1.13.3 | - | audited by mozilla |  |
 | `tokio` | 1.54.1 | - | not audited (exempt) |  |

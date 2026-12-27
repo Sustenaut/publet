@@ -91,6 +91,7 @@ async fn serve(store: Arc<Store>) -> String {
     format!("http://{addr}")
 }
 
+// covers: Client::delta, router
 #[tokio::test]
 async fn two_nodes_reach_identical_membership_roots() {
     // The acceptance criterion: one node twenty generations ahead, the
@@ -127,8 +128,9 @@ async fn two_nodes_reach_identical_membership_roots() {
     assert_eq!(replica_members.len(), 20);
 }
 
+// covers: Client::object, ClientError
 #[tokio::test]
-async fn a_peer_returning_the_wrong_object_is_rejected() {
+async fn an_object_the_peer_does_not_hold_is_a_404() {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open(&dir.path().join("s.redb")).unwrap());
     let (_, honest) = claim(1);
@@ -152,24 +154,30 @@ async fn a_peer_returning_the_wrong_object_is_rejected() {
     assert_eq!(bytes, honest);
 }
 
+// covers: Client::object, ClientError
 #[tokio::test]
-async fn the_client_verifies_bytes_against_the_identifier_requested() {
-    // A peer that serves the wrong object must be caught by the client, not
-    // discovered later. Simulated by storing bytes under their own
-    // identifier and then asking for a different one.
-    let dir = tempfile::tempdir().unwrap();
-    let store = Arc::new(Store::open(&dir.path().join("s.redb")).unwrap());
-    let (cid, bytes) = claim(1);
-    store.put(&cid, &bytes).unwrap();
+async fn other_bytes_than_those_asked_for_are_refused() {
+    // The peer answers every request with an honest object, whichever was
+    // asked for.
+    let ((asked, _), (served, bytes)) = (claim(1), claim(2));
+    let app = axum::Router::new().fallback(move || async move { bytes });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
 
-    let base = serve(Arc::clone(&store)).await;
     let client = Client::new(&base).unwrap();
-
-    // The identifier the client asks for is the one it checks against.
-    let fetched = client.object(&cid).await.unwrap();
-    assert!(cid.verifies(&fetched));
+    let fetched = client.object(&asked).await;
+    assert!(
+        matches!(
+            &fetched,
+            Err(ClientError::WrongObject { requested, actual })
+                if *requested == asked.to_string() && *actual == served.to_string()
+        ),
+        "{fetched:?}"
+    );
 }
 
+// covers: Client::delta, Client::checkpoints
 #[tokio::test]
 async fn synchronization_transmits_no_object_identifiers() {
     // Section 14.3.2: the client discloses the generation it holds, and
@@ -247,6 +255,7 @@ fn no_route_accepts_a_list_of_held_identifiers() {
     );
 }
 
+// covers: Client::delta, ClientError, router
 #[tokio::test]
 async fn a_delta_from_the_last_index_there_is_is_empty() {
     // `from` is the client's to choose, and nothing comes after it.
@@ -264,6 +273,7 @@ async fn a_delta_from_the_last_index_there_is_is_empty() {
     );
 }
 
+// covers: Client::declared_set, router
 #[tokio::test]
 async fn a_declared_set_is_published_as_domain_identifiers() {
     let dir = tempfile::tempdir().unwrap();
@@ -278,6 +288,7 @@ async fn a_declared_set_is_published_as_domain_identifiers() {
     );
 }
 
+// covers: Client::offer, router
 #[tokio::test]
 async fn offering_an_object_twice_is_reported_as_already_held() {
     let dir = tempfile::tempdir().unwrap();
@@ -320,6 +331,7 @@ async fn proof(base: &str, domain: &Cid, member: &str) -> (u16, String) {
     (answer.status().as_u16(), answer.text().await.unwrap())
 }
 
+// covers: router
 #[tokio::test]
 async fn a_proof_is_about_the_latest_generation() {
     // The manifest declares the first claim. The generation after it adds the
@@ -367,6 +379,7 @@ async fn a_proof_is_about_the_latest_generation() {
     }
 }
 
+// covers: router
 #[tokio::test]
 async fn a_proof_of_what_is_no_identifier_is_refused() {
     let dir = tempfile::tempdir().unwrap();

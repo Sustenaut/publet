@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "A test has a peer that serves another object than the one asked for, the async tests name what they cover, and TESTING.md and SUPPLY-CHAIN.md are up to date"
+}

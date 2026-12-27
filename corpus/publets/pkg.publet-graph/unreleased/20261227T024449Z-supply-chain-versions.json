@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "SUPPLY-CHAIN.md names the versions of proc-macro2 and thiserror that Cargo.lock moved to"
+}
