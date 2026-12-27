@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "`pub sync` refuses a peer that sends anything but the whole domain, or a record that the domain's manifest does not cover and its publisher did not sign, there or on a later one, where it stored whatever arrived. An unsigned record that is taken in is a warning. A first copy needs a node that runs pub-serve 0.7.0 or later"
-}

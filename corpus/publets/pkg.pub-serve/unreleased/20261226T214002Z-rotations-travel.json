@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The keys that a record's signer took over from, and the signatures of each rotation, travel with the records: a client refused a domain whose publisher had rotated its key"
-}

@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "The crate ships its LICENSE, a README, SECURITY.md, SUPPLY-CHAIN.md and TESTING.md, and every public function has an example. It asks for publet-domain 0.6.2, whose `replay` the new `sync` calls"
-}

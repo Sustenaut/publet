@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "A peer that names the last index there is as its checkpoint, and a client that asks for a delta from it, no longer overflow: a debug build panicked, and a release build went on from generation 0"
-}

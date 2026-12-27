@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "Whether an object is in a domain is answered for its latest generation: a member added after the manifest was reported absent, and one removed since was reported present. A malformed identifier in that request is refused with 400"
-}

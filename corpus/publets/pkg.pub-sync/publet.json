@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pub-sync 0.6.2 is released as pub-sync-v0.6.2 from commit 8d33cfb3c3887067f768ff815d6ba493105f98b7.",
+      "content": "pub-sync 0.7.0 is released as pub-sync-v0.7.0 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub-sync",
-            "0.6.2",
+            "0.7.0",
             "pub-sync --version",
-            "pub-sync 0.6.2",
-            "pub-sync-v0.6.2",
-            "8d33cfb3c3887067f768ff815d6ba493105f98b7"
+            "pub-sync 0.7.0",
+            "pub-sync-v0.7.0",
+            "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
           ]
         ]
       },
-      "scope": "the published release pub-sync-v0.6.2 of pub-sync",
+      "scope": "the published release pub-sync-v0.7.0 of pub-sync",
       "sources": [
         {
           "ref": "pub-sync",
-          "revision": "8d33cfb3c3887067f768ff815d6ba493105f98b7"
+          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pub-sync 0.6.2 was released on 2026-12-18 from commit 8d33cfb3c3887067f768ff815d6ba493105f98b7 with these changes.",
+      "content": "pub-sync 0.7.0 was released on 2026-12-27 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac with these changes.",
       "data": {
         "columns": [
           {
@@ -57,33 +57,45 @@
         ],
         "rows": [
           [
-            "internal",
-            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
+            "fixed",
+            "Refuses a peer that leaves a member out, adds an object, or shows another membership or history (Section 14.3.1), where it stored whatever arrived"
+          ],
+          [
+            "fixed",
+            "Takes in a domain's genesis, which it skipped while reporting success, and stores each object under the name the domain gives it, so a sha2-384 name is found"
           ],
           [
             "changed",
-            "Follows the pub* command-line rules through publet-args: -h/--help on stdout, -V/--version as one line, --describe (pubcli.describe/1), the common options -q, -v, -d, --no-input and --no-color, options as --name VALUE or --name=VALUE, an unknown or abbreviated option exits 2 naming the nearest one, failures print as NAME: message, and a panic exits 70; a peer that cannot be reached exits 69 and a store that cannot be opened 66 (both were 4); --from and --to that are not numbers are usage errors (--from was read as 0); the domain may also be given as the operand"
+            "`--from` is gone: the replica says which generation it holds"
           ],
           [
             "internal",
-            "Package metadata (documentation link, keywords, categories, an explicit include list) and a doc comment on the program's command line, from its release audit"
+            "The program's own documentation says that a record nobody signed is a warning, where it said the publisher signed them all"
+          ],
+          [
+            "changed",
+            "The line it prints has `members`, the number of members the domain has, and its `from` is null when the replica held no history of the domain"
+          ],
+          [
+            "fixed",
+            "Refuses a record that the domain's manifest does not cover unless the manifest's author, or a key that continues it, signed that record or a later one. Before, an unsigned record was only a warning, and whichever key signed first was taken for the publisher. A first copy needs a node that runs pub-serve 0.7.0 or later"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release pub-sync-v0.6.2 of pub-sync",
+      "scope": "the published release pub-sync-v0.7.0 of pub-sync",
       "sources": [
         {
           "ref": "pub-sync",
-          "revision": "8d33cfb3c3887067f768ff815d6ba493105f98b7"
+          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pub-sync 0.6.2 passed these security checks before release on 2026-12-18.",
+      "content": "pub-sync 0.7.0 passed these security checks before release on 2026-12-27.",
       "data": {
         "columns": [
           {
@@ -121,22 +133,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.64.1",
+            "pubrules 0.75.2",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.64.1",
-            "audit/pub-sync-0.6.2.md: pub-sync 0.6.2 audited on 2026-12-18 by pubrules audit prepare (pubrules 0.64.1) against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.75.2",
+            "audit/pub-sync-0.7.0.md: pub-sync 0.7.0 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.75.2), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "d1dd20eee77ca1ca60ed63d7bc9c0d1db691e284 (2026-12-18)"
+            "3efcfee55d810116c8a14adfd04077b56cf006b0 (2026-12-27)"
           ],
           [
             "fact",
@@ -150,16 +162,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release pub-sync-v0.6.2 of pub-sync",
+      "scope": "the published release pub-sync-v0.7.0 of pub-sync",
       "sources": [
         {
           "ref": "pub-sync",
-          "revision": "8d33cfb3c3887067f768ff815d6ba493105f98b7"
+          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
         }
       ]
     }
   },
-  "created": "2026-12-18T00:00:00Z",
+  "created": "2026-12-27T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
