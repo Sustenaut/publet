@@ -130,7 +130,7 @@ async fn two_nodes_reach_identical_membership_roots() {
 
 // covers: Client::object, ClientError
 #[tokio::test]
-async fn a_peer_returning_the_wrong_object_is_rejected() {
+async fn an_object_the_peer_does_not_hold_is_a_404() {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(Store::open(&dir.path().join("s.redb")).unwrap());
     let (_, honest) = claim(1);
@@ -154,23 +154,27 @@ async fn a_peer_returning_the_wrong_object_is_rejected() {
     assert_eq!(bytes, honest);
 }
 
-// covers: Client::object
+// covers: Client::object, ClientError
 #[tokio::test]
-async fn the_client_verifies_bytes_against_the_identifier_requested() {
-    // A peer that serves the wrong object must be caught by the client, not
-    // discovered later. Simulated by storing bytes under their own
-    // identifier and then asking for a different one.
-    let dir = tempfile::tempdir().unwrap();
-    let store = Arc::new(Store::open(&dir.path().join("s.redb")).unwrap());
-    let (cid, bytes) = claim(1);
-    store.put(&cid, &bytes).unwrap();
+async fn other_bytes_than_those_asked_for_are_refused() {
+    // The peer answers every request with an honest object, whichever was
+    // asked for.
+    let ((asked, _), (served, bytes)) = (claim(1), claim(2));
+    let app = axum::Router::new().fallback(move || async move { bytes });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
 
-    let base = serve(Arc::clone(&store)).await;
     let client = Client::new(&base).unwrap();
-
-    // The identifier the client asks for is the one it checks against.
-    let fetched = client.object(&cid).await.unwrap();
-    assert!(cid.verifies(&fetched));
+    let fetched = client.object(&asked).await;
+    assert!(
+        matches!(
+            &fetched,
+            Err(ClientError::WrongObject { requested, actual })
+                if *requested == asked.to_string() && *actual == served.to_string()
+        ),
+        "{fetched:?}"
+    );
 }
 
 // covers: Client::delta, Client::checkpoints

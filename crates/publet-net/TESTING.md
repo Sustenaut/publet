@@ -16,11 +16,11 @@ A test claims only items of the module it tests. The files are linked below.
 | `Client::declared_set` | 1 | `a_declared_set_is_published_as_domain_identifiers` |
 | `Client::delta` | 1 | `a_delta_from_the_last_index_there_is_is_empty`, `synchronization_transmits_no_object_identifiers`, `two_nodes_reach_identical_membership_roots` |
 | `Client::new` | 1 | - |
-| `Client::object` | 1 | `a_peer_returning_the_wrong_object_is_rejected`, `the_client_verifies_bytes_against_the_identifier_requested` |
+| `Client::object` | 1 | `an_object_the_peer_does_not_hold_is_a_404`, `other_bytes_than_those_asked_for_are_refused` |
 | `Client::offer` | 1 | `offering_an_object_twice_is_reported_as_already_held` |
 | `Client::pack` | 1 | - |
 | `Client::with_proxy` | 1 | - |
-| `ClientError` | - | `a_delta_from_the_last_index_there_is_is_empty`, `a_peer_returning_the_wrong_object_is_rejected` |
+| `ClientError` | - | `a_delta_from_the_last_index_there_is_is_empty`, `an_object_the_peer_does_not_hold_is_a_404`, `other_bytes_than_those_asked_for_are_refused` |
 | `Node` | - | - |
 | `Node::new` | 1 | - |
 | `Refusal` | - | `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
