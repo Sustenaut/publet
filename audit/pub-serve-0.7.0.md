@@ -5,13 +5,13 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-27
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 0e041fe92806ecae09ea7a6f8ede428515f02548
+commit: ea831b27b7034bb6b845319fe474340a53b498e2
 last-release: pub-serve-v0.6.2
 ---
 
 # Quality audit: pub-serve 0.7.0
 
-Prepared by `pubrules audit prepare` at `0e041fe` plus uncommitted changes, against the Rust crate standard named above. pub-serve is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-serve`), after `pub-serve-v0.6.2`.
+Prepared by `pubrules audit prepare` at `ea831b2`, against the Rust crate standard named above. pub-serve is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-serve`), after `pub-serve-v0.6.2`.
 
 Every rule a machine can decide was decided by `pubrules audit prepare`. The 13 rules that need judgement were then judged by Claude for what changed since 0.6.2, and two verdicts are carried.
 
@@ -209,7 +209,6 @@ What the machine found:
 - `README.md:333`: two ideas joined by a semicolon
 - `README.md:334`: two ideas joined by a semicolon
 - `README.md:339`: two ideas joined by a semicolon
-- `README.md:366`: two ideas joined by a semicolon
 - `README.md:368`: two ideas joined by a semicolon
 - `README.md:385`: two ideas joined by a semicolon
 - `README.md:392`: two ideas joined by a semicolon
@@ -218,7 +217,8 @@ What the machine found:
 - `README.md:447`: two ideas joined by a semicolon
 - `README.md:458`: two ideas joined by a semicolon
 - `README.md:576`: two ideas joined by a semicolon
-- and 4 more
+- `README.md:585`: two ideas joined by a semicolon
+- and 3 more
 <!-- /rule -->
 
 ## Carried from 0.6.2
@@ -264,7 +264,7 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 | `cargo clippy -p pub-serve --all-targets` | pass |
 | `cargo clippy -p pub-serve -- -W clippy::missing_docs_in_private_items` | 0 undocumented private item(s) |
 | `pub-serve --help` | exit 0 |
-| `cargo publish --dry-run --locked -p pub-serve` (with --allow-dirty: the tree has uncommitted changes) | fails |
+| `cargo publish --dry-run --locked -p pub-serve` | fails |
 | `cargo +1.98 check --locked -p pub-serve` (MSRV) | pass |
 | `make vectors-check` (whole repository) | pass |
 | `make supply-chain-check` (whole repository) | pass |
@@ -282,10 +282,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "0e041fe92806ecae09ea7a6f8ede428515f02548",
+ "commit": "ea831b27b7034bb6b845319fe474340a53b498e2",
  "files": {
   "each:docs": {
-   "README.md": "4841aaf08a26e1dfc776ceeee3e512159cc1623feb0411983cb2fda7a46d53a9",
+   "README.md": "505f6dafb944387b3dd0dcc70a3b7267dfa5d4cd43bf1ec35268a7bdd9c23089",
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
   },
   "each:features": {
@@ -342,7 +342,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "4841aaf08a26e1dfc776ceeee3e512159cc1623feb0411983cb2fda7a46d53a9"
+    "readme": "505f6dafb944387b3dd0dcc70a3b7267dfa5d4cd43bf1ec35268a7bdd9c23089"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
@@ -359,7 +359,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "9.1": {
    "parts": {
-    "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
+    "readme:commands": "895ff146d692495648fd5880f92f9c60ef8c099d89cf78655a881d15410bf834",
     "usage": "1035a72596feff23bfc91fe053a87450c64469f8a17626fa0e75d2c21a09b8c8"
    },
    "status": "judged",
@@ -373,7 +373,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "9.3": {
    "parts": {
-    "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
+    "readme:commands": "895ff146d692495648fd5880f92f9c60ef8c099d89cf78655a881d15410bf834",
     "usage": "1035a72596feff23bfc91fe053a87450c64469f8a17626fa0e75d2c21a09b8c8"
    },
    "status": "judged",
@@ -386,7 +386,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "9.5": {
    "parts": {
-    "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
+    "readme:commands": "895ff146d692495648fd5880f92f9c60ef8c099d89cf78655a881d15410bf834",
     "usage": "1035a72596feff23bfc91fe053a87450c64469f8a17626fa0e75d2c21a09b8c8"
    },
    "status": "judged",

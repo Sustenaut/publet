@@ -5,15 +5,15 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-27
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 0e041fe92806ecae09ea7a6f8ede428515f02548
+commit: ea831b27b7034bb6b845319fe474340a53b498e2
 last-release: v0.9.0
 ---
 
 # Quality audit: publet-cli 0.10.0
 
-Prepared by `pubrules audit prepare` at `0e041fe` plus uncommitted changes, against the Rust crate standard named above. publet-cli is a command-line tool (binary only): section 9 applies. 0.10.0 is the version to release (`pubrel next --package publet-cli`), after `v0.9.0`.
+Prepared by `pubrules audit prepare` at `ea831b2` plus uncommitted changes, against the Rust crate standard named above. publet-cli is a command-line tool (binary only): section 9 applies. 0.10.0 is the version to release (`pubrel next --package publet-cli`), after `v0.9.0`.
 
-Every rule a machine can decide was decided by `pubrules audit prepare`. The 11 rules that need judgement were then judged by Claude for what changed since 0.9.0, and four verdicts are carried.
+Every rule a machine can decide was decided by `pubrules audit prepare`. The 14 rules that need judgement were then judged by Claude for what changed since 0.9.0, and one verdict is carried.
 
 What changed in the program is `pub sync`, in `porcelain/src/main.rs` (Sustenaut/publet#207), and what is asked of a parent corpus, in `porcelain/src/corpus.rs`. `pub sync` checks what a peer sends against the domain asked for, through `publet_net::sync`, and stores nothing unless it is the whole domain. It takes no `--from`, and refuses an option it does not know and a `--to` that is not a number, which it passed over before.
 
@@ -108,7 +108,7 @@ What the machine found:
 <!-- rule 5.5 review -->
 ### §5.5 The README is short and different from the crate docs
 
-Verdict: Falls short, as at 0.9.0, by the four README sections §9.1 lists (findings 1 to 4). What changed in the README is the section Serving and syncing, a paragraph on rules and their ids, and two sentences on versions. They do not change its shape.
+Verdict: Falls short, as at 0.9.0, by the four README sections §9.1 lists (findings 1 to 4). What changed in the README is the section Serving and syncing, a paragraph on rules and their ids, two sentences on versions, and one on `pub publish --with`, split in two. They do not change its shape.
 
 The standard, section 5. Packaging and metadata: The **README** is short and different from the crate docs: - a Documentation link that says what the docs cover; - Usage; - one example; - Minimum Rust version; - Security: how to report, and where the checks are described.
 
@@ -136,6 +136,18 @@ What the machine found:
 - `SECURITY.md:84`: fuzzing, run by .github/workflows/ci.yml (pull_request, push, schedule, workflow_dispatch)
 <!-- /rule -->
 
+<!-- rule 9.1 review -->
+### §9.1 Its documentation is its README and its `--help`
+
+Verdict: Falls short, as at 0.9.0, by the four README sections (findings 1 to 4). Of the README's text on commands, one sentence changed since: `pub publish --with=CID` is now named in full where it said `--with=CID` alone. That is what the command does.
+
+The standard, section 9. Crates that are command-line tools: **Its documentation is its README and its `--help`.** docs.rs renders no pages for a binary-only crate. The README carries what section 1 puts in the crate root: - what the tool is for, and its central use as a runnable command; - an overview of its commands; - why this tool; - related tools; - installation; - Minimum Rust version; - versioning. `--help` names every command and flag, and the README agrees with it.
+
+What the machine found:
+- `README.md`: sections publet | Getting started | Reproducibility | Layout | Testing | Cross-architecture determinism | The store | The `pub` command | Security | Versions and releases | Serving and syncing | Optional layers | Conformance | Proofs | Guards | Status | Licence
+- the usage text names 0 command(s) and 12 flag(s); the README names each
+<!-- /rule -->
+
 <!-- rule 9.2 review -->
 ### §9.2 Module docs still matter
 
@@ -158,6 +170,17 @@ What the machine found:
 - `porcelain/src/build.rs:274`: missing documentation for a function
 <!-- /rule -->
 
+<!-- rule 9.3 review -->
+### §9.3 Its versioned interface is what users depend on
+
+Verdict: Met. The usage text is that of 0.9.0. `pub sync` takes no `--from`, which the usage text never named, and refuses what it does not know. A parent corpus is held to a stricter rule. Both are `changed` rows, and make this a minor version.
+
+The standard, section 9. Crates that are command-line tools: **Its versioned interface is what users depend on:** - commands and flags; - exit codes; - output meant for scripts; - the configuration files it reads. The README or a dedicated document names that interface. A change to it is recorded as `changed` or `removed`, like an API break. cargo-semver-checks does not apply, because there is no library API.
+
+What the machine found:
+- the usage text is the same, byte for byte, as at v0.9.0
+<!-- /rule -->
+
 <!-- rule 9.4 review -->
 ### §9.4 Its behaviour is tested end to end
 
@@ -169,6 +192,18 @@ What the machine found:
 - changed since 0.9.0, so to judge again: `porcelain/src/corpus.rs`, `porcelain/src/main.rs`, `tests/features/command_line.feature`
 - for every other file, 0.9.0's verdict stands: Verdict: Falls short, carried (finding 8), but narrower: `pub document` now runs end to end (created.feature's outlines run it and `pub domain`), so the gap is `pub sync` and `pub witness`. Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source): each change has scenarios that run the built `pub`, listed under §3.4. The full functional suite passed at each PR's head (754 to 756 scenarios), and at 70d970a in CI. 0.8.0's finding 15 stands as w...
 - tests/features has 3 feature files
+<!-- /rule -->
+
+<!-- rule 9.5 review -->
+### §9.5 Its usage text is documentation
+
+Verdict: Met, as at 0.9.0. `pub --help` exits 0 and prints to stdout, and its text is unchanged.
+
+The standard, section 9. Crates that are command-line tools: **Its usage text is documentation.** The `--help` output, usually a string constant, is held to the same standard as the README. `--help` exits 0 and prints to stdout.
+
+What the machine found:
+- `pub --help` exits 0 and prints 53 lines to stdout, nothing to stderr
+- the usage text is the same as at v0.9.0
 <!-- /rule -->
 
 <!-- rule 9.7 review -->
@@ -204,7 +239,6 @@ What the machine found:
 - `README.md:333`: two ideas joined by a semicolon
 - `README.md:334`: two ideas joined by a semicolon
 - `README.md:339`: two ideas joined by a semicolon
-- `README.md:366`: two ideas joined by a semicolon
 - `README.md:368`: two ideas joined by a semicolon
 - `README.md:385`: two ideas joined by a semicolon
 - `README.md:392`: two ideas joined by a semicolon
@@ -213,51 +247,11 @@ What the machine found:
 - `README.md:447`: two ideas joined by a semicolon
 - `README.md:458`: two ideas joined by a semicolon
 - `README.md:576`: two ideas joined by a semicolon
-- and 39 more
+- `README.md:585`: two ideas joined by a semicolon
+- and 38 more
 <!-- /rule -->
 
 ## Carried from 0.9.0
-
-<!-- rule 9.1 carried -->
-### §9.1 Its documentation is its README and its `--help` (carried from 0.9.0)
-
-Verdict: Falls short, as at 0.8.0 (findings 1-4: no why-this-tool, related-tools, installation or MSRV section). Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source): the README's command list now names `pub publish ... [--with=CID]`, as `pub`'s own command help does (`main.rs` `COMMANDS`). The README and `--help` agree.
-
-The standard, section 9. Crates that are command-line tools: **Its documentation is its README and its `--help`.** docs.rs renders no pages for a binary-only crate. The README carries what section 1 puts in the crate root: - what the tool is for, and its central use as a runnable command; - an overview of its commands; - why this tool; - related tools; - installation; - Minimum Rust version; - versioning. `--help` names every command and flag, and the README agrees with it.
-
-What the machine found:
-- `README.md`: sections publet | Getting started | Reproducibility | Layout | Testing | Cross-architecture determinism | The store | The `pub` command | Security | Versions and releases | Serving and syncing | Optional layers | Conformance | Proofs | Guards | Status | Licence
-- the usage text names 0 command(s) and 12 flag(s); the README names each
-
-Neither the rule's words nor what it depends on (`usage`, `readme:commands`) changed since 0.9.0.
-<!-- /rule -->
-
-<!-- rule 9.3 carried -->
-### §9.3 Its versioned interface is what users depend on (carried from 0.9.0)
-
-Verdict: Met. Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source). The usage text is the same as at v0.8.0. What users depend on that changes is recorded: `pub build` refusing a source without `created` (#190) and the authoring commands' default date (#186) are `changed` rows, and pub-store's default naming (#189) is a `changed` row for pub-store. `pub publish --with=CID` is new, and the export that now leaves a hand-made object local is named in #188's `fixed` row with the flag. `pub publish`'s new `stays local  CID` lines are additions after its existing summary, which is unchanged.
-
-The standard, section 9. Crates that are command-line tools: **Its versioned interface is what users depend on:** - commands and flags; - exit codes; - output meant for scripts; - the configuration files it reads. The README or a dedicated document names that interface. A change to it is recorded as `changed` or `removed`, like an API break. cargo-semver-checks does not apply, because there is no library API.
-
-What the machine found:
-- the usage text is the same, byte for byte, as at v0.8.0
-
-Neither the rule's words nor what it depends on (`usage`, `readme:commands`) changed since 0.9.0.
-<!-- /rule -->
-
-<!-- rule 9.5 carried -->
-### §9.5 Its usage text is documentation (carried from 0.9.0)
-
-Verdict: Met, as at 0.8.0. `pub --help` exits 0 and prints to stdout, and its text is unchanged. Judged for 0.9.0 against the diff since v0.8.0 (#186 commands dated by `created()`, #187 parent records and attest-trust, #188 publish exports what it reaches and `--with`, #190 build refuses an undated source): `pub publish`'s line in `COMMANDS` names `--with=CID...`.
-
-The standard, section 9. Crates that are command-line tools: **Its usage text is documentation.** The `--help` output, usually a string constant, is held to the same standard as the README. `--help` exits 0 and prints to stdout.
-
-What the machine found:
-- `pub --help` exits 0 and prints 53 lines to stdout, nothing to stderr
-- the usage text is the same as at v0.8.0
-
-Neither the rule's words nor what it depends on (`usage`, `readme:commands`) changed since 0.9.0.
-<!-- /rule -->
 
 <!-- rule 9.8 carried -->
 ### §9.8 Related tools (carried from 0.9.0, as judged for 0.6.1)
@@ -278,7 +272,6 @@ Neither the rule's words nor what it depends on (`readme:related`, `lock:related
 ## Sections met
 
 - **RS-PKG-01, `make publish-check`: met once publet-domain and publet-net 0.6.2 are on crates.io.** The prepare for this version found `cargo publish --dry-run -p publet-cli` failing, because crates.io has publet-domain and publet-net only up to 0.6.1 and the workspace asks for 0.6.2. Packaged together, as in `cargo publish --dry-run --locked -p publet-domain -p publet-net -p pub-serve -p pub-sync -p publet-cli`, all five build, each against the packages of the others and not against the workspace. The release cuts them together. Publish them in that order.
-- **§9.3, what changed since the carried verdict:** `pub sync` takes no `--from` and refuses what it does not know, which is a `changed` row. The usage text never named `--from`, so the verdict was carried.
 - **§9, metadata:** `documentation` points at the README.
 - **§5, metadata:** description, licence, repository, documentation, keywords, categories, `include` and `rust-version` are set.
 - **§5, include:** every pattern is anchored with `/`.
@@ -311,10 +304,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "0e041fe92806ecae09ea7a6f8ede428515f02548",
+ "commit": "ea831b27b7034bb6b845319fe474340a53b498e2",
  "files": {
   "each:docs": {
-   "README.md": "0e52ba47b52eceac7eb3d1ece9d0da73c82a565412dc22dea3c5ce32c543b3ba",
+   "README.md": "fc34057a0d5516dc348bd94119da4e2dbb7573188e22a3252b8fff94b3b7e378",
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
   },
   "each:features": {
@@ -393,7 +386,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "0e52ba47b52eceac7eb3d1ece9d0da73c82a565412dc22dea3c5ce32c543b3ba"
+    "readme": "fc34057a0d5516dc348bd94119da4e2dbb7573188e22a3252b8fff94b3b7e378"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
@@ -409,12 +402,11 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "text": "6885dd578efd5d54e93f651f32d57ddd1822f7d77dff4f67e7fedd817e19ad95"
   },
   "9.1": {
-   "judged_in": "0.9.0",
    "parts": {
-    "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
+    "readme:commands": "895ff146d692495648fd5880f92f9c60ef8c099d89cf78655a881d15410bf834",
     "usage": "d99442da4ee3aaaa70f696ae5182635a06a041fd5bc61b56705e39f577c4fd25"
    },
-   "status": "carried",
+   "status": "judged",
    "text": "6b1bfdcd02375dab61098a3388d399f682f06f85b2bf3624ef04d195660af48e"
   },
   "9.2": {
@@ -423,12 +415,11 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "text": "5fbdd5009f148a9134d00939fddadefda9851a3e1b8daf7116a527fb59efb95c"
   },
   "9.3": {
-   "judged_in": "0.9.0",
    "parts": {
-    "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
+    "readme:commands": "895ff146d692495648fd5880f92f9c60ef8c099d89cf78655a881d15410bf834",
     "usage": "d99442da4ee3aaaa70f696ae5182635a06a041fd5bc61b56705e39f577c4fd25"
    },
-   "status": "carried",
+   "status": "judged",
    "text": "72bf18612ced655e4fb551539145a00b9a755fe493e5dd99f4aa5a302e8875da"
   },
   "9.4": {
@@ -437,12 +428,11 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "text": "1e8f2936e7cb8f9cca9ea3b0872f39af40599ed3a42c75e29ff0ffba548001df"
   },
   "9.5": {
-   "judged_in": "0.9.0",
    "parts": {
-    "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
+    "readme:commands": "895ff146d692495648fd5880f92f9c60ef8c099d89cf78655a881d15410bf834",
     "usage": "d99442da4ee3aaaa70f696ae5182635a06a041fd5bc61b56705e39f577c4fd25"
    },
-   "status": "carried",
+   "status": "judged",
    "text": "01236a89e574f18234282104fbe072a26d61fd6f299a5fb817113b603d076947"
   },
   "9.7": {

@@ -5,13 +5,13 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2026-12-27
 auditor: pubrules audit prepare (pubrules 0.75.2), judged by Claude
-commit: 0e041fe92806ecae09ea7a6f8ede428515f02548
+commit: ea831b27b7034bb6b845319fe474340a53b498e2
 last-release: pub-sync-v0.6.2
 ---
 
 # Quality audit: pub-sync 0.7.0
 
-Prepared by `pubrules audit prepare` at `0e041fe` plus uncommitted changes, against the Rust crate standard named above. pub-sync is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-sync`), after `pub-sync-v0.6.2`.
+Prepared by `pubrules audit prepare` at `ea831b2` plus uncommitted changes, against the Rust crate standard named above. pub-sync is a command-line tool (binary only): section 9 applies. 0.7.0 is the version to release (`pubrel next --package pub-sync`), after `pub-sync-v0.6.2`.
 
 Every rule a machine can decide was decided by `pubrules audit prepare`. The 14 rules that need judgement were then judged by Claude for what changed since 0.6.2, reading the whole of `bin/pub-sync/src/main.rs`, and one verdict is carried.
 
@@ -226,7 +226,6 @@ What the machine found:
 - `README.md:333`: two ideas joined by a semicolon
 - `README.md:334`: two ideas joined by a semicolon
 - `README.md:339`: two ideas joined by a semicolon
-- `README.md:366`: two ideas joined by a semicolon
 - `README.md:368`: two ideas joined by a semicolon
 - `README.md:385`: two ideas joined by a semicolon
 - `README.md:392`: two ideas joined by a semicolon
@@ -235,7 +234,8 @@ What the machine found:
 - `README.md:447`: two ideas joined by a semicolon
 - `README.md:458`: two ideas joined by a semicolon
 - `README.md:576`: two ideas joined by a semicolon
-- and 4 more
+- `README.md:585`: two ideas joined by a semicolon
+- and 3 more
 <!-- /rule -->
 
 ## Carried from 0.6.2
@@ -287,10 +287,10 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "0e041fe92806ecae09ea7a6f8ede428515f02548",
+ "commit": "ea831b27b7034bb6b845319fe474340a53b498e2",
  "files": {
   "each:docs": {
-   "README.md": "0e52ba47b52eceac7eb3d1ece9d0da73c82a565412dc22dea3c5ce32c543b3ba",
+   "README.md": "fc34057a0d5516dc348bd94119da4e2dbb7573188e22a3252b8fff94b3b7e378",
    "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
   },
   "each:features": {
@@ -347,7 +347,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   "5.5": {
    "parts": {
     "crate-docs": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "readme": "0e52ba47b52eceac7eb3d1ece9d0da73c82a565412dc22dea3c5ce32c543b3ba"
+    "readme": "fc34057a0d5516dc348bd94119da4e2dbb7573188e22a3252b8fff94b3b7e378"
    },
    "status": "judged",
    "text": "bcc459163f8cd1d3eb1351cd664a8eda29d5cb1b0603ea5066da3f1ab7b97f98"
@@ -364,7 +364,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "9.1": {
    "parts": {
-    "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
+    "readme:commands": "895ff146d692495648fd5880f92f9c60ef8c099d89cf78655a881d15410bf834",
     "usage": "f3d8fd1dd7454e0d78ca4c11783aa11c711fa04a8be7d77b1a51bcc9e8d13c7b"
    },
    "status": "judged",
@@ -377,7 +377,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "9.3": {
    "parts": {
-    "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
+    "readme:commands": "895ff146d692495648fd5880f92f9c60ef8c099d89cf78655a881d15410bf834",
     "usage": "f3d8fd1dd7454e0d78ca4c11783aa11c711fa04a8be7d77b1a51bcc9e8d13c7b"
    },
    "status": "judged",
@@ -390,7 +390,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
   },
   "9.5": {
    "parts": {
-    "readme:commands": "d771044a4282755f63a3b26680eef0d2b0a0a8946f375b1a45de643d393d41e5",
+    "readme:commands": "895ff146d692495648fd5880f92f9c60ef8c099d89cf78655a881d15410bf834",
     "usage": "f3d8fd1dd7454e0d78ca4c11783aa11c711fa04a8be7d77b1a51bcc9e8d13c7b"
    },
    "status": "judged",
