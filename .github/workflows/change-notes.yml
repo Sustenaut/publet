@@ -19,6 +19,9 @@ jobs:
   propose:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # A report that fails, as when crates.io doesn't answer, still shows here,
+    # and its run ends green: the nightly merges only when every run has.
+    continue-on-error: true
     env:
       SEMVER_CHECKS: 0.51.0
     steps:
@@ -34,13 +37,13 @@ jobs:
         run: echo "pubrel=$(jq -er .ci.release.pubrel pubrules.json)" >> "$GITHUB_OUTPUT"
       # The release job's own caches, by path and key: it fills them on main,
       # where every pull request can read them.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         timeout-minutes: 5
         with:
           path: ~/.cargo/bin/pubrel
           key: pubrel-v${{ steps.pins.outputs.pubrel }}-${{ runner.os }}
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         timeout-minutes: 5
         with:
