@@ -1,4 +1,0 @@
-{
-  "category": "fixed",
-  "change": "A node sends the keys that a record's signer took over from, and the signatures of each rotation, with the records"
-}

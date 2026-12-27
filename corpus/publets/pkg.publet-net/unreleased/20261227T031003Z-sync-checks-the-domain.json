@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`sync` brings a replica of a domain up to date without trusting the peer: it stores nothing unless what arrived, with what is held, is the whole domain and nothing else, and the domain's publisher vouches for it. The publisher is the author of the domain's manifest, or a key that continues it. A record that the manifest does not cover needs its signature, on itself or on a later one. An unsigned record that is taken in is a warning"
-}

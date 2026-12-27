@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`replay` replays a domain's history from its genesis: each record must follow the one before it and give the root it declares, and one root must be the manifest's"
-}

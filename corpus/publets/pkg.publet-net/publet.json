@@ -1,0 +1,212 @@
+{
+  "claims": {
+    "identity": {
+      "class": "archival",
+      "content": "publet-net 0.6.2 is released as publet-net-v0.6.2 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac.",
+      "data": {
+        "columns": [
+          {
+            "name": "name"
+          },
+          {
+            "name": "version"
+          },
+          {
+            "name": "check"
+          },
+          {
+            "name": "expect"
+          },
+          {
+            "name": "tag"
+          },
+          {
+            "name": "commit"
+          }
+        ],
+        "rows": [
+          [
+            "publet-net",
+            "0.6.2",
+            "",
+            "",
+            "publet-net-v0.6.2",
+            "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          ]
+        ]
+      },
+      "scope": "the published release publet-net-v0.6.2 of publet-net",
+      "sources": [
+        {
+          "ref": "publet-net",
+          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+        }
+      ]
+    },
+    "release": {
+      "class": "archival",
+      "content": "publet-net 0.6.2 was released on 2026-12-27 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac with these changes.",
+      "data": {
+        "columns": [
+          {
+            "name": "category"
+          },
+          {
+            "name": "change"
+          }
+        ],
+        "rows": [
+          [
+            "internal",
+            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
+          ],
+          [
+            "changed",
+            "A domain's pack also carries its manifest, its generation records, their signatures and keys, and what later generations added, so a reader with no history can check it"
+          ],
+          [
+            "fixed",
+            "A replica that an earlier client left without the genesis takes in the whole domain, where it could never continue"
+          ],
+          [
+            "fixed",
+            "The crate ships its LICENSE, a README, SECURITY.md, SUPPLY-CHAIN.md and TESTING.md, and every public function has an example. It asks for publet-domain 0.6.2, whose `replay` the new `sync` calls"
+          ],
+          [
+            "fixed",
+            "Whether an object is in a domain is answered for its latest generation: a member added after the manifest was reported absent, and one removed since was reported present. A malformed identifier in that request is refused with 400"
+          ],
+          [
+            "fixed",
+            "A node sends the keys that a record's signer took over from, and the signatures of each rotation, with the records"
+          ],
+          [
+            "fixed",
+            "A peer that names the last index there is as its checkpoint, and a client that asks for a delta from it, no longer overflow: a debug build panicked, and a release build went on from generation 0"
+          ],
+          [
+            "added",
+            "`sync` brings a replica of a domain up to date without trusting the peer: it stores nothing unless what arrived, with what is held, is the whole domain and nothing else, and the domain's publisher vouches for it. The publisher is the author of the domain's manifest, or a key that continues it. A record that the manifest does not cover needs its signature, on itself or on a later one. An unsigned record that is taken in is a warning"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-net-v0.6.2 of publet-net",
+      "sources": [
+        {
+          "ref": "publet-net",
+          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+        }
+      ]
+    },
+    "security": {
+      "class": "archival",
+      "content": "publet-net 0.6.2 passed these security checks before release on 2026-12-27.",
+      "data": {
+        "columns": [
+          {
+            "name": "kind"
+          },
+          {
+            "name": "name"
+          },
+          {
+            "name": "command"
+          },
+          {
+            "name": "tool"
+          },
+          {
+            "name": "result"
+          }
+        ],
+        "rows": [
+          [
+            "check",
+            "advisories, licences, bans and sources",
+            "cargo deny --locked check --hide-inclusion-graph",
+            "cargo-deny 0.20.2",
+            "advisories ok, bans ok, licenses ok, sources ok"
+          ],
+          [
+            "check",
+            "supply-chain audits",
+            "cargo vet --locked",
+            "cargo-vet 0.10.2",
+            "Vetting Succeeded (81 fully audited, 6 partially audited, 145 exempted)"
+          ],
+          [
+            "check",
+            "supply-chain reports current",
+            ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
+            "pubrules 0.75.2",
+            "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
+          ],
+          [
+            "check",
+            "quality audit current",
+            ".venv/bin/pubrules audit --check",
+            "pubrules 0.75.2",
+            "audit/publet-net-0.6.2.md: publet-net 0.6.2 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.75.2), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
+          ],
+          [
+            "fact",
+            "RustSec advisory database revision",
+            "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
+            "",
+            "3efcfee55d810116c8a14adfd04077b56cf006b0 (2026-12-27)"
+          ],
+          [
+            "fact",
+            "audits imported from",
+            "grep -o '^\\[imports\\.[a-z-]*' supply-chain/config.toml | cut -d. -f2 | paste -sd, - | sed 's/,/, /g'",
+            "",
+            "bytecode-alliance, embark-studios, google, isrg, mozilla, pubunit, zcash"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-net-v0.6.2 of publet-net",
+      "sources": [
+        {
+          "ref": "publet-net",
+          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+        }
+      ]
+    }
+  },
+  "created": "2026-12-27T00:00:00Z",
+  "sections": [
+    {
+      "heading": "Identity",
+      "items": [
+        {
+          "ref": "#identity"
+        }
+      ]
+    },
+    {
+      "heading": "Release",
+      "items": [
+        {
+          "ref": "#release"
+        }
+      ]
+    },
+    {
+      "heading": "Security",
+      "items": [
+        {
+          "ref": "#security"
+        }
+      ]
+    }
+  ],
+  "slug": "pkg.publet-net",
+  "tag": "PKG-PUBNET-12-2026",
+  "title": "publet-net"
+}
