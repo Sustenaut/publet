@@ -32,14 +32,20 @@ jobs:
       - name: The pubrel this repository releases with
         id: pins
         run: echo "pubrel=$(jq -er .ci.release.pubrel pubrules.json)" >> "$GITHUB_OUTPUT"
+      # The release job's own caches, by path and key: it fills them on main,
+      # where every pull request can read them.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         timeout-minutes: 5
         with:
-          path: |
-            ~/.cargo/bin/pubrel
-            ~/.cargo/bin/cargo-semver-checks
-          key: change-notes-${{ steps.pins.outputs.pubrel }}-${{ env.SEMVER_CHECKS }}-${{ runner.os }}
+          path: ~/.cargo/bin/pubrel
+          key: pubrel-v${{ steps.pins.outputs.pubrel }}-${{ runner.os }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          path: ~/.cargo/bin/cargo-semver-checks
+          key: cargo-semver-checks-${{ env.SEMVER_CHECKS }}-${{ runner.os }}
       - name: Install pubrel and cargo-semver-checks
         env:
           PUBREL: ${{ steps.pins.outputs.pubrel }}
