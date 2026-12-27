@@ -25,5 +25,5 @@ Feature: Two nodes reach the same state by delta
 
     Scenario: A replica syncs and holds every object
       When a client synchronizes
-      Then the replica holds 11 objects
+      Then the replica holds 17 objects
       And every stored object verifies against its identifier

@@ -623,13 +623,15 @@ The peer need not be trusted. `pub-sync` and `pub sync` replay the domain's
 generation records, from the genesis its manifest commits to, and store
 nothing unless every membership root is the one declared, every member is there
 and nothing else came. The publisher is the author of the manifest, which the
-domain's identifier commits to. A genesis signed by a key that is not the
-publisher's, and does not continue it by rotation, is refused. So is a later
-record by a key that does not continue the last, a signature that does not
-verify, and a record left unsigned after a signed one. Records that nobody signed are taken in with a warning each, and so is
-another key than the publisher's after them. A peer
-can leave the signatures out of a first copy, and the warnings are then the only
-sign of it. `--proxy=URL`
+domain's identifier commits to. The identifier commits to the membership the
+manifest names too, so the records up to that one need no signature, and an
+unsigned one is taken in with a warning. A later record needs the publisher's
+signature, or that of a key that continues it by rotation, on itself or on a
+record after it. Any other is refused, and so is a signature that does not
+verify, or a record left unsigned after a signed one. So a peer cannot add to a
+domain, and leaving the signatures out gains it nothing. It can still
+leave out the newest records, which only another source shows. `pub build` holds
+a parent corpus to the same rule. `--proxy=URL`
 routes through an anonymizing transport: which domains a reader follows is
 visible to whoever serves them, and a proxy is what separates that from who
 they are.

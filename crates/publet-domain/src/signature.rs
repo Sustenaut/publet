@@ -17,6 +17,8 @@ use publet_core::{Cid, Object};
 use publet_graph::Graph;
 use thiserror::Error;
 
+use crate::Generation;
+
 /// The purpose a generation record is signed for.
 pub const PURPOSE: &str = "authored";
 
@@ -74,6 +76,36 @@ pub enum SignatureError {
         expected: String,
         /// The key that signed this one.
         found: String,
+    },
+    /// The first signed record is by a key that does not continue the author
+    /// of the domain's manifest.
+    #[error(
+        "generation {index} ({cid}) is signed by {found}, which does not continue {publisher}, \
+         the author of the domain's manifest"
+    )]
+    NotThePublisher {
+        /// The record's index.
+        index: u64,
+        /// The record.
+        cid: String,
+        /// The author of the manifest.
+        publisher: String,
+        /// The key that signed the record.
+        found: String,
+    },
+    /// The record is after those the manifest covers, and no signature covers
+    /// it.
+    #[error(
+        "generation {index} ({cid}) is after those the domain's manifest covers, and {publisher}, \
+         its author, signed neither it nor a later one"
+    )]
+    NotVouchedFor {
+        /// The record's index.
+        index: u64,
+        /// The record.
+        cid: String,
+        /// The author of the manifest.
+        publisher: String,
     },
 }
 
@@ -258,6 +290,123 @@ pub fn check_records(graph: &Graph, chain: &[Cid]) -> Result<Vec<String>, Signat
         }
     }
     Ok(warnings)
+}
+
+/// Check that a domain's publisher vouches for every one of its records, given
+/// from the genesis on, in index order, after [`crate::replay`] and
+/// [`check_records`] accepted them.
+///
+/// The publisher is `author`, the author of the domain's manifest. The domain's
+/// identifier commits to the manifest and so to `snapshot`, the membership the
+/// manifest names: the records up to that one need no signature. A later one
+/// needs the publisher's, on itself or on a record after it, since each record
+/// names the one before it.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, SigAlg, cbor::Value, sign, verifying_key};
+/// use publet_domain::{Generation, PURPOSE, SignatureError, check_publisher, signature_graph};
+///
+/// // An object of `kind` by `author`: its identifier and its bytes.
+/// fn build(kind: &str, author: &Cid, fields: &[(&str, Value)]) -> Result<(Cid, Vec<u8>), publet_core::ObjectError> {
+///     let mut builder = Object::builder(kind, &author.to_string()).created("2026-10-05T00:00:00Z");
+///     for (name, value) in fields {
+///         builder = builder.field(name, value.clone());
+///     }
+///     let bytes = builder.build()?;
+///     Ok((Cid::of(&bytes, HashAlg::Sha2_256), bytes))
+/// }
+/// let text = |text: &str| Value::Text(text.to_owned());
+///
+/// // A real seed comes from a random source, never a constant.
+/// let seed = [7u8; 32];
+/// let public = verifying_key(SigAlg::DEFAULT, &seed)?;
+/// let key = build("key", &Cid::of(&public, HashAlg::DEFAULT), &[
+///     ("alg", text(SigAlg::DEFAULT.id())),
+///     ("pubkey", Value::Bytes(public.clone())),
+///     ("principal", text("organization")),
+/// ])?;
+///
+/// // The manifest, by the same key, names the root after the first record.
+/// let domain = Cid::of(b"the domain's manifest", HashAlg::Sha2_256);
+/// let first_root = Cid::of(b"the first membership root", HashAlg::Sha2_256);
+/// let next_root = Cid::of(b"the next membership root", HashAlg::Sha2_256);
+/// let one = build("generation", &key.0, &[
+///     ("domain", text(&domain.to_string())),
+///     ("index", Value::Uint(0)),
+///     ("snapshot", text(&first_root.to_string())),
+/// ])?;
+/// let two = build("generation", &key.0, &[
+///     ("domain", text(&domain.to_string())),
+///     ("index", Value::Uint(1)),
+///     ("parent", text(&one.0.to_string())),
+///     ("snapshot", text(&next_root.to_string())),
+/// ])?;
+/// let mut records = Vec::new();
+/// for (cid, bytes) in [&one, &two] {
+///     records.push((cid.clone(), Generation::from_object(Object::parse(bytes)?.peek())?));
+/// }
+///
+/// // Nobody signed the second record, which the manifest does not cover.
+/// let graph = signature_graph(&[key.clone(), one.clone(), two.clone()]);
+/// let refused = check_publisher(&graph, &key.0, &first_root, &records);
+/// assert!(matches!(refused, Err(SignatureError::NotVouchedFor { index: 1, .. })));
+///
+/// // The publisher's signature on it covers the first record too.
+/// let signature = build("sig", &key.0, &[
+///     ("target", text(&two.0.to_string())),
+///     ("alg", text(SigAlg::DEFAULT.id())),
+///     ("value", Value::Bytes(sign(SigAlg::DEFAULT, &seed, PURPOSE, &two.1)?)),
+///     ("purpose", text(PURPOSE)),
+/// ])?;
+/// let graph = signature_graph(&[key.clone(), one, two, signature]);
+/// assert_eq!(check_publisher(&graph, &key.0, &first_root, &records), Ok(()));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
+/// # Errors
+///
+/// Returns [`SignatureError::NotThePublisher`] when the first signed record is
+/// signed by a key that does not continue `author` (Section 10.5), and
+/// [`SignatureError::NotVouchedFor`] for the first record after `snapshot` when
+/// no record is signed.
+pub fn check_publisher(
+    graph: &Graph,
+    author: &Cid,
+    snapshot: &Cid,
+    records: &[(Cid, Generation)],
+) -> Result<(), SignatureError> {
+    let signed = records
+        .iter()
+        .find(|(cid, _)| record_signature(graph, cid) == RecordSignature::Signed);
+    if let Some((cid, record)) = signed {
+        // `check_records` accepts no unsigned record after this one, and no
+        // key that does not continue this one's.
+        return match graph.object(cid).map(Object::author) {
+            Some(found) if !graph.continues_key(author, found) => {
+                Err(SignatureError::NotThePublisher {
+                    index: record.index,
+                    cid: cid.to_string(),
+                    publisher: author.to_string(),
+                    found: found.to_string(),
+                })
+            }
+            _ => Ok(()),
+        };
+    }
+    let covered = records
+        .iter()
+        .position(|(_, record)| record.snapshot == *snapshot)
+        .map_or(0, |at| at.saturating_add(1));
+    match records.get(covered) {
+        Some((cid, record)) => Err(SignatureError::NotVouchedFor {
+            index: record.index,
+            cid: cid.to_string(),
+            publisher: author.to_string(),
+        }),
+        None => Ok(()),
+    }
 }
 
 /// The graph [`check_records`] needs: the generation records, signatures and
@@ -494,6 +643,94 @@ mod tests {
         assert!(matches!(
             check(&objects, &[&one, &two]),
             Err(SignatureError::PublisherChanged { index: 2, .. })
+        ));
+    }
+
+    /// A domain's first `count` records by `k`, each with its own snapshot.
+    fn history(k: &Key, count: u64) -> Vec<(Cid, Vec<u8>)> {
+        let domain = Cid::of(b"the domain's manifest", HashAlg::Sha2_256);
+        let mut records: Vec<(Cid, Vec<u8>)> = Vec::new();
+        for index in 0..count {
+            let mut builder = Object::builder("generation", &k.cid.to_string())
+                .created(CREATED)
+                .field("domain", Value::Text(domain.to_string()))
+                .field("index", Value::Uint(index))
+                .field("snapshot", Value::Text(root(index).to_string()));
+            if let Some((parent, _)) = records.last() {
+                builder = builder.field("parent", Value::Text(parent.to_string()));
+            }
+            let record = builder.build().unwrap();
+            records.push((Cid::of(&record, HashAlg::Sha2_256), record));
+        }
+        records
+    }
+
+    /// What `records` state.
+    fn stated(records: &[(Cid, Vec<u8>)]) -> Vec<(Cid, Generation)> {
+        records
+            .iter()
+            .map(|(cid, bytes)| {
+                let object = Object::parse(bytes).unwrap();
+                let record = Generation::from_object(object.peek()).unwrap();
+                (cid.clone(), record)
+            })
+            .collect()
+    }
+
+    fn root(index: u64) -> Cid {
+        Cid::of(&index.to_be_bytes(), HashAlg::Sha2_256)
+    }
+
+    // covers: check_publisher
+    #[test]
+    fn records_after_the_manifest_need_the_publisher_s_signature_on_them_or_later() {
+        let k = key(1);
+        let bytes = history(&k, 4);
+        let (records, three) = (stated(&bytes), stated(&history(&k, 3)));
+        let mut objects = vec![(k.cid.clone(), k.bytes.clone())];
+        objects.extend(bytes.clone());
+        let unsigned = signature_graph(&objects);
+        // A manifest that names the root after the third record covers three.
+        assert_eq!(check_publisher(&unsigned, &k.cid, &root(2), &three), Ok(()));
+        assert!(matches!(
+            check_publisher(&unsigned, &k.cid, &root(2), &records),
+            Err(SignatureError::NotVouchedFor { index: 3, .. })
+        ));
+        // A root that no record gives covers none of them.
+        assert!(matches!(
+            check_publisher(&unsigned, &k.cid, &root(9), &records),
+            Err(SignatureError::NotVouchedFor { index: 0, .. })
+        ));
+
+        objects.push(sign(&k, bytes.last().unwrap(), None));
+        let signed = signature_graph(&objects);
+        assert_eq!(check_publisher(&signed, &k.cid, &root(0), &records), Ok(()));
+        // Without the record that is signed, those before it are not covered.
+        assert!(matches!(
+            check_publisher(&signed, &k.cid, &root(0), &three),
+            Err(SignatureError::NotVouchedFor { index: 1, .. })
+        ));
+        assert_eq!(check_publisher(&signed, &k.cid, &root(0), &[]), Ok(()));
+    }
+
+    // covers: check_publisher
+    #[test]
+    fn a_first_signature_by_another_key_than_the_manifest_s_author_is_refused() {
+        let (k, other) = (key(1), key(2));
+        let bytes = history(&other, 2);
+        let records = stated(&bytes);
+        let mut objects = vec![
+            (k.cid.clone(), k.bytes.clone()),
+            (other.cid.clone(), other.bytes.clone()),
+            sign(&other, bytes.last().unwrap(), None),
+        ];
+        objects.extend(bytes);
+        let graph = signature_graph(&objects);
+        let refused = check_publisher(&graph, &k.cid, &root(1), &records);
+        assert!(matches!(
+            refused,
+            Err(SignatureError::NotThePublisher { index: 1, publisher, found, .. })
+                if publisher == k.cid.to_string() && found == other.cid.to_string()
         ));
     }
 }

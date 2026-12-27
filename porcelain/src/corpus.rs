@@ -446,9 +446,10 @@ fn reader_trust(reader: &Path) -> (Option<BTreeSet<String>>, Option<String>) {
     (crate::attest::trusted(&ws), None)
 }
 
-/// Refuse a parent whose records up to the pinned generation are not signed
-/// by its publisher (Section 14.1.1), and say which unsigned records from
-/// before it signed are accepted.
+/// Refuse a parent whose records up to the pinned generation its publisher
+/// does not vouch for (Section 14.1.1): each that its domain's manifest does
+/// not cover needs the publisher's signature, on itself or on a later one. Say
+/// which unsigned records are accepted.
 ///
 /// The reader is the workspace at `reader`: its `attest-trust` decides
 /// whether a record signed only by a legacy Ed25519 key counts, by what
@@ -487,6 +488,7 @@ fn check_parent_signatures(objects: &Path, generation: &str, reader: &Path) -> R
         ),
         other => other.to_string(),
     })?;
+    check_parent_publisher(objects, &graph, &chain)?;
     if let Some(last) = warnings.last() {
         eprintln!(
             "warning: {} unsigned generation(s) in {}, accepted; the latest: {last}",
@@ -497,18 +499,44 @@ fn check_parent_signatures(objects: &Path, generation: &str, reader: &Path) -> R
     Ok(())
 }
 
+/// Refuse a parent whose publisher does not vouch for its records: the author
+/// of the manifest that the records name.
+fn check_parent_publisher(
+    objects: &Path,
+    graph: &publet_graph::Graph,
+    chain: &[Cid],
+) -> Result<(), String> {
+    let records = chain
+        .iter()
+        .map(|cid| Ok((cid.clone(), read_generation(objects, &cid.to_string())?)))
+        .collect::<Result<Vec<_>, String>>()?;
+    let Some((_, genesis)) = records.first() else {
+        return Ok(());
+    };
+    let manifest = read_object(objects, "the domain manifest", &genesis.domain.to_string())?;
+    let stated = publet_domain::Manifest::from_object(&manifest).map_err(|e| e.to_string())?;
+    publet_domain::check_publisher(graph, manifest.author(), &stated.snapshot, &records)
+        .map_err(|e| e.to_string())
+}
+
 fn read_generation(objects: &Path, cid: &str) -> Result<publet_domain::Generation, String> {
+    let object = read_object(objects, "generation", cid)?;
+    publet_domain::Generation::from_object(&object).map_err(|e| e.to_string())
+}
+
+/// The object `cid` in `objects`, its bytes checked against its name. `what`
+/// says what it is when it is not there.
+fn read_object(objects: &Path, what: &str, cid: &str) -> Result<Object, String> {
     let parsed: Cid = cid
         .parse()
         .map_err(|_| format!("`{cid}` is not an identifier"))?;
     let bytes = std::fs::read(objects.join(file_name(&parsed)))
-        .map_err(|_| format!("generation {cid} is not in {}", objects.display()))?;
-    let object = Object::parse(&bytes)
+        .map_err(|_| format!("{what} {cid} is not in {}", objects.display()))?;
+    Ok(Object::parse(&bytes)
         .map_err(|e| e.to_string())?
         .verify(&parsed)
         .map_err(|e| e.to_string())?
-        .into_inner();
-    publet_domain::Generation::from_object(&object).map_err(|e| e.to_string())
+        .into_inner())
 }
 
 /// The corpus whose directory is `here`: its name and its `objects/`.

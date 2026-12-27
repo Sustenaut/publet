@@ -283,17 +283,41 @@ def retired_kept(corpora):
     assert kept.read_text() != (corpora.parent / ".publet" / "signing.key").read_text()
 
 
+def unsign(objects: Path, records: list[str]) -> None:
+    """Remove the one signature that each of `records` has."""
+    signatures = [
+        path for path in objects.glob("*.cbor")
+        if b"\x64type\x63sig" in (data := path.read_bytes())
+        and any(record.encode() in data for record in records)
+    ]
+    assert len(signatures) == len(records), signatures
+    for path in signatures:
+        path.unlink()
+
+
 @when("the signature of the parent's newest generation record is removed")
 def unsign_parent_head(corpora):
     head = corpora.lock(corpora.parent)["corpus"]["generation"]["cid"]
+    unsign(corpora.parent / "objects", [head])
+
+
+@when("the signatures of all the parent's generation records are removed")
+def unsign_parent(corpora):
     objects = corpora.parent / "objects"
-    removed = 0
-    for path in objects.glob("*.cbor"):
-        data = path.read_bytes()
-        if b"\x64type\x63sig" in data and head.encode() in data:
-            path.unlink()
-            removed += 1
-    assert removed == 1, removed
+    records = [path.stem.replace("_", ":") for path in objects.glob("*.cbor")
+               if b"\x64type\x6ageneration" in path.read_bytes()]
+    assert len(records) == 2, records
+    unsign(objects, records)
+
+
+@when("the parent signs its newest generation record again")
+def sign_parent_head(corpora):
+    """As a publisher repairs a corpus from before it signed."""
+    head = corpora.lock(corpora.parent)["corpus"]["generation"]["cid"]
+    corpora.ok(corpora.parent, "corpus", "import")
+    signature = corpora.ok(corpora.parent, "sign", "--purpose=authored", f"--target={head}")
+    corpora.ok(corpora.parent, "publish", f"--with={signature.stdout.strip()}")
+    assert corpora.lock(corpora.parent)["corpus"]["generation"]["cid"] == head
 
 
 @when("I upgrade the child", target_fixture="result")

@@ -1,4 +1,4 @@
 {
   "category": "fixed",
-  "change": "Refuses a domain whose first record is signed by a key that is not its manifest's author and does not continue it, where whichever key signed first was taken for the publisher. A first copy needs a node that runs pub-serve 0.7.0 or later"
+  "change": "Refuses a record that the domain's manifest does not cover unless the manifest's author, or a key that continues it, signed that record or a later one. Before, an unsigned record was only a warning, and whichever key signed first was taken for the publisher. A first copy needs a node that runs pub-serve 0.7.0 or later"
 }

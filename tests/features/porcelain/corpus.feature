@@ -70,7 +70,7 @@ Feature: Project corpora build on parent corpora they are pinned to
       Then the superseding publet is reported "draft"
 
   @rule:publet-cli.corpus.parent-signed
-  Rule: A parent whose newest generation lost its signature is refused, and one whose generations are all signed is not
+  Rule: A parent is refused when its newest generation alone lost its signature, or when nobody signed a generation after its first
 
     @must-14.1.1
     Scenario: A parent whose newest generation lost its signature is refused
@@ -79,6 +79,24 @@ Feature: Project corpora build on parent corpora they are pinned to
       And the signature of the parent's newest generation record is removed
       And I upgrade the child
       Then the child is refused, naming "is unsigned, after an earlier generation"
+
+    @must-14.1.1
+    Scenario: A parent that gained a generation and that nobody signed is refused
+      When I publish the child
+      And the parent's "tool.x" becomes version "1.1" and the parent is rebuilt
+      And the signatures of all the parent's generation records are removed
+      And I upgrade the child
+      Then the child is refused, naming "is after those the domain's manifest covers"
+
+    @must-14.1.1
+    Scenario: A signature on the parent's newest generation covers those before it
+      When I publish the child
+      And the parent's "tool.x" becomes version "1.1" and the parent is rebuilt
+      And the signatures of all the parent's generation records are removed
+      And the parent signs its newest generation record again
+      And I upgrade the child
+      Then it succeeds
+      And stderr mentions "1 unsigned generation(s)"
 
     @must-14.1.1
     Scenario: A parent whose generations are all signed is read without a warning

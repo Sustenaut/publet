@@ -2868,6 +2868,14 @@ covers every member, so neither could be inside what it commits to. An
 `author` field names a key but proves nothing (Section 4.3); the signature is
 what lets a reader hold the publisher to the record.
 
+The **publisher** of a domain is the `author` of its manifest, and any key that
+continues that one by rotation (Section 10.5). The domain's identifier is the
+manifest's, so it commits to the publisher and to the `snapshot`. The first
+record with that membership root, and those before it, are **covered** by the
+manifest: the identifier fixes the membership they lead to, whoever wrote them.
+It fixes nothing about a later record. A signature on a record holds for the
+records before it too, since each names the last by `parent`.
+
 A reader taking in a domain's records, by delta, by a pack, or as a pinned
 parent, MUST check them in index order before it trusts the membership they
 state, and MUST refuse a record:
@@ -2875,14 +2883,22 @@ state, and MUST refuse a record:
 - with a signature that targets it and does not verify by its `author`, which is
   a wrong key or changed bytes;
 - signed by a key that does not continue the key that signed the domain's
-  earlier records, directly or by rotation (Section 10.5); or
-- unsigned, after an earlier record of the domain was signed.
+  earlier records, directly or by rotation (Section 10.5);
+- signed by a key that is not the publisher's, when no earlier record is signed;
+- unsigned, after an earlier record of the domain was signed; or
+- that the manifest does not cover, when neither it nor a later record the
+  reader takes in is signed.
 
-Records written before a domain began signing carry no signature. An
-implementation MAY accept an unsigned record that no signed record precedes,
-and MUST then report it as unsigned, so that a reader knows the record proves
-nothing about who wrote it. A delta carries each record's signatures and the
-keys that made them.
+A publisher with no key can therefore publish a domain and not extend it. Once
+it has a key, it publishes a new manifest with that key as `author`.
+
+Any other unsigned record is one that the manifest or a later signature covers.
+An implementation MAY accept it, and MUST then report it as unsigned. A delta
+carries each record's signatures and the keys that made them, with the keys
+those continue and the signatures of each rotation.
+
+These rules keep anyone else from adding to a domain. They do not show that a
+peer left out the newest records, which takes a second source (Section 14.1.2).
 
 #### 14.1.2 Witnessing
 
