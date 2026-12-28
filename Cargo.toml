@@ -34,6 +34,10 @@ pubsign = "0.1"
 
 # Applied to every crate via `[lints] workspace = true`. Handbook chapter 2:
 # configure lints once, at the workspace, and fix rather than silence.
+# pubdep reads the crates: what a change moved, and the rules its scenarios hold.
+[workspace.metadata.pubdep]
+name = "publet"
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

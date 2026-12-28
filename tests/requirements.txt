@@ -4,7 +4,7 @@
 # The steps and plugin the suite runs with; the nightly moves the pin.
 pubtestrules==0.8.15
 # `pubdep rules --check`: each rule in tests/features is run by its scenarios.
-pubdep==0.2.1
+pubdep==0.3.0
 -r requirements-pubrules.txt
 # Independent Ed25519 for tools/vectors/generate.py: it makes the signature
 # test vectors, and checks RFC 8032's keys, without using publet's code.
