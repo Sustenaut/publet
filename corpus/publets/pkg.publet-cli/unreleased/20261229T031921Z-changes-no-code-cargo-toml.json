@@ -1,0 +1,9 @@
+{
+  "calculated": {
+    "category": "internal",
+    "change": "Changes no code: `Cargo.toml`",
+    "from": "files"
+  },
+  "category": "internal",
+  "change": "Changes no code: `Cargo.toml`"
+}
