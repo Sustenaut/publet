@@ -32,6 +32,10 @@ serde_json = "1"
 # contract (Sustenaut/pubsign).
 pubsign = "0.1"
 
+# pubdep reads the crates: what a change moved, and the rules its scenarios hold.
+[workspace.metadata.pubdep]
+name = "publet"
+
 # Applied to every crate via `[lints] workspace = true`. Handbook chapter 2:
 # configure lints once, at the workspace, and fix rather than silence.
 [workspace.lints.rust]
