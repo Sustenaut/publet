@@ -1,1 +1,1 @@
-pubdocrules @ https://github.com/Sustenaut/pubdoc/releases/download/v0.8.2/pubdocrules-0.8.2-py3-none-any.whl#sha256=4fa058b2d51fba4368483940b049c181f8dd15f4094d176ee38645fc74d86356
+pubdocrules @ https://github.com/Sustenaut/pubdoc/releases/download/v0.9.0/pubdocrules-0.9.0-py3-none-any.whl#sha256=df56833492d87ec68b4d138742a432b4ffd2c892d952411b970f4241b30c7a49
