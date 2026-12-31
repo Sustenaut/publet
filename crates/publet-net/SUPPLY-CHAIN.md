@@ -127,9 +127,9 @@ procedural macro (P): code that runs while compiling.
 | `sync_wrapper` | 1.0.2 | - | audited by mozilla |  |
 | `synstructure` | 0.13.2 | - | audited by mozilla |  |
 | `thiserror` | 1.0.69 | B | trusted publisher (its publisher) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
-| `thiserror` | 2.0.26 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `thiserror` | 2.0.27 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `thiserror-impl` | 1.0.69 | P | trusted publisher (its publisher) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
-| `thiserror-impl` | 2.0.26 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `thiserror-impl` | 2.0.27 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `tinystr` | 0.8.4 | - | not audited (exempt) |  |
 | `tinyvec` | 1.13.3 | - | audited by mozilla |  |
 | `tokio` | 1.54.1 | - | not audited (exempt) |  |
