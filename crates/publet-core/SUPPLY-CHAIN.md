@@ -54,8 +54,8 @@ procedural macro (P): code that runs while compiling.
 | `subtle` | 2.6.1 | - | audited by isrg |  |
 | `syn` | 2.0.119 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `syn` | 3.0.12 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
-| `thiserror` | 2.0.26 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
-| `thiserror-impl` | 2.0.26 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `thiserror` | 2.0.27 | B | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
+| `thiserror-impl` | 2.0.27 | P | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |
 | `tinyvec` | 1.13.3 | - | audited by mozilla |  |
 | `typenum` | 1.20.1 | - | not audited (exempt) | Mozilla and Zcash published safe-to-deploy deltas 1.15.0 to 1.17.0; nothing covers 1.17.0 to this version, and no set has a full audit. Most of the crate is generated code. As of 2026-10-05. |
 | `unicode-ident` | 1.0.27 | - | trusted publisher (dtolnay) | Trusted by Mozilla, ISRG and the Bytecode Alliance, whose audits this project imports; publet adopts their decision rather than re-reviewing. |

@@ -1237,7 +1237,7 @@ dependencies = [
  "pubsign",
  "serde_json",
  "sha2",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "unicode-normalization",
 ]
 
@@ -1249,7 +1249,7 @@ dependencies = [
  "publet-algorithms",
  "publet-core",
  "publet-graph",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1260,7 +1260,7 @@ dependencies = [
  "publet-algorithms",
  "publet-core",
  "publet-graph",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1270,7 +1270,7 @@ dependencies = [
  "publet-algorithms",
  "publet-core",
  "publet-lint",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1289,7 +1289,7 @@ dependencies = [
  "publet-store",
  "reqwest",
  "tempfile",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tokio",
 ]
 
@@ -1308,7 +1308,7 @@ name = "publet-settle"
 version = "0.6.2"
 dependencies = [
  "publet-core",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1320,7 +1320,7 @@ dependencies = [
  "publet-domain",
  "redb",
  "tempfile",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
@@ -1370,7 +1370,7 @@ dependencies = [
  "rustc-hash",
  "rustls",
  "socket2",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tokio",
  "tracing",
  "web-time",
@@ -1393,7 +1393,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "slab",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
  "tinyvec",
  "tracing",
  "web-time",
@@ -1945,11 +1945,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.26"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eed097e7ea265c0cc610729d5a2542355ca5767d9611d32047dd348bb81eb622"
+checksum = "ea02127266918ef4da7ab8c4599b7fbd21e7bc6627fc2454b9834b3a17cfb7c6"
 dependencies = [
- "thiserror-impl 2.0.26",
+ "thiserror-impl 2.0.27",
 ]
 
 [[package]]
@@ -1965,13 +1965,14 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.26"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9123361536d497a5b4cf8fec9ff0206aeeb0279cf109811f238a64a956fa8e16"
+checksum = "8affb847cf9e2042115052c2c7103652ebffd3a83225849e2434b0266e7a0e1f"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.12",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -2111,7 +2112,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8517b2be1e65d326377c30e1e828c1c071924d51daa7902c571099b981c9a84e"
 dependencies = [
  "roxmltree",
- "thiserror 2.0.26",
+ "thiserror 2.0.27",
 ]
 
 [[package]]
