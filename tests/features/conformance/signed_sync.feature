@@ -71,3 +71,15 @@ Feature: A replica checks who signed the records of a domain
         | how                                                         | count |
         | signed from the third by a key that rotates the publisher's | 20    |
         | all signed by a key that rotates the publisher's            | 20    |
+        | signed from the third by a key linked to the publisher's    | 21    |
+
+    Scenario Outline: A key link that one of its two keys did not sign links nothing
+      Given a node serving a domain of five objects whose records are <how>
+      When a client synchronizes
+      Then it is refused, and nothing is stored
+      And stderr mentions "does not continue"
+
+      Examples:
+        | how                                                                           |
+        | signed from the third by a key linked to the publisher's by the publisher alone |
+        | signed from the third by a key linked to the publisher's by itself alone        |

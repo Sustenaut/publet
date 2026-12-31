@@ -1230,3 +1230,137 @@ fn the_legacy_cutoff_applies_only_to_a_reader_with_no_attester() {
         assert_eq!(g.signature_status(&claim_cid), SignatureStatus::Unattested);
     }
 }
+
+/// A `key-link` object by `to`, linking it to `from` (Section 10.5).
+fn key_link(from: &Cid, to: &Cid) -> (Cid, Vec<u8>) {
+    build(
+        publet_graph::KEY_LINK,
+        &to.to_string(),
+        "2026-10-13T00:00:00Z",
+        &[
+            ("from", Value::Text(from.to_string())),
+            ("to", Value::Text(to.to_string())),
+        ],
+    )
+}
+
+/// Section 10.5: a key made without `rotates` continues the key a link
+/// names, once both keys signed the link for the rotation purpose -- and
+/// not with either signature missing.
+// covers: Graph::rotated_from, Graph::continues_key
+#[test]
+fn a_link_signed_by_both_keys_continues_the_old_key() {
+    let (old_key, old_bytes, old_secret) = key(1, None);
+    let (new_key, new_bytes, new_secret) = key(2, None);
+    let (link, link_bytes) = key_link(&old_key, &new_key);
+    let (by_old, by_old_bytes) = sig(&old_key, &old_secret, "rotation", &link, &link_bytes);
+    let (by_new, by_new_bytes) = sig(&new_key, &new_secret, "rotation", &link, &link_bytes);
+    let base = [
+        (&old_key, &old_bytes),
+        (&new_key, &new_bytes),
+        (&link, &link_bytes),
+    ];
+
+    let mut g = Graph::new();
+    for (c, b) in base {
+        add(&mut g, c, b).unwrap();
+    }
+    assert_eq!(g.rotated_from(&new_key), None, "no signature");
+    add(&mut g, &by_old, &by_old_bytes).unwrap();
+    assert_eq!(g.rotated_from(&new_key), None, "the old key's alone");
+
+    let mut g = Graph::new();
+    for (c, b) in base {
+        add(&mut g, c, b).unwrap();
+    }
+    add(&mut g, &by_new, &by_new_bytes).unwrap();
+    assert_eq!(g.rotated_from(&new_key), None, "the new key's alone");
+    add(&mut g, &by_old, &by_old_bytes).unwrap();
+    assert_eq!(g.rotated_from(&new_key), Some(old_key.clone()));
+    assert!(g.continues_key(&old_key, &new_key));
+    assert!(
+        !g.continues_key(&new_key, &old_key),
+        "continuity runs forward only"
+    );
+
+    // A link signed for another purpose links nothing.
+    let mut g = Graph::new();
+    for (c, b) in base {
+        add(&mut g, c, b).unwrap();
+    }
+    for (signer, secret) in [(&old_key, &old_secret), (&new_key, &new_secret)] {
+        let (c, b) = sig(signer, secret, "authored", &link, &link_bytes);
+        add(&mut g, &c, &b).unwrap();
+    }
+    assert_eq!(g.rotated_from(&new_key), None, "signed for another purpose");
+}
+
+/// A key continues at most one earlier key: two signed links naming
+/// different earlier keys leave it continuing neither, whichever loads
+/// first, and a key object with `rotates` reads no link.
+// covers: Graph::rotated_from
+#[test]
+fn two_links_or_a_link_beside_rotates_do_not_count() {
+    let (first, first_bytes, first_secret) = key(1, None);
+    let (second, second_bytes, second_secret) = key(3, None);
+    let (new_key, new_bytes, new_secret) = key(2, None);
+    let signed_link = |from: &Cid, from_secret: &[u8; 32]| {
+        let (link, link_bytes) = key_link(from, &new_key);
+        let by_from = sig(from, from_secret, "rotation", &link, &link_bytes);
+        let by_new = sig(&new_key, &new_secret, "rotation", &link, &link_bytes);
+        vec![(link, link_bytes), by_from, by_new]
+    };
+    let one = signed_link(&first, &first_secret);
+    let other = signed_link(&second, &second_secret);
+    let keys = [
+        (first.clone(), first_bytes.clone()),
+        (second.clone(), second_bytes.clone()),
+        (new_key.clone(), new_bytes.clone()),
+    ];
+    for order in [[&one, &other], [&other, &one]] {
+        let mut g = Graph::new();
+        for (c, b) in keys.iter().chain(order[0].iter()).chain(order[1].iter()) {
+            add(&mut g, c, b).unwrap();
+        }
+        assert_eq!(g.rotated_from(&new_key), None, "two earlier keys");
+        assert!(!g.continues_key(&first, &new_key));
+        assert!(!g.continues_key(&second, &new_key));
+    }
+    // One link alone, in either order with the keys, counts.
+    let mut g = Graph::new();
+    for (c, b) in one.iter().rev().chain(keys.iter()) {
+        add(&mut g, c, b).unwrap();
+    }
+    assert_eq!(g.rotated_from(&new_key), Some(first.clone()));
+
+    // A key object that rotates from `first` reads no link to `second`.
+    let (rotating, rotating_bytes, rotating_secret) = key(4, Some(&first));
+    let (link, link_bytes) = key_link(&second, &rotating);
+    let mut g = Graph::new();
+    for (c, b) in [
+        (first.clone(), first_bytes.clone()),
+        (second.clone(), second_bytes.clone()),
+        (rotating.clone(), rotating_bytes.clone()),
+        (link.clone(), link_bytes.clone()),
+        sig(&second, &second_secret, "rotation", &link, &link_bytes),
+        sig(&rotating, &rotating_secret, "rotation", &link, &link_bytes),
+        sig(
+            &first,
+            &first_secret,
+            "rotation",
+            &rotating,
+            &rotating_bytes,
+        ),
+        sig(
+            &rotating,
+            &rotating_secret,
+            "rotation",
+            &rotating,
+            &rotating_bytes,
+        ),
+    ] {
+        add(&mut g, &c, &b).unwrap();
+    }
+    assert_eq!(g.rotated_from(&rotating), Some(first.clone()));
+    assert!(!g.continues_key(&second, &rotating));
+}

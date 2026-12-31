@@ -414,9 +414,24 @@ fn account_for(
             _ => None,
         })
         .collect();
-    let rotations = rotations_behind(&signers, &others);
+    let links = links_of(&others);
+    let rotations = rotations_behind(&signers, &others, &links);
     names.extend(signers);
     names.extend(rotations.values().cloned());
+    // A link that a key in the chain took over by is named by the hash the
+    // rotation signatures over it use, and those signatures are its two keys'.
+    let linked: BTreeMap<String, (String, String)> = links
+        .iter()
+        .filter(|(_, link)| rotations.get(&link.to) == Some(&link.from))
+        .map(|(cid, link)| (cid.clone(), (link.to.clone(), link.from.clone())))
+        .collect();
+    // Of a link's two names, the one its signatures use, as the graph checks
+    // them against the link by that name.
+    let targets: BTreeSet<String> = signatures
+        .iter()
+        .filter_map(|bytes| target_and_author(bytes).0)
+        .collect();
+    names.extend(linked.keys().filter(|cid| targets.contains(*cid)).cloned());
     for bytes in signatures {
         let accounted = match target_and_author(&bytes) {
             (Some(target), Some(author)) => {
@@ -424,6 +439,9 @@ fn account_for(
                     || rotations
                         .get(&target)
                         .is_some_and(|previous| author == target || author == *previous)
+                    || linked
+                        .get(&target)
+                        .is_some_and(|(to, from)| author == *to || author == *from)
             }
             _ => false,
         };
@@ -437,7 +455,9 @@ fn account_for(
     }
     for bytes in others {
         let cid = named(&bytes, &names).ok_or_else(|| not_in_domain(&bytes))?;
-        if Object::parse(&bytes).is_ok_and(|o| o.peek().kind() == "key") {
+        if Object::parse(&bytes)
+            .is_ok_and(|o| o.peek().kind() == "key" || o.peek().kind() == publet_graph::KEY_LINK)
+        {
             held.signing.push((cid.clone(), bytes.clone()));
         }
         objects.push((cid, bytes));
@@ -472,11 +492,58 @@ fn all_members_there(
     Ok(())
 }
 
+/// A key link (Section 10.5): the key it links, `to`, and the earlier key
+/// it links that one to, `from`.
+#[derive(Clone)]
+pub(crate) struct Link {
+    pub(crate) to: String,
+    pub(crate) from: String,
+}
+
+/// Each key link among `objects`, under both identifiers its rotation
+/// signatures may name it by, with what it links. Only a link its `to` key
+/// authored is one.
+fn links_of(objects: &[Vec<u8>]) -> BTreeMap<String, Link> {
+    objects
+        .iter()
+        .filter_map(|bytes| Some((bytes, link_of(bytes)?)))
+        .flat_map(|(bytes, link)| {
+            [HashAlg::DEFAULT, HashAlg::Sha2_256]
+                .map(|alg| (Cid::of(bytes, alg).to_string(), link.clone()))
+        })
+        .collect()
+}
+
+/// What the `key-link` object in `bytes` links, if it is one its `to` key
+/// authored.
+pub(crate) fn link_of(bytes: &[u8]) -> Option<Link> {
+    let parsed = Object::parse(bytes).ok()?;
+    let object = parsed.peek();
+    if object.kind() != publet_graph::KEY_LINK {
+        return None;
+    }
+    let text = |field: &str| {
+        object
+            .body()
+            .get(field)
+            .and_then(Value::as_text)
+            .map(ToOwned::to_owned)
+    };
+    let (to, from) = (text("to")?, text("from")?);
+    (object.author().to_string() == to && to != from).then_some(Link { to, from })
+}
+
 /// The keys that `signers` took over from, directly or not: each key that
 /// rotates another, with the one it rotates, among the key objects in
-/// `objects`. Whether both signed the rotation is not checked here.
-fn rotations_behind(signers: &BTreeSet<String>, objects: &[Vec<u8>]) -> BTreeMap<String, String> {
-    let rotated: BTreeMap<String, String> = objects
+/// `objects`, and each key without `rotates` that exactly one earlier key
+/// is linked to by `links`. Whether both signed the rotation or the link
+/// is not checked here: the signature graph checks that.
+fn rotations_behind(
+    signers: &BTreeSet<String>,
+    objects: &[Vec<u8>],
+    links: &BTreeMap<String, Link>,
+) -> BTreeMap<String, String> {
+    let mut rotated: BTreeMap<String, String> = objects
         .iter()
         .filter_map(|bytes| Some((bytes, rotated_from(bytes)?)))
         .flat_map(|(bytes, previous)| {
@@ -484,6 +551,18 @@ fn rotations_behind(signers: &BTreeSet<String>, objects: &[Vec<u8>]) -> BTreeMap
                 .map(|alg| (Cid::of(bytes, alg).to_string(), previous.clone()))
         })
         .collect();
+    let mut linked: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for link in links.values() {
+        linked
+            .entry(link.to.clone())
+            .or_default()
+            .insert(link.from.clone());
+    }
+    for (to, froms) in linked {
+        if froms.len() == 1 && !rotated.contains_key(&to) {
+            rotated.extend(froms.into_iter().map(|from| (to.clone(), from)));
+        }
+    }
     let mut behind = BTreeMap::new();
     for signer in signers {
         let mut key = signer;

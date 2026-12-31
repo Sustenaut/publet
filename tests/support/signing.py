@@ -25,7 +25,8 @@ def bstr(data: bytes) -> bytes:
 class Key:
     """A key named by `seed`, with its `key` object (Section 10.1)."""
 
-    def __init__(self, seed: str, principal: str | None = "human", rotates: Key | None = None):
+    def __init__(self, seed: str, principal: str | None = "human", rotates: Key | None = None,
+                 links: Key | None = None, link_signers: tuple[str, ...] = ("from", "to")):
         self.private = Ed25519PrivateKey.from_private_bytes(hashlib.sha256(seed.encode()).digest())
         public = self.private.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
         fields = [("alg", text("ed25519")), ("pubkey", bstr(public))]
@@ -39,6 +40,16 @@ class Key:
         self.rotation = [] if rotates is None else [
             rotates.object, *(key.sign(self.object, "rotation") for key in (rotates, self))
         ]
+        # A key made without `rotates` continues `links` by a key link
+        # (Section 10.5): an object it authors naming both keys, which both
+        # sign for "rotation" -- or only those `link_signers` names.
+        if links is not None:
+            self.link = obj("key-link", self.cid, CREATED, [
+                ("from", text(links.cid)), ("to", text(self.cid)),
+            ])
+            signers = {"from": links, "to": self}
+            self.rotation = [links.object, self.link,
+                             *(signers[name].sign(self.link, "rotation") for name in link_signers)]
 
     def sign(self, target: bytes, purpose: str = "authored", value: bytes | None = None) -> bytes:
         """A `sig` object over `target`, or with `value` as its signature instead."""

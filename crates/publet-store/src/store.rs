@@ -138,7 +138,9 @@ impl Store {
     }
 
     /// The `sig` objects held that sign `target`, each with its author's
-    /// identifier, in the order of the signatures' identifiers.
+    /// identifier, in the order of the signatures' identifiers; and, for a
+    /// key, the key links (`publet_graph::KEY_LINK`, Section 10.5) that link
+    /// it to an earlier key, with theirs.
     ///
     /// # Errors
     ///
@@ -706,14 +708,19 @@ impl Store {
     }
 }
 
-/// For a `sig` object, the identifier it signs and its author's.
+/// For a `sig` object, the identifier it signs and its author's; for a key
+/// link, the key it links and its author's.
 fn signed(bytes: &[u8]) -> Option<(String, String)> {
     let parsed = Object::parse(bytes).ok()?;
     let object = parsed.peek();
-    if object.kind() != "sig" {
-        return None;
-    }
-    let target = object.body().get("target").and_then(Value::as_text)?;
+    // A key link (Section 10.5) is indexed under the key it links, `to`, so
+    // a key's entries lead to the earlier key it continues.
+    let field = match object.kind() {
+        "sig" => "target",
+        kind if kind == publet_graph::KEY_LINK => "to",
+        _ => return None,
+    };
+    let target = object.body().get(field).and_then(Value::as_text)?;
     Some((target.to_owned(), object.author().to_string()))
 }
 

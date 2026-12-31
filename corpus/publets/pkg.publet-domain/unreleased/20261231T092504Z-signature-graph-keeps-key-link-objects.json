@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "signature_graph keeps key-link objects, so check_records follows a key link"
+}

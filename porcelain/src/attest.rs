@@ -184,8 +184,9 @@ fn attach_index(here: &Path, request: &str, signature: &str, created: &str) -> R
     Ok(())
 }
 
-/// The keys `author` succeeds, back through every rotation, and the
-/// `rotation` signatures over each, as the store holds them.
+/// The keys `author` succeeds, back through every rotation and key link
+/// (Section 10.5), each link, and the `rotation` signatures over each key
+/// and link, as the store holds them.
 fn succession(store: &Store, author: &Cid) -> Result<Vec<(Cid, Vec<u8>)>, String> {
     let get = |cid: &Cid| store.get(cid).map_err(|e| e.to_string());
     let mut keys = vec![author.clone()];
@@ -195,15 +196,19 @@ fn succession(store: &Store, author: &Cid) -> Result<Vec<(Cid, Vec<u8>)>, String
         let Ok(object) = Object::parse(&bytes) else {
             break;
         };
-        let Some(previous) = object
+        let rotates = object
             .peek()
             .body()
             .get("rotates")
-            .and_then(Value::as_text)
-            .and_then(|p| p.parse::<Cid>().ok())
-        else {
-            break;
+            .map(|r| r.as_text().and_then(|p| p.parse::<Cid>().ok()));
+        let previous = match rotates {
+            Some(previous) => previous,
+            None => linked_from(store, &key)?.map(|(link, from)| {
+                keys.push(link);
+                from
+            }),
         };
+        let Some(previous) = previous else { break };
         keys.push(previous.clone());
         key = previous;
     }
@@ -227,6 +232,42 @@ fn succession(store: &Store, author: &Cid) -> Result<Vec<(Cid, Vec<u8>)>, String
             });
         if keep && cid.verifies(&bytes) {
             found.push((cid, bytes));
+        }
+    }
+    Ok(found)
+}
+
+/// The key link the store holds for `key`, authored by it and naming it in
+/// `to`, and the earlier key it names; none when there is none, or when
+/// links name different earlier keys (Section 10.5).
+pub(crate) fn linked_from(store: &Store, key: &Cid) -> Result<Option<(Cid, Cid)>, String> {
+    let text = key.to_string();
+    let mut found: Option<(Cid, Cid)> = None;
+    for (entry, author) in store.signatures_of(&text).map_err(|e| e.to_string())? {
+        let Ok(cid) = entry.parse::<Cid>() else {
+            continue;
+        };
+        let Some(bytes) = store.get(&cid).map_err(|e| e.to_string())? else {
+            continue;
+        };
+        let Ok(parsed) = Object::parse(&bytes) else {
+            continue;
+        };
+        let object = parsed.peek();
+        if object.kind() != publet_graph::KEY_LINK || author != text {
+            continue;
+        }
+        let field = |name: &str| object.body().get(name).and_then(Value::as_text);
+        let Some(from) = field("from").and_then(|f| f.parse::<Cid>().ok()) else {
+            continue;
+        };
+        if field("to") != Some(text.as_str()) {
+            continue;
+        }
+        match &found {
+            None => found = Some((cid, from)),
+            Some((_, earlier)) if *earlier == from => {}
+            Some(_) => return Ok(None),
         }
     }
     Ok(found)

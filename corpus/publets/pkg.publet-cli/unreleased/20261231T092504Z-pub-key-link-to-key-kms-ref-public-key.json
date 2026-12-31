@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "pub key link --to=KEY --kms=REF --public-key=FILE [--from-retired=KEY] links a KMS key object made without rotates to the workspace's key, or a retired one: the earlier key signs the link, the KMS signs it by --prepare and --attach, and pub corpus attest commits it with the rest of the succession"
+}

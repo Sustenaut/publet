@@ -2336,7 +2336,22 @@ distinguished from four independent ones.
 A new key object with `rotates` set, signed by **both** keys, transfers
 continuity. Moving from a legacy `ed25519` key to an `mldsa87` key is such a
 rotation, and is how a legacy key's line of work continues under a current
-algorithm. A `revoke` object signed by the key, or by a threshold it
+algorithm.
+
+A key object made without `rotates` -- one registered on its own, such as a
+key a KMS holds -- continues an earlier key through a **key link**:
+
+```
+  { pub: "1", type: "key-link", created, author: <the key linked>,
+    body: { from: <CID of the earlier key>, to: <CID of the key linked> } }
+```
+
+`author` and `to` MUST name the same key. The link transfers continuity
+when **both** keys sign it for the `rotation` purpose, as for a rotation.
+A key that two links name with different `from` keys continues neither,
+and a key object with `rotates` takes no link: a key continues at most one
+earlier key. A link changes no object already signed, so a generation the
+linked key signed before the link existed counts once the link is held. A `revoke` object signed by the key, or by a threshold it
 designated in advance, declares it invalid from a stated instant with scope
 `all` or `after-effective`.
 
@@ -3337,7 +3352,7 @@ Registries below operate under Specification Required.
 | | Registry | Initial entries |
 |---|---|---|
 | 18.1 | Hash algorithms | `sha2-384` (required, new objects), `sha2-256` (required, legacy), `sha3-256`, `blake3` |
-| 18.2 | Object types | `claim.prose`, `claim.relation`, `claim.annotation`, `doc`, `key`, `sig`, `revoke`, `policy`, `snapshot`, `eval`, `bounty`, `tombstone`, `anchor`, `domain`, `generation`, `proposal`, `attestation`, `attestation.chunk` |
+| 18.2 | Object types | `claim.prose`, `claim.relation`, `claim.annotation`, `doc`, `key`, `key-link`, `sig`, `revoke`, `policy`, `snapshot`, `eval`, `bounty`, `tombstone`, `anchor`, `domain`, `generation`, `proposal`, `attestation`, `attestation.chunk` |
 | 18.3 | Claim classes | `formal`, `empirical`, `attributive`, `definitional`, `normative`, `expressive`, `archival`, `procedural`, `performative` |
 | 18.4 | Relation kinds | `supersedes`, `translates`, `implements`, `depends`, `disputes`, `supports`, `equivalent`, `retracts`, `derived-from`, `delegates` |
 | 18.5 | Annotation kinds | `assessment`, `verdict`, `settled`, `classifies`, `tagged`, `critique`, `usage`, `resolution`, `trusts`, `attests`, `affiliated`, `personhood`, `assumes-accountability`, `timestamped`, `triage`, `well-formed`, `witnessed` |

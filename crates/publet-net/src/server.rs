@@ -324,6 +324,40 @@ fn signatures_of(store: &Store, records: &[String]) -> Result<Vec<Vec<u8>>, Stat
                 }
             }
             keys.push(previous);
+        } else {
+            // A key without `rotates` continues the key a link names: the
+            // link, which the store indexes under the key, comes with both
+            // its rotation signatures, and the earlier key is followed too.
+            for (entry, author) in store
+                .signatures_of(&key)
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+            {
+                let Ok(link_cid) = entry.parse::<Cid>() else {
+                    continue;
+                };
+                let Ok(Some(link_bytes)) = store.get(&link_cid) else {
+                    continue;
+                };
+                let Some(link) = crate::sync::link_of(&link_bytes) else {
+                    continue;
+                };
+                if author != key || link.to != key {
+                    continue;
+                }
+                for (sig, signer) in store
+                    .signatures_of(&link_cid.to_string())
+                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+                {
+                    if (signer == key || signer == link.from)
+                        && let Ok(cid) = sig.parse::<Cid>()
+                        && let Ok(Some(bytes)) = store.get(&cid)
+                    {
+                        out.push(bytes);
+                    }
+                }
+                out.push(link_bytes);
+                keys.push(link.from);
+            }
         }
         out.push(bytes);
     }

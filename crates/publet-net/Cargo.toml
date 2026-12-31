@@ -23,6 +23,7 @@ all-features = true
 [dependencies]
 publet-core.workspace = true
 publet-domain.workspace = true
+publet-graph.workspace = true
 publet-algorithms.workspace = true
 publet-store.workspace = true
 thiserror.workspace = true

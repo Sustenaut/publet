@@ -409,8 +409,9 @@ pub fn check_publisher(
     }
 }
 
-/// The graph [`check_records`] needs: the generation records, signatures and
-/// keys among `objects`, which may hold anything else too. An object that
+/// The graph [`check_records`] needs: the generation records, signatures,
+/// keys and key links ([`publet_graph::KEY_LINK`]) among `objects`, which may
+/// hold anything else too. An object that
 /// cannot be read is left out.
 ///
 /// # Examples
@@ -438,8 +439,10 @@ pub fn signature_graph(objects: &[(Cid, Vec<u8>)]) -> Graph {
         .iter()
         .filter(|(cid, bytes)| {
             cid.verifies(bytes)
-                && Object::parse(bytes)
-                    .is_ok_and(|o| matches!(o.peek().kind(), "generation" | "sig" | "key"))
+                && Object::parse(bytes).is_ok_and(|o| {
+                    matches!(o.peek().kind(), "generation" | "sig" | "key")
+                        || o.peek().kind() == publet_graph::KEY_LINK
+                })
         })
         .cloned();
     publet_graph::load::from_objects_quietly(relevant).unwrap_or_default()
