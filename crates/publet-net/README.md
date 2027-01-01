@@ -19,7 +19,7 @@ for how each is tested.
 
 ```toml
 [dependencies]
-publet-net = "0.6"
+publet-net = "0.7"
 # The store it serves from and copies into.
 publet-store = "0.6"
 # Its identifiers and objects are publet-core's.

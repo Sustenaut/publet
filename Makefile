@@ -91,15 +91,15 @@ release-pr: ## Cut a release: publish the package publet and open a release PR
 
 # The crates released on their own: what each would publish, packaged and
 # compiled exactly as crates.io would receive it.
-PUBLISHED := publet-core publet-algorithms publet-graph publet-lint publet-domain publet-net
+PUBLISHED := publet-core publet-algorithms publet-graph publet-lint publet-domain publet-store publet-net
 # pubrules.mk writes and checks SUPPLY-CHAIN.md for these.
 SUPPLY_CHAIN_CRATES = $(PUBLISHED)
 
 # The published crates' minimum Rust version, as their manifests declare it.
 # CI passes the lowest rust-version any package states, which is this.
-# publet-net is not among them: it asks for the workspace's toolchain, as the
-# publet-store it builds on does.
-MSRV_CRATES := $(filter-out publet-net,$(PUBLISHED))
+# publet-store and publet-net are not among them: they ask for the
+# workspace's toolchain.
+MSRV_CRATES := $(filter-out publet-store publet-net,$(PUBLISHED))
 msrv: PUBLISHED_CRATES = $(MSRV_CRATES)
 MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"/\1/p' crates/publet-core/Cargo.toml)
 

@@ -21,10 +21,14 @@ use crate::view::{Annotation, Class, ProseClaim, Relation, RelationKind};
 /// purpose cannot be taken for consent to a rotation.
 pub const ROTATION_PURPOSE: &str = "rotation";
 
-/// The kind of object that links an existing key object to the earlier key
-/// it continues (Section 10.5), for a key object made without `rotates`:
-/// authored by that key, its body names the earlier key in `from` and the
-/// key itself in `to`, and both keys sign it for [`ROTATION_PURPOSE`].
+/// The kind of object that links a key object made without `rotates` to the
+/// earlier key it continues (Section 10.5).
+///
+/// A link is authored by the key it links, and its body names the earlier
+/// key in `from` and the linked key in `to`. It counts only when both keys
+/// sign it for [`ROTATION_PURPOSE`]. [`Graph::rotated_from`] reads links
+/// only for a key object without `rotates`. A key that two counted links
+/// tie to different earlier keys continues neither.
 pub const KEY_LINK: &str = "key-link";
 
 /// The most rotations followed from one key back to an earlier one. A chain
@@ -1044,10 +1048,12 @@ impl Graph {
     /// A key object without `rotates` -- one registered on its own, before
     /// anything linked it -- rotates from the key a [`KEY_LINK`] object
     /// names in `from`, when that link is authored by `successor`, names it
-    /// in `to`, and is signed for [`ROTATION_PURPOSE`] by both keys. Two
-    /// links that name different earlier keys for one successor leave it
-    /// rotating from neither: a key continues at most one earlier key. A key
-    /// object with `rotates` reads no link.
+    /// in `to`, and is signed for [`ROTATION_PURPOSE`] by both keys. A link
+    /// that either key has not signed counts for nothing. Two counted links
+    /// that name different earlier keys leave `successor` rotating from
+    /// neither, because a key continues at most one earlier key. A key
+    /// object with `rotates` reads no link, even when its rotation lacks a
+    /// signature.
     ///
     /// # Examples
     ///
@@ -1124,8 +1130,9 @@ impl Graph {
 
     /// The one earlier key that [`KEY_LINK`] objects in this graph link
     /// `successor` to, each authored by `successor`, naming it in `to`, and
-    /// signed for [`ROTATION_PURPOSE`] by both keys; `None` when there is
-    /// none, or when links name different earlier keys.
+    /// signed for [`ROTATION_PURPOSE`] by both keys. It is `None` when no
+    /// such link is held, or when two such links name different earlier
+    /// keys.
     fn linked_from(&self, successor: &Cid) -> Option<Cid> {
         let to = successor.to_string();
         let mut found: Option<Cid> = None;

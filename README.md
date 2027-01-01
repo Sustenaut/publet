@@ -216,6 +216,7 @@ pub sign --restore-key [--expect=CID] [--principal=... --created=...]  # the key
 pub sign --prepare --purpose=... --target=CID | --attach --request=FILE --signature=HEX  # sign with a key a KMS holds
 pub key new --kms=REF --public-key=FILE --principal=...    # register a key a KMS holds; no secret here
 pub key succeed [--kms=REF --public-key=FILE]              # move to a new ML-DSA-87 key, local or KMS-held
+pub key link --to=KEY --kms=REF --public-key=FILE [--from-retired=KEY]  # link a KMS key made on its own to this key
 pub policy --root=CID[:WEIGHT]...                          # author a policy, and adopt it
 pub domain --dir=DIR --label=... --bound=BYTES             # a domain's manifest and genesis generation
 pub propose CID... [--basis=N]   # what has moved under these objects since the basis
@@ -626,7 +627,7 @@ and nothing else came. The publisher is the author of the manifest, which the
 domain's identifier commits to. The identifier commits to the membership the
 manifest names too, so the records up to that one need no signature, and an
 unsigned one is taken in with a warning. A later record needs the publisher's
-signature, or that of a key that continues it by rotation, on itself or on a
+signature, or that of a key that continues it by rotation or by a key link, on itself or on a
 record after it. Any other is refused, and so is a signature that does not
 verify, or a record left unsigned after a signed one. So a peer cannot add to a
 domain, and leaving the signatures out gains it nothing. It can still
