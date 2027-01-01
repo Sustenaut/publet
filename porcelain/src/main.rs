@@ -211,7 +211,7 @@ const COMMANDS: &[Cmd] = &[
     },
     Cmd {
         name: "key",
-        help: "Register a key a KMS holds, or succeed the current key.",
+        help: "Register a key a KMS holds, succeed the current key, or link a KMS key to it.",
         options: &[],
         operands: None,
         writes: None,

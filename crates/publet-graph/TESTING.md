@@ -103,7 +103,7 @@ A test claims only items of the module it tests. The files are linked below.
 | `Graph::cids` | 1 | - |
 | `Graph::class_path` | 1 | - |
 | `Graph::classified_under` | 1 | - |
-| `Graph::continues_key` | 1 | `a_rotation_signed_by_both_keys_continues_the_old_key`, `rotations_chain_and_forged_signatures_do_not_count` |
+| `Graph::continues_key` | 1 | `a_link_signed_by_both_keys_continues_the_old_key`, `a_rotation_signed_by_both_keys_continues_the_old_key`, `rotations_chain_and_forged_signatures_do_not_count` |
 | `Graph::critiques_of` | 1 | - |
 | `Graph::delegates_lineage` | 1 | - |
 | `Graph::depends_closure` | 1 | - |
@@ -123,7 +123,7 @@ A test claims only items of the module it tests. The files are linked below.
 | `Graph::object` | 1 | - |
 | `Graph::out` | 1 | - |
 | `Graph::prose_claim` | 1 | - |
-| `Graph::rotated_from` | 1 | `a_rotation_signed_by_both_keys_continues_the_old_key`, `rotations_chain_and_forged_signatures_do_not_count` |
+| `Graph::rotated_from` | 1 | `a_link_signed_by_both_keys_continues_the_old_key`, `a_rotation_signed_by_both_keys_continues_the_old_key`, `rotations_chain_and_forged_signatures_do_not_count`, `two_links_or_a_link_beside_rotates_do_not_count` |
 | `Graph::set_attested` | 1 | `the_legacy_cutoff_applies_only_to_a_reader_with_no_attester` |
 | `Graph::set_legacy_cutoff_passed` | 1 | `the_legacy_cutoff_applies_only_to_a_reader_with_no_attester` |
 | `Graph::signature_status` | 1 | `the_legacy_cutoff_applies_only_to_a_reader_with_no_attester` |

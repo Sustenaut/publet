@@ -201,8 +201,14 @@ pub(crate) fn run_key(args: &[String]) -> Result<(), String> {
     let mut principal = None;
     let mut label = None;
     let mut created: Option<String> = None;
+    let mut to = None;
+    let mut from_retired = None;
     for arg in rest {
-        if let Some(v) = arg.strip_prefix("--kms=") {
+        if let Some(v) = arg.strip_prefix("--to=") {
+            to = Some(v.to_owned());
+        } else if let Some(v) = arg.strip_prefix("--from-retired=") {
+            from_retired = Some(v.to_owned());
+        } else if let Some(v) = arg.strip_prefix("--kms=") {
             kms = Some(v.to_owned());
         } else if let Some(v) = arg.strip_prefix("--public-key=") {
             public_key = Some(v.to_owned());
@@ -238,12 +244,21 @@ pub(crate) fn run_key(args: &[String]) -> Result<(), String> {
             held.as_ref(),
             &created,
         ),
+        "link" => {
+            let held = held.ok_or(
+                "--kms=REF and --public-key=FILE are required: `pub key link` links a key a \
+                 KMS holds",
+            )?;
+            let to = to.ok_or("--to=KEY is required: the key object to link")?;
+            link(&ws, &here, &to, &held, from_retired.as_deref(), &created)
+        }
         other => Err(format!("unknown key command: {other}\n{KEY_USAGE}")),
     }
 }
 
 const KEY_USAGE: &str = "usage: pub key new --kms=REF --public-key=FILE --principal=P [--label=L]\n       \
-     pub key succeed [--kms=REF --public-key=FILE] --principal=P [--label=L]";
+     pub key succeed [--kms=REF --public-key=FILE] --principal=P [--label=L]\n       \
+     pub key link --to=KEY --kms=REF --public-key=FILE [--from-retired=KEY]";
 
 /// A key a KMS holds: the key version's resource name and its ML-DSA-87
 /// public key.
@@ -798,6 +813,250 @@ fn succeed(
         held.is_some(),
     );
     Ok(())
+}
+
+/// Section 10.5's link: an existing ML-DSA-87 key object a KMS holds, `to`,
+/// made without `rotates`, continues the workspace's current key -- or, with
+/// `from_retired`, a key already retired under `.publet/retired/`. A
+/// [`publet_graph::KEY_LINK`] object authored by `to` names both keys; the
+/// earlier key signs it here for [`publet_graph::ROTATION_PURPOSE`], and the
+/// KMS signs it afterwards by `--prepare`/`--attach`. `author` then names
+/// `to`, and the earlier key's secret is kept under `.publet/retired/`.
+fn link(
+    ws: &Workspace,
+    here: &std::path::Path,
+    to: &str,
+    held: &Held,
+    from_retired: Option<&str>,
+    created: &str,
+) -> Result<(), String> {
+    let to: Cid = to
+        .parse()
+        .map_err(|e| format!("--to is not an object identifier: {e}"))?;
+    let store = ws.store()?;
+    let retired = here.join(DIR).join("retired");
+    let Earlier {
+        old,
+        alg: old_alg,
+        seed: old_seed,
+        object: old_object,
+        retire,
+    } = earlier_key(ws, here, &store, &retired, from_retired)?;
+    let to_object = linked_key(here, &store, &to, &old, held)?;
+    // Where the earlier key's secret is kept: already there for a retired
+    // key; for the workspace's own, a place nothing holds yet.
+    let tail = old
+        .to_string()
+        .rsplit(':')
+        .next()
+        .unwrap_or("key")
+        .to_owned();
+    let kept = retired.join(format!("{KEY_FILE}.{tail}"));
+    if retire.is_some() && kept.exists() {
+        return Err(format!(
+            "{} already exists; nothing was changed",
+            kept.display()
+        ));
+    }
+    let link_bytes = Object::builder(publet_graph::KEY_LINK, &to.to_string())
+        .created(created)
+        .field("from", Value::Text(old.to_string()))
+        .field("to", Value::Text(to.to_string()))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let link_cid = Cid::of(&link_bytes, HashAlg::DEFAULT);
+    let purpose = publet_graph::ROTATION_PURPOSE;
+    let (by_old, by_old_bytes) = sig_with(
+        &old_seed,
+        old_alg,
+        &old.to_string(),
+        created,
+        purpose,
+        &link_cid,
+        &link_bytes,
+    )?;
+    store
+        .put(&to, to_object.bytes())
+        .map_err(|e| e.to_string())?;
+    store
+        .put(&old, old_object.bytes())
+        .map_err(|e| e.to_string())?;
+    store
+        .put(&link_cid, &link_bytes)
+        .map_err(|e| e.to_string())?;
+    store
+        .put(&by_old, &by_old_bytes)
+        .map_err(|e| e.to_string())?;
+    if let Some(path) = &retire {
+        std::fs::create_dir_all(&retired).map_err(|e| e.to_string())?;
+        std::fs::rename(path, &kept).map_err(|e| e.to_string())?;
+    }
+    ws.set(KEY_REF, &held.key_ref)?;
+    ws.set("author", &to.to_string())?;
+
+    report_link(&link_cid, &to, &old, &by_old, &kept, &held.key_ref);
+    Ok(())
+}
+
+/// The key a link continues: its identifier, secret and key object, and
+/// the secret's file when it is the workspace's own, to retire.
+struct Earlier {
+    old: Cid,
+    alg: SigAlg,
+    seed: [u8; 32],
+    object: Object,
+    retire: Option<std::path::PathBuf>,
+}
+
+/// The workspace's current local key, or the retired key `from_retired`
+/// names, checked against its key object.
+fn earlier_key(
+    ws: &Workspace,
+    here: &std::path::Path,
+    store: &publet_store::Store,
+    retired: &std::path::Path,
+    from_retired: Option<&str>,
+) -> Result<Earlier, String> {
+    let (old, alg, seed, retire) = if let Some(old) = from_retired {
+        let old: Cid = old
+            .parse()
+            .map_err(|e| format!("--from-retired is not an object identifier: {e}"))?;
+        if key_path(here).exists() {
+            return Err(
+                "this workspace holds a local key; --from-retired is for a workspace whose \
+                 own key a KMS holds, as after `pub key succeed --kms`"
+                    .to_owned(),
+            );
+        }
+        let tail = old
+            .to_string()
+            .rsplit(':')
+            .next()
+            .unwrap_or("key")
+            .to_owned();
+        let path = retired.join(format!("{KEY_FILE}.{tail}"));
+        let (alg, seed) =
+            read_key_file(&path).map_err(|e| format!("no retired secret for {old}: {e}"))?;
+        (old, alg, seed, None)
+    } else {
+        if let Some(current) = key_ref(ws) {
+            return Err(format!(
+                "this workspace's key is held in a KMS ({current}); link from a retired \
+                 local key with --from-retired=KEY"
+            ));
+        }
+        let path = key_path(here);
+        let (alg, seed) = read_key_file(&path).map_err(|e| format!("nothing to link from: {e}"))?;
+        let old = ws
+            .get("author")
+            .and_then(|a| a.parse::<Cid>().ok())
+            .ok_or("no author configured; run `pub sign --generate-key` first")?;
+        (old, alg, seed, Some(path))
+    };
+    let object = stored_key(here, store, &old)?.ok_or(format!(
+        "the key {old} is neither in this workspace's store nor in objects/"
+    ))?;
+    let Some((stated_alg, stated)) = publet_graph::key_of(&object) else {
+        return Err(format!("{old} states no public key"));
+    };
+    let held_now = publet_core::verifying_key(alg, &seed).map_err(|e| e.to_string())?;
+    if stated_alg != alg || stated != held_now.as_slice() {
+        return Err(format!(
+            "the secret held is not the secret of {old}; nothing was changed"
+        ));
+    }
+    Ok(Earlier {
+        old,
+        alg,
+        seed,
+        object,
+        retire,
+    })
+}
+
+/// The key object `to` a link continues to: in the store or `objects/`, an
+/// ML-DSA-87 key stating the KMS key `held`'s public key, without `rotates`,
+/// and not the earlier key itself.
+fn linked_key(
+    here: &std::path::Path,
+    store: &publet_store::Store,
+    to: &Cid,
+    old: &Cid,
+    held: &Held,
+) -> Result<Object, String> {
+    let to_object = stored_key(here, store, to)?.ok_or(format!(
+        "the key {to} is neither in this workspace's store nor in objects/"
+    ))?;
+    match publet_graph::key_of(&to_object) {
+        Some((SigAlg::MlDsa87, pubkey)) if pubkey == held.public_key.as_slice() => {}
+        Some((SigAlg::MlDsa87, _)) => {
+            return Err(format!(
+                "{to} states another public key than the KMS key {}; nothing was changed",
+                held.key_ref
+            ));
+        }
+        _ => {
+            return Err(format!(
+                "{to} is not an ML-DSA-87 key object; nothing was changed"
+            ));
+        }
+    }
+    if to_object.body().get("rotates").is_some() {
+        return Err(format!(
+            "{to} already rotates from another key, which a link cannot change; nothing was changed"
+        ));
+    }
+    if to == old {
+        return Err(format!("{to} cannot be linked to itself"));
+    }
+    Ok(to_object)
+}
+
+/// What `link` did, and what is left for the KMS to sign.
+fn report_link(
+    link_cid: &Cid,
+    to: &Cid,
+    old: &Cid,
+    by_old: &Cid,
+    kept: &std::path::Path,
+    key_ref: &str,
+) {
+    let purpose = publet_graph::ROTATION_PURPOSE;
+    println!("link     {link_cid}");
+    println!("key      {to}");
+    println!("from     {old}");
+    println!("signed   {by_old} (by {old})");
+    println!("pending  the linked key's own signature, by the KMS");
+    println!("retired  {}", kept.display());
+    println!();
+    println!("`author` now names {to}, which the KMS holds ({key_ref}).");
+    println!("The link counts once that key signs it too (Section 10.5):");
+    println!("  pub sign --prepare --purpose={purpose} --target={link_cid} > request.json");
+    println!("then have the KMS sign the request's mu, and");
+    println!("  pub sign --attach --request=request.json --signature=HEX");
+    println!("`pub corpus attest` commits the link and both signatures.");
+}
+
+/// The key object `cid`, from the store or else from `objects/`, checked
+/// against its identifier.
+fn stored_key(
+    here: &std::path::Path,
+    store: &publet_store::Store,
+    cid: &Cid,
+) -> Result<Option<Object>, String> {
+    let file = here
+        .join("objects")
+        .join(format!("{}.cbor", cid.to_string().replace(':', "_")));
+    let bytes = store
+        .get(cid)
+        .map_err(|e| e.to_string())?
+        .or_else(|| std::fs::read(&file).ok());
+    let Some(bytes) = bytes else { return Ok(None) };
+    let object = Object::parse(&bytes)
+        .and_then(|o| o.verify(cid))
+        .map_err(|e| format!("{cid} is not the object its bytes say: {e}"))?
+        .into_inner();
+    Ok((object.kind() == "key").then_some(object))
 }
 
 /// What `succeed` did, and for a KMS key what is left to do.

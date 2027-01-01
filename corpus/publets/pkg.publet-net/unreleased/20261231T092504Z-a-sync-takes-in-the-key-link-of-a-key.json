@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "A sync takes in the key link of a key that signed the domain's records, with both its rotation signatures, and a node sends them with the key, so a domain whose publisher key was linked syncs; only a link both keys signed counts or is sent, so one begun and never finished neither links nor stands against one that was"
+}

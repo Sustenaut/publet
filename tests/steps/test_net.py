@@ -239,6 +239,14 @@ def serving_signed_node(runner, peer, tmp_path: Path, how: str):
             {"publisher": publisher, "later": (2, Key("the next", rotates=publisher))},
         "all signed by a key that rotates the publisher's":
             {"publisher": publisher, "later": (0, Key("the next", rotates=publisher))},
+        "signed from the third by a key linked to the publisher's":
+            {"publisher": publisher, "later": (2, Key("the next", links=publisher))},
+        "signed from the third by a key linked to the publisher's by the publisher alone":
+            {"publisher": publisher,
+             "later": (2, Key("the next", links=publisher, link_signers=("from",)))},
+        "signed from the third by a key linked to the publisher's by itself alone":
+            {"publisher": publisher,
+             "later": (2, Key("the next", links=publisher, link_signers=("to",)))},
         "signed from the third by a key its manifest does not name": {"later": (2, publisher)},
     }[how]
     return _node(peer, tmp_path, Domain(runner, 5, **source))

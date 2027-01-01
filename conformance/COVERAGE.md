@@ -15,7 +15,7 @@ untested.
 |---|---|---|
 | 10.1 | 3 | conformance/human_signatory.feature |
 | 10.3 | 9 | conformance/personhood.feature |
-| 10.5 | 1 | conformance/archive.feature, porcelain/kms_keys.feature |
+| 10.5 | 2 | conformance/archive.feature, porcelain/key_link.feature, porcelain/kms_keys.feature |
 | 10.7 | 4 | conformance/assumption.feature |
 | 11.1 | 1 | conformance/viewpoint.feature |
 | 11.2 | 3 | conformance/determinism.feature |

@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "Store::signatures_of lists, for a key, the key links that link it to an earlier key, indexed under the key they link"
+}

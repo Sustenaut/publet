@@ -21,6 +21,12 @@ use crate::view::{Annotation, Class, ProseClaim, Relation, RelationKind};
 /// purpose cannot be taken for consent to a rotation.
 pub const ROTATION_PURPOSE: &str = "rotation";
 
+/// The kind of object that links an existing key object to the earlier key
+/// it continues (Section 10.5), for a key object made without `rotates`:
+/// authored by that key, its body names the earlier key in `from` and the
+/// key itself in `to`, and both keys sign it for [`ROTATION_PURPOSE`].
+pub const KEY_LINK: &str = "key-link";
+
 /// The most rotations followed from one key back to an earlier one. A chain
 /// is bounded so that a crafted cycle or a very long chain cannot make a
 /// query unbounded.
@@ -1035,6 +1041,14 @@ impl Graph {
     /// 10.5). Each signature is a `sig` object in this graph, authored by
     /// the signing key, that verifies against the key's own public key.
     ///
+    /// A key object without `rotates` -- one registered on its own, before
+    /// anything linked it -- rotates from the key a [`KEY_LINK`] object
+    /// names in `from`, when that link is authored by `successor`, names it
+    /// in `to`, and is signed for [`ROTATION_PURPOSE`] by both keys. Two
+    /// links that name different earlier keys for one successor leave it
+    /// rotating from neither: a key continues at most one earlier key. A key
+    /// object with `rotates` reads no link.
+    ///
     /// # Examples
     ///
     /// ```
@@ -1099,10 +1113,53 @@ impl Graph {
         if object.kind() != "key" {
             return None;
         }
-        let previous: Cid = object.body().get("rotates")?.as_text()?.parse().ok()?;
+        let Some(rotates) = object.body().get("rotates") else {
+            return self.linked_from(successor);
+        };
+        let previous: Cid = rotates.as_text()?.parse().ok()?;
         (self.signed_by(&previous, successor, ROTATION_PURPOSE)
             && self.signed_by(successor, successor, ROTATION_PURPOSE))
         .then_some(previous)
+    }
+
+    /// The one earlier key that [`KEY_LINK`] objects in this graph link
+    /// `successor` to, each authored by `successor`, naming it in `to`, and
+    /// signed for [`ROTATION_PURPOSE`] by both keys; `None` when there is
+    /// none, or when links name different earlier keys.
+    fn linked_from(&self, successor: &Cid) -> Option<Cid> {
+        let to = successor.to_string();
+        let mut found: Option<Cid> = None;
+        for (text, object) in &self.objects {
+            if object.kind() != KEY_LINK || object.author() != successor {
+                continue;
+            }
+            let body = object.body();
+            if body.get("to").and_then(Value::as_text) != Some(to.as_str()) {
+                continue;
+            }
+            let Some(from) = body
+                .get("from")
+                .and_then(Value::as_text)
+                .and_then(|f| f.parse::<Cid>().ok())
+            else {
+                continue;
+            };
+            let Ok(link) = text.parse::<Cid>() else {
+                continue;
+            };
+            if from == *successor
+                || !self.signed_by(&from, &link, ROTATION_PURPOSE)
+                || !self.signed_by(successor, &link, ROTATION_PURPOSE)
+            {
+                continue;
+            }
+            match &found {
+                None => found = Some(from),
+                Some(earlier) if *earlier == from => {}
+                Some(_) => return None,
+            }
+        }
+        found
     }
 
     /// Whether `successor` is `original`, or reaches it through at most
