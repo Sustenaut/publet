@@ -79,3 +79,30 @@ Feature: A key link makes a KMS key made on its own continue a corpus's key
       And a child corpus "proj" of the corpus
       When I ask the child's corpus status
       Then it succeeds
+
+  @rule:publet-cli.attest.key-link-begun
+  Rule: Only a link both keys signed counts: one begun and never finished neither links nor stands against one that was finished
+
+    Background:
+      Given a corpus "demo" whose legacy Ed25519 key published the publet "tool.x"
+      And a later generation of it signed through a KMS by a key object registered on its own
+
+    Scenario: Attesting with a link begun and never finished is refused
+      Given the corpus begins a link of its key to the KMS key, which the KMS never signs
+      When I attest the corpus
+      Then it fails
+      And stderr mentions "none is signed by both its keys"
+
+    Scenario: A link begun from the corpus's key and then made again, finished, repairs the parent
+      Given the corpus begins a link of its key to the KMS key, which the KMS never signs
+      And the corpus links its retired key to the KMS key, the KMS signs the link, and the corpus attests
+      And a child corpus "proj" of the corpus
+      When I ask the child's corpus status
+      Then it succeeds
+
+    Scenario: A link begun from another key, then one from the corpus's key, finished, repairs the parent
+      Given the corpus begins a link of another key of its own to the KMS key, which the KMS never signs
+      And the corpus links its retired key to the KMS key, the KMS signs the link, and the corpus attests
+      And a child corpus "proj" of the corpus
+      When I ask the child's corpus status
+      Then it succeeds

@@ -237,17 +237,26 @@ fn succession(store: &Store, author: &Cid) -> Result<Vec<(Cid, Vec<u8>)>, String
     Ok(found)
 }
 
-/// The key link the store holds for `key`, authored by it and naming it in
-/// `to`, and the earlier key it names; none when there is none, or when
-/// links name different earlier keys (Section 10.5).
-pub(crate) fn linked_from(store: &Store, key: &Cid) -> Result<Option<(Cid, Cid)>, String> {
+/// The key link the store holds for `key` that stands (Section 10.5),
+/// authored by it, naming it in `to`, and signed for rotation by both
+/// keys by the rule the signature graph applies; and the earlier key it
+/// names. None when the store holds no link for `key`. A link begun and
+/// never finished, or signed by one key alone, does not stand; when links
+/// are there but none stands, or standing links name different earlier
+/// keys, this refuses, as nothing would then link `key`.
+fn linked_from(store: &Store, key: &Cid) -> Result<Option<(Cid, Cid)>, String> {
     let text = key.to_string();
-    let mut found: Option<(Cid, Cid)> = None;
+    let get = |cid: &Cid| store.get(cid).map_err(|e| e.to_string());
+    let Some(key_bytes) = get(key)? else {
+        return Ok(None);
+    };
+    let mut begun = Vec::new();
+    let mut standing: Vec<(Cid, Cid)> = Vec::new();
     for (entry, author) in store.signatures_of(&text).map_err(|e| e.to_string())? {
         let Ok(cid) = entry.parse::<Cid>() else {
             continue;
         };
-        let Some(bytes) = store.get(&cid).map_err(|e| e.to_string())? else {
+        let Some(bytes) = get(&cid)? else {
             continue;
         };
         let Ok(parsed) = Object::parse(&bytes) else {
@@ -264,13 +273,49 @@ pub(crate) fn linked_from(store: &Store, key: &Cid) -> Result<Option<(Cid, Cid)>
         if field("to") != Some(text.as_str()) {
             continue;
         }
-        match &found {
-            None => found = Some((cid, from)),
-            Some((_, earlier)) if *earlier == from => {}
-            Some(_) => return Ok(None),
+        begun.push(cid.clone());
+        let mut graph = Graph::new();
+        let mut put = |c: &Cid, b: &[u8]| {
+            if let Ok(verified) = Object::parse(b).and_then(|o| o.verify(c)) {
+                let _ = graph.insert(c, verified);
+            }
+        };
+        put(&cid, &bytes);
+        put(key, &key_bytes);
+        if let Some(from_bytes) = get(&from)? {
+            put(&from, &from_bytes);
+        }
+        for (sig, _) in store
+            .signatures_of(&cid.to_string())
+            .map_err(|e| e.to_string())?
+        {
+            if let Ok(sig) = sig.parse::<Cid>()
+                && let Some(sig_bytes) = get(&sig)?
+            {
+                put(&sig, &sig_bytes);
+            }
+        }
+        if graph.rotated_from(key) == Some(from.clone()) {
+            standing.push((cid, from));
         }
     }
-    Ok(found)
+    let froms: BTreeSet<String> = standing.iter().map(|(_, from)| from.to_string()).collect();
+    match froms.len() {
+        0 if begun.is_empty() => Ok(None),
+        0 => Err(format!(
+            "the key {key} has {} key link(s), but none is signed by both its keys \
+             (Section 10.5), so none links it to an earlier key: finish the link with the \
+             `pub sign --prepare` and `pub sign --attach` steps `pub key link` printed, \
+             then attest; nothing was changed",
+            begun.len()
+        )),
+        1 => Ok(standing.into_iter().next()),
+        _ => Err(format!(
+            "the key {key} has key links, signed by both keys, to different earlier keys \
+             ({}), so none links it (Section 10.5); nothing was changed",
+            froms.into_iter().collect::<Vec<_>>().join(", ")
+        )),
+    }
 }
 
 /// Every object committed in `objects/`, each checked against its name.

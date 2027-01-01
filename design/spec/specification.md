@@ -2347,11 +2347,16 @@ key a KMS holds -- continues an earlier key through a **key link**:
 ```
 
 `author` and `to` MUST name the same key. The link transfers continuity
-when **both** keys sign it for the `rotation` purpose, as for a rotation.
-A key that two links name with different `from` keys continues neither,
-and a key object with `rotates` takes no link: a key continues at most one
-earlier key. A link changes no object already signed, so a generation the
-linked key signed before the link existed counts once the link is held. A `revoke` object signed by the key, or by a threshold it
+when **both** keys sign it for the `rotation` purpose, as for a rotation;
+a link that one of its keys has not signed, such as one begun and never
+finished, links nothing and counts for nothing below. A key that two
+links both keys signed name with different `from` keys continues
+neither, and a key object with `rotates` takes no link: a key continues
+at most one earlier key. A link changes no object already signed, so a
+generation the linked key signed before the link existed counts once the
+link is held.
+
+A `revoke` object signed by the key, or by a threshold it
 designated in advance, declares it invalid from a stated instant with scope
 `all` or `after-effective`.
 

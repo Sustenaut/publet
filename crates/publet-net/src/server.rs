@@ -325,9 +325,12 @@ fn signatures_of(store: &Store, records: &[String]) -> Result<Vec<Vec<u8>>, Stat
             }
             keys.push(previous);
         } else {
-            // A key without `rotates` continues the key a link names: the
-            // link, which the store indexes under the key, comes with both
-            // its rotation signatures, and the earlier key is followed too.
+            // A key without `rotates` continues the key a link names, if the
+            // link stands: both keys signed it (Section 10.5). Such a link
+            // comes with both its rotation signatures, and the earlier key
+            // is followed too. One begun and never finished is not sent.
+            let get = |cid: &Cid| store.get(cid).ok().flatten();
+            let mut standing: Vec<(Vec<Vec<u8>>, Vec<u8>, String)> = Vec::new();
             for (entry, author) in store
                 .signatures_of(&key)
                 .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
@@ -335,7 +338,7 @@ fn signatures_of(store: &Store, records: &[String]) -> Result<Vec<Vec<u8>>, Stat
                 let Ok(link_cid) = entry.parse::<Cid>() else {
                     continue;
                 };
-                let Ok(Some(link_bytes)) = store.get(&link_cid) else {
+                let Some(link_bytes) = get(&link_cid) else {
                     continue;
                 };
                 let Some(link) = crate::sync::link_of(&link_bytes) else {
@@ -344,19 +347,37 @@ fn signatures_of(store: &Store, records: &[String]) -> Result<Vec<Vec<u8>>, Stat
                 if author != key || link.to != key {
                     continue;
                 }
-                for (sig, signer) in store
+                let Ok(from) = link.from.parse::<Cid>() else {
+                    continue;
+                };
+                let Some(from_bytes) = get(&from) else {
+                    continue;
+                };
+                let sigs: Vec<Vec<u8>> = store
                     .signatures_of(&link_cid.to_string())
                     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                {
-                    if (signer == key || signer == link.from)
-                        && let Ok(cid) = sig.parse::<Cid>()
-                        && let Ok(Some(bytes)) = store.get(&cid)
-                    {
-                        out.push(bytes);
-                    }
+                    .into_iter()
+                    .filter(|(_, signer)| *signer == key || *signer == link.from)
+                    .filter_map(|(sig, _)| get(&sig.parse::<Cid>().ok()?))
+                    .collect();
+                let over: Vec<&[u8]> = sigs.iter().map(Vec::as_slice).collect();
+                if crate::sync::link_stands(
+                    (&link_cid, &link_bytes),
+                    (&cid, &bytes),
+                    (&from, &from_bytes),
+                    &over,
+                ) {
+                    standing.push((sigs, link_bytes, link.from));
                 }
-                out.push(link_bytes);
-                keys.push(link.from);
+            }
+            // Standing links that name different earlier keys link nothing.
+            let froms: BTreeSet<&String> = standing.iter().map(|(_, _, from)| from).collect();
+            if froms.len() == 1 {
+                for (sigs, link_bytes, from) in standing {
+                    out.extend(sigs);
+                    out.push(link_bytes);
+                    keys.push(from);
+                }
             }
         }
         out.push(bytes);

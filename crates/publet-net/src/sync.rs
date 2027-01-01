@@ -414,7 +414,7 @@ fn account_for(
             _ => None,
         })
         .collect();
-    let links = links_of(&others);
+    let links = links_of(&others, &signatures);
     let rotations = rotations_behind(&signers, &others, &links);
     names.extend(signers);
     names.extend(rotations.values().cloned());
@@ -500,18 +500,69 @@ pub(crate) struct Link {
     pub(crate) from: String,
 }
 
-/// Each key link among `objects`, under both identifiers its rotation
-/// signatures may name it by, with what it links. Only a link its `to` key
-/// authored is one.
-fn links_of(objects: &[Vec<u8>]) -> BTreeMap<String, Link> {
+/// Each key link among `objects` that stands (Section 10.5): both its keys
+/// signed it for rotation, among `signatures`, by the rule the signature
+/// graph applies. Each is held under both identifiers its rotation
+/// signatures may name it by, with what it links. A link begun and never
+/// finished, or signed by one key alone, is not one, so it neither links
+/// nor stands against a link that does.
+fn links_of(objects: &[Vec<u8>], signatures: &[Vec<u8>]) -> BTreeMap<String, Link> {
+    let key = |name: &str| {
+        let cid = name.parse::<Cid>().ok()?;
+        objects
+            .iter()
+            .find(|bytes| Cid::of(bytes, cid.alg()) == cid)
+            .map(|bytes| (cid, bytes.as_slice()))
+    };
     objects
         .iter()
         .filter_map(|bytes| Some((bytes, link_of(bytes)?)))
         .flat_map(|(bytes, link)| {
             [HashAlg::DEFAULT, HashAlg::Sha2_256]
-                .map(|alg| (Cid::of(bytes, alg).to_string(), link.clone()))
+                .map(|alg| (Cid::of(bytes, alg), bytes, link.clone()))
         })
+        .filter(|(cid, bytes, link)| {
+            let (Some((to, to_bytes)), Some((from, from_bytes))) = (key(&link.to), key(&link.from))
+            else {
+                return false;
+            };
+            let over: Vec<&[u8]> = signatures
+                .iter()
+                .filter(|sig| target_and_author(sig).0.as_deref() == Some(&cid.to_string()))
+                .map(Vec::as_slice)
+                .collect();
+            link_stands((cid, bytes), (&to, to_bytes), (&from, from_bytes), &over)
+        })
+        .map(|(cid, _, link)| (cid.to_string(), link))
         .collect()
+}
+
+/// Whether the key link `link` links its key `to` to the earlier key
+/// `from` by [`publet_graph::Graph::rotated_from`]'s own rule, among the
+/// two key objects and `signatures` alone (Section 10.5).
+pub(crate) fn link_stands(
+    link: (&Cid, &[u8]),
+    to: (&Cid, &[u8]),
+    from: (&Cid, &[u8]),
+    signatures: &[&[u8]],
+) -> bool {
+    let mut graph = publet_graph::Graph::new();
+    let named = signatures
+        .iter()
+        .map(|bytes| (Cid::of(bytes, HashAlg::DEFAULT), *bytes));
+    for (cid, bytes) in [
+        (link.0.clone(), link.1),
+        (to.0.clone(), to.1),
+        (from.0.clone(), from.1),
+    ]
+    .into_iter()
+    .chain(named)
+    {
+        if let Ok(verified) = Object::parse(bytes).and_then(|o| o.verify(&cid)) {
+            let _ = graph.insert(&cid, verified);
+        }
+    }
+    graph.rotated_from(to.0).as_ref() == Some(from.0)
 }
 
 /// What the `key-link` object in `bytes` links, if it is one its `to` key

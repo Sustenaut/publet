@@ -24,8 +24,8 @@ A test claims only items of the module it tests. The files are linked below.
 | `Node` | - | - |
 | `Node::new` | 1 | - |
 | `Refusal` | - | `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
-| `router` | 1 | `a_declared_set_is_published_as_domain_identifiers`, `a_delta_from_the_last_index_there_is_is_empty`, `a_proof_is_about_the_latest_generation`, `a_proof_of_what_is_no_identifier_is_refused`, `no_route_accepts_a_list_of_held_identifiers`, `offering_an_object_twice_is_reported_as_already_held`, `two_nodes_reach_identical_membership_roots` |
-| `sync` | 1 | `a_checkpoint_at_the_last_index_there_is_is_only_a_number`, `a_whole_domain_is_stored`, `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
+| `router` | 1 | `a_declared_set_is_published_as_domain_identifiers`, `a_delta_from_the_last_index_there_is_is_empty`, `a_link_begun_twice_syncs_by_the_one_both_keys_signed`, `a_proof_is_about_the_latest_generation`, `a_proof_of_what_is_no_identifier_is_refused`, `finished_links_to_different_earlier_keys_link_nothing`, `links_only_begun_link_nothing`, `no_route_accepts_a_list_of_held_identifiers`, `offering_an_object_twice_is_reported_as_already_held`, `two_nodes_reach_identical_membership_roots` |
+| `sync` | 1 | `a_checkpoint_at_the_last_index_there_is_is_only_a_number`, `a_link_begun_twice_syncs_by_the_one_both_keys_signed`, `a_whole_domain_is_stored`, `finished_links_to_different_earlier_keys_link_nothing`, `links_only_begun_link_nothing`, `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
 | `Synced` | - | `a_checkpoint_at_the_last_index_there_is_is_only_a_number`, `a_whole_domain_is_stored` |
 | `SyncError` | - | `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
 | `wire::pack` | 1 | `a_frame_at_the_object_ceiling_is_read_and_one_above_is_refused`, `packs_round_trip`, `what_was_packed_is_unpacked` |
@@ -35,6 +35,7 @@ A test claims only items of the module it tests. The files are linked below.
 Test files:
 
 - [`crates/publet-net/src/wire.rs`](https://github.com/Sustenaut/publet/blob/main/crates/publet-net/src/wire.rs)
+- [`crates/publet-net/tests/linked.rs`](https://github.com/Sustenaut/publet/blob/main/crates/publet-net/tests/linked.rs)
 - [`crates/publet-net/tests/sync.rs`](https://github.com/Sustenaut/publet/blob/main/crates/publet-net/tests/sync.rs)
 - [`crates/publet-net/tests/tampering.rs`](https://github.com/Sustenaut/publet/blob/main/crates/publet-net/tests/tampering.rs)
 - [`crates/publet-net/tests/wire.rs`](https://github.com/Sustenaut/publet/blob/main/crates/publet-net/tests/wire.rs)

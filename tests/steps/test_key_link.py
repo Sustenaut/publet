@@ -181,6 +181,43 @@ def link_retired_and_attest(corpus):
     _link(corpus, f"--from-retired={corpus.old}")
 
 
+def _begin(corpus, *args: str) -> str:
+    """`pub key link` with its KMS half never signed, as a KMS call that
+    failed leaves it. It is made a day earlier, so the link made again is
+    another object. Returns the link's identifier."""
+    out = corpus.ok("key", "link", f"--to={corpus.key}", f"--kms={KEY_REF}",
+                    "--public-key=kms.pub", *args,
+                    env={"PUB_CREATED": "2026-12-30T00:00:00Z"})
+    return next(line.split()[1] for line in out.splitlines() if line.startswith("link "))
+
+
+@given("the corpus begins a link of its key to the KMS key, which the KMS never signs")
+def begin_link(corpus):
+    corpus.begun = _begin(corpus)
+
+
+@given("the corpus begins a link of another key of its own to the KMS key, which the KMS never signs")
+def begin_link_elsewhere(corpus):
+    """The workspace holds another key for a while, as a mistaken restore
+    leaves it; that key begins a link, and the corpus's own key is put back
+    among the retired keys, where a succession would have left it."""
+    publet = corpus.root / ".publet"
+    own = (publet / "signing.key").read_text()
+    made = corpus.runner.run("pub-sign", "--generate-key", "--legacy")
+    assert made.returncode == 0, made.stderr
+    secret = dict(line.split(" ", 1) for line in made.stdout.splitlines())["secret"]
+    (publet / "signing.key").write_text(secret.strip() + "\n")
+    config = corpus.config_path()
+    config.write_text("".join(f"{line}\n" for line in config.read_text().splitlines()
+                              if not line.startswith("author=")))
+    corpus.ok("sign", "--restore-key", "--principal=human", "--created=2026-01-02T00:00:00Z")
+    other = corpus.config()["author"]
+    assert other != corpus.old
+    corpus.begun = _begin(corpus)
+    tail = corpus.old.rsplit(":", 1)[1]
+    (publet / "retired" / f"signing.key.{tail}").write_text(own)
+
+
 @given(parsers.parse("a copy of the corpus without {whose} signature of the link"))
 def copy_without(corpus, whose: str):
     signer = {"the old key's": corpus.old, "the KMS key's": corpus.key}[whose]
@@ -236,6 +273,11 @@ def child_status(runner, corpus):
 def child_status_on(runner, corpus, monkeypatch, day: str):
     monkeypatch.setenv("PUB_CREATED", f"{day}T12:00:00Z")
     runner.act("pub", "corpus", "status", cwd=corpus.child)
+
+
+@when("I attest the corpus")
+def attest(runner, corpus):
+    runner.act("pub", "corpus", "attest", cwd=corpus.root)
 
 
 @when("I link the corpus's key to the KMS key object with another public key")
