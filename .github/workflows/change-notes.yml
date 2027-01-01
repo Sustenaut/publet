@@ -18,7 +18,7 @@ concurrency:
 jobs:
   propose:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # A report that fails, as when crates.io doesn't answer, still shows here,
     # and its run ends green: the nightly merges only when every run has.
     continue-on-error: true
@@ -55,6 +55,25 @@ jobs:
         run: |
           command -v pubrel >/dev/null || cargo install --locked pubrel --version "$PUBREL"
           command -v cargo-semver-checks >/dev/null || cargo install --locked cargo-semver-checks --version "$SEMVER_CHECKS"
+      # pubdep reads a crate's interface with one release of cargo-public-api and
+      # refuses another, so the version is the one the pinned pubdep names.
+      - name: The cargo-public-api the pinned pubdep reads with
+        id: reader
+        run: |
+          make -s .venv/requirements.lock
+          version=$(.venv/bin/python -c 'from pubdep.rust import PUBLIC_API_VERSION; print(PUBLIC_API_VERSION)')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # No job on main uses it, so each pull request builds it once and keeps it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          path: ~/.cargo/bin/cargo-public-api
+          key: cargo-public-api-${{ steps.reader.outputs.version }}-${{ runner.os }}
+      - name: Install cargo-public-api
+        env:
+          PUBLIC_API: ${{ steps.reader.outputs.version }}
+        run: command -v cargo-public-api >/dev/null || cargo install --locked cargo-public-api --version "$PUBLIC_API"
       - name: Say what can be calculated, and what can't
         env:
           BASE: origin/${{ github.base_ref }}
