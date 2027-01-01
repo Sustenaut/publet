@@ -120,15 +120,23 @@ pub enum Refusal {
 ///
 /// # Complexity
 ///
-/// Reads and parses every object `store` holds, to find the domain's records
-/// and signatures. Then it computes the membership root of each record, from
-/// the genesis, whatever was held before.
+/// Reads the domain's records, and the signatures and keys over them, and no
+/// other object held. Then it computes the membership root of each record,
+/// from the genesis, whatever was held before. A store with no genesis of the
+/// domain in its generation table is read whole, once: publet-net 0.6 put the
+/// records there as objects only.
 ///
 /// # Errors
 ///
 /// Returns [`SyncError`] if the peer cannot be asked, the store cannot be
 /// used, or what arrived is not the domain. In the last case nothing was
 /// stored.
+///
+/// # Serving what was taken in
+///
+/// A replica serves the domain once it is declared, and never by itself: a
+/// node publishes its declared set (Section 13.2), so that is the reader's
+/// choice. See [`declare`].
 ///
 /// # Examples
 ///
@@ -244,12 +252,21 @@ pub async fn sync(
         }
         .into());
     }
+    // The records go last, in order, so a replica that is stopped part-way
+    // holds all that the records it holds account for, and continues there.
     let mut stored = 0;
     for (cid, bytes) in &checked.objects {
         if !store.contains(cid)? {
             store.put(cid, bytes)?;
             stored += 1;
         }
+    }
+    for (index, cid, bytes) in &checked.records {
+        if !store.contains(cid)? {
+            store.put(cid, bytes)?;
+            stored += 1;
+        }
+        store.put_generation(domain, *index, bytes)?;
     }
     Ok(Synced {
         from,
@@ -258,6 +275,79 @@ pub async fn sync(
         members: checked.members,
         warnings: checked.warnings,
     })
+}
+
+/// Declare `domain`, which [`sync`] took in, so that a [`crate::Node`] over
+/// `store` serves it.
+///
+/// A declared domain is served to anyone, and named to anyone who asks what
+/// the node serves (Section 13.2).
+///
+/// # Errors
+///
+/// Returns [`StoreError`] if the store cannot be used, or does not hold the
+/// domain's manifest and the records up to the membership it names.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg};
+/// use publet_net::declare;
+/// use publet_store::{Store, StoreError};
+///
+/// # let dir = tempfile::tempdir()?;
+/// let store = Store::open(&dir.path().join("replica.redb"))?;
+/// // Nothing was synchronized, so there is nothing to serve.
+/// let domain = Cid::of(b"a domain", HashAlg::Sha2_256);
+/// let refused = declare(&store, &domain);
+/// assert!(matches!(refused, Err(StoreError::ManifestNotHeld { .. })));
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn declare(store: &Store, domain: &Cid) -> Result<(), StoreError> {
+    let snapshot = store
+        .get(domain)?
+        .and_then(|bytes| manifest_of(&bytes))
+        .map(|(_, snapshot)| snapshot);
+    let mut members = BTreeSet::new();
+    for (_, record, _) in listed(store, domain)? {
+        members.extend(record.added.iter().map(ToString::to_string));
+        for removal in &record.removed {
+            members.remove(&removal.cid.to_string());
+        }
+        if Some(&record.snapshot) == snapshot.as_ref() {
+            break;
+        }
+    }
+    // The store compares their root with the manifest's.
+    store.declare(domain, &members.into_iter().collect::<Vec<_>>())
+}
+
+/// The records of `domain` in the store's generation table, from the genesis
+/// to the last before a gap.
+fn listed(store: &Store, domain: &Cid) -> Result<Vec<(Cid, Generation, Vec<u8>)>, StoreError> {
+    let mut records = Vec::new();
+    for index in 0.. {
+        let Some(bytes) = store.generation(domain, index)? else {
+            break;
+        };
+        match record_of(&bytes, domain) {
+            Ok(Some(record)) if record.index == index => {
+                // The interface names a record by sha2-256, as its
+                // signatures and the record after it do.
+                records.push((Cid::of(&bytes, HashAlg::Sha2_256), record, bytes));
+            }
+            _ => break,
+        }
+    }
+    Ok(records)
+}
+
+/// The author of the domain manifest in `bytes`, and the membership root it
+/// names.
+fn manifest_of(bytes: &[u8]) -> Option<(Cid, Cid)> {
+    let parsed = Object::parse(bytes).ok()?;
+    let stated = Manifest::from_object(parsed.peek()).ok()?;
+    Some((parsed.peek().author().clone(), stated.snapshot))
 }
 
 /// The peer's latest generation: one past its nearest checkpoint, and the
@@ -275,48 +365,108 @@ async fn latest(client: &Client, domain: &Cid) -> Result<u64, ClientError> {
 struct Held {
     /// The domain's records, by index.
     records: BTreeMap<u64, (Cid, Generation)>,
-    /// Those records, with every signature and key held.
+    /// Those records, with the signatures over them, the keys that made
+    /// those, and what each key continues.
     signing: Vec<(Cid, Vec<u8>)>,
+    /// How many of the records are in the store's generation table.
+    listed: usize,
+    /// What was looked up in the store already, by name.
+    followed: BTreeSet<String>,
 }
 
 impl Held {
-    fn read(store: &Store, domain: &Cid) -> Result<Self, SyncError> {
+    fn read(store: &Store, domain: &Cid) -> Result<Self, StoreError> {
         let mut held = Self {
             records: BTreeMap::new(),
             signing: Vec::new(),
+            listed: 0,
+            followed: BTreeSet::new(),
         };
-        for name in store.cids()? {
+        let mut records = listed(store, domain)?;
+        held.listed = records.len();
+        if records.is_empty() {
+            records = scan(store, domain)?;
+        }
+        let names = records.iter().map(|(cid, _, _)| cid.to_string()).collect();
+        for (cid, record, bytes) in records {
+            held.signing.push((cid.clone(), bytes));
+            held.records.insert(record.index, (cid, record));
+        }
+        held.follow(store, names)?;
+        Ok(held)
+    }
+
+    /// Add what `store` holds about each of `names`, a record or a key: the
+    /// signatures over it, and the keys and key links they lead to.
+    fn follow(&mut self, store: &Store, mut names: Vec<String>) -> Result<(), StoreError> {
+        while let Some(name) = names.pop() {
+            if !self.followed.insert(name.clone()) {
+                continue;
+            }
+            for (sig, author) in store.signatures_of(&name)? {
+                names.extend([sig, author]);
+            }
             let Ok(cid) = name.parse::<Cid>() else {
                 continue;
             };
-            let Some(bytes) = store.get(&cid)? else {
-                continue;
-            };
-            let Ok(parsed) = Object::parse(&bytes) else {
-                continue;
-            };
-            match parsed.peek().kind() {
-                "generation" => {
-                    if let Ok(record) = Generation::from_object(parsed.peek())
-                        && record.domain == *domain
-                    {
-                        held.records.insert(record.index, (cid.clone(), record));
-                        held.signing.push((cid, bytes));
-                    }
-                }
-                "sig" | "key" => held.signing.push((cid, bytes)),
-                _ => {}
+            if let Some(bytes) = store.get(&cid)?
+                && let Some(more) = signing_names(&bytes)
+            {
+                names.extend(more);
+                self.signing.push((cid, bytes));
             }
         }
-        Ok(held)
+        Ok(())
     }
+}
+
+/// The records of `domain` among all the objects `store` holds.
+fn scan(store: &Store, domain: &Cid) -> Result<Vec<(Cid, Generation, Vec<u8>)>, StoreError> {
+    let mut records = Vec::new();
+    for name in store.cids()? {
+        let Ok(cid) = name.parse::<Cid>() else {
+            continue;
+        };
+        let Some(bytes) = store.get(&cid)? else {
+            continue;
+        };
+        if Object::parse(&bytes).is_ok_and(|o| o.peek().kind() == "generation")
+            && let Ok(Some(record)) = record_of(&bytes, domain)
+        {
+            records.push((cid, record, bytes));
+        }
+    }
+    Ok(records)
+}
+
+/// The keys that a signature, a key or a key link names, or none if `bytes`
+/// are none of those.
+fn signing_names(bytes: &[u8]) -> Option<Vec<String>> {
+    let parsed = Object::parse(bytes).ok()?;
+    let object = parsed.peek();
+    let fields: &[&str] = match object.kind() {
+        "sig" => &[],
+        "key" => &["rotates"],
+        publet_graph::KEY_LINK => &["from", "to"],
+        _ => return None,
+    };
+    let mut names = vec![object.author().to_string()];
+    names.extend(
+        fields
+            .iter()
+            .filter_map(|field| object.body().get(*field)?.as_text().map(ToOwned::to_owned)),
+    );
+    Some(names)
 }
 
 /// What arrived, once it is known to be the domain.
 struct Checked {
     to: u64,
     members: usize,
+    /// What arrived beside the records.
     objects: Vec<(Cid, Vec<u8>)>,
+    /// The records that are not in the store's generation table, in order.
+    records: Vec<(u64, Cid, Vec<u8>)>,
     warnings: Vec<String>,
 }
 
@@ -352,8 +502,7 @@ fn check(
                         return Err(Refusal::OtherHistory { index }.into());
                     }
                     held.records.insert(index, (cid.clone(), record));
-                    held.signing.push((cid.clone(), bytes.clone()));
-                    objects.push((cid, bytes));
+                    held.signing.push((cid, bytes));
                 }
                 None => others.push(bytes),
             },
@@ -363,17 +512,22 @@ fn check(
     }
 
     let (publisher, snapshot) = manifest
-        .and_then(|bytes| {
-            let parsed = Object::parse(&bytes).ok()?;
-            let stated = Manifest::from_object(parsed.peek()).ok()?;
-            Some((parsed.peek().author().clone(), stated.snapshot))
-        })
+        .and_then(|bytes| manifest_of(&bytes))
         .ok_or(Refusal::NoManifest)?;
     let history: Vec<(Cid, Generation)> = held.records.values().cloned().collect();
     let membership = publet_domain::replay(&history, &snapshot).map_err(Refusal::from)?;
     let to = history.last().map_or(0, |(_, record)| record.index);
 
     account_for(&history, signatures, others, held, &mut objects)?;
+    // What is held about the records and keys that arrived counts too, such
+    // as a link that names another earlier key.
+    let arrived = objects
+        .iter()
+        .filter_map(|(cid, bytes)| Some((cid, signing_names(bytes)?)))
+        .flat_map(|(cid, names)| names.into_iter().chain([cid.to_string()]))
+        .chain(history.iter().map(|(cid, _)| cid.to_string()))
+        .collect();
+    held.follow(store, arrived)?;
 
     let graph = publet_domain::signature_graph(&held.signing);
     let chain: Vec<Cid> = history.iter().map(|(cid, _)| cid.clone()).collect();
@@ -382,10 +536,27 @@ fn check(
         .map_err(Refusal::from)?;
 
     all_members_there(store, &membership, &objects)?;
+    let bytes: BTreeMap<String, &Vec<u8>> = held
+        .signing
+        .iter()
+        .map(|(cid, bytes)| (cid.to_string(), bytes))
+        .collect();
+    let records = history
+        .iter()
+        .skip(held.listed)
+        .filter_map(|(cid, record)| {
+            Some((
+                record.index,
+                cid.clone(),
+                (*bytes.get(&cid.to_string())?).clone(),
+            ))
+        })
+        .collect();
     Ok(Checked {
         to,
         members: membership.len(),
         objects,
+        records,
         warnings,
     })
 }

@@ -7,6 +7,7 @@ are not observable from inside the process.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import socket
 import subprocess
@@ -20,7 +21,7 @@ from pathlib import Path
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from support.objects import author_key, cbor_map, cid_of, head, obj, publet, text, uint
+from support.objects import author_key, cbor_map, cid_from, cid_of, head, obj, publet, text, uint
 from support.signing import Key
 
 scenarios("../features/conformance/no_have_want.feature")
@@ -172,6 +173,11 @@ class Peer:
         self.stores += 1
         store = self.tmp_path / f"source-{self.stores}.redb"
         domain.write(store)
+        self.serve_store(store)
+
+    def serve_store(self, store: Path) -> None:
+        """Serve what `store` holds, in place of what was served before."""
+        self.stop()
         port = free_port()
         self.upstream = f"http://127.0.0.1:{port}"
         self.proc = subprocess.Popen(
@@ -279,6 +285,25 @@ def replica_without_genesis(runner, node):
         assert out.code == 0, out.stderr
 
 
+def _serve_replica(runner, tmp_path: Path, node, *options) -> None:
+    """Synchronize, and serve the replica in place of the node. The client's
+    replica is another one from then on."""
+    out = _pub_sync(runner, node, *options)
+    assert out.code == 0, out.stderr
+    node["peer"].serve_store(node["replica"])
+    node["replica"] = tmp_path / "second.redb"
+
+
+@given("a replica of it that is served")
+def served_replica(runner, tmp_path: Path, node):
+    _serve_replica(runner, tmp_path, node)
+
+
+@given("a replica of it that is declared and served")
+def declared_replica(runner, tmp_path: Path, node):
+    _serve_replica(runner, tmp_path, node, "--declare")
+
+
 @given("the node now serves a generation that follows another history")
 def another_history(node):
     source = node["source"]
@@ -310,9 +335,9 @@ def lying_node(runner, node, what: str):
     }[what]
 
 
-def _pub_sync(runner, node):
+def _pub_sync(runner, node, *options):
     return runner.run("pub-sync", f"--peer={node['base']}", f"--domain={node['domain']}",
-                      f"--store={node['replica']}")
+                      f"--store={node['replica']}", *options)
 
 
 def _held(runner, node) -> list[str]:
@@ -340,6 +365,24 @@ def client_syncs_with(runner, node, command: str):
     node["replica"] = runner.cwd / ".publet" / "objects.redb"
     node["held"] = _held(runner, node)
     return runner.run("pub", "sync", f"--peer={node['base']}", f"--domain={node['domain']}")
+
+
+@when("a client synchronizes from the replica", target_fixture="result")
+def client_syncs_from_replica(runner, node):
+    return _pub_sync(runner, node)
+
+
+@when(parsers.parse("a client that takes {n:d} bytes synchronizes"), target_fixture="result")
+def client_with_limit_syncs(runner, node, n: int):
+    return _pub_sync(runner, node, f"--max-pack={n}")
+
+
+@when(parsers.parse("a proof about {what} is requested"), target_fixture="proof")
+def request_proof(runner, node, what: str):
+    member = {"the first member": node["members"][0], "the last member": node["members"][-1],
+              "an object that no record adds": cid_of(b"never published")}[what]
+    out = runner.pipeline([f"curl -sS {node['base']}/pub/v1/domain/{node['domain']}/proof/{member}"])
+    return {"member": member, "answer": json.loads(out.stdout)}
 
 
 @when("the declared set is requested", target_fixture="result")
@@ -430,6 +473,42 @@ def replica_holds(runner, node, n: int):
 def replica_scan_clean(runner, node):
     scanned = runner.run("pub-store", f"--store={node['replica']}", "scan")
     assert scanned.code == 0, scanned.stdout
+
+
+def root_from(member: str, index: int, size: int, path: list[str]) -> bytes:
+    """The root of the tree of `size` members (RFC 6962, 2.1.1) that `path`
+    leads to from `member` at `index`: this suite's own reading of it, apart
+    from the program's."""
+    if size == 1:
+        assert not path
+        return hashlib.sha256(b"\0" + member.encode()).digest()
+    half = 1 << ((size - 1).bit_length() - 1)
+    beside = bytes.fromhex(path[-1])
+    if index < half:
+        left, right = root_from(member, index, half, path[:-1]), beside
+    else:
+        left, right = beside, root_from(member, index - half, size - half, path[:-1])
+    return hashlib.sha256(b"\1" + left + right).digest()
+
+
+@then(parsers.parse("it proves that the object is {finding}"))
+def proof_holds(node, proof, finding: str):
+    answer, member = proof["answer"], proof["member"]
+    assert answer["finding"] == finding, answer
+    size = len(node["members"])
+    assert answer["size"] == size
+    if finding == "present":
+        shown = [{**answer, "member": member}]
+    else:
+        before, after = answer["before"], answer["after"]
+        shown = [side for side in (before, after) if side]
+        # Neighbours in a sorted tree, or the end of it, with nothing between.
+        assert before is None or before["member"] < member
+        assert after is None or member < after["member"]
+        assert (after["index"] if after else size) == (before["index"] if before else -1) + 1
+    for side in shown:
+        root = root_from(side["member"], side["index"], size, side["path"])
+        assert cid_from(root) == node["source"].root()
 
 
 @then("it names the served domain")

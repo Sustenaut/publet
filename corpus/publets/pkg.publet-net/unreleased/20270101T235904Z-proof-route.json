@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "The proof route answers with the inclusion or absence proof itself, and no longer with `verified`, the node's own word; the node keeps the membership it proved from until the domain moves on"
+}

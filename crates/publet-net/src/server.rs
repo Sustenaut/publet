@@ -8,22 +8,29 @@
 //! operation provides (Section 14.3.2). Synchronization discloses one
 //! integer instead: the generation the reader is at.
 
-use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
-use publet_algorithms::membership::{Membership, verify as verify_membership};
+use publet_algorithms::membership::Membership;
 use publet_core::{Cid, HashAlg, Object};
 use publet_store::Store;
+
+/// A generation record, and the membership after it.
+type Proved = (Cid, Arc<Membership>);
 
 /// A node that serves what a store holds, for [`router`].
 #[derive(Clone)]
 pub struct Node {
     store: Arc<Store>,
+    /// The membership of each domain that a proof was asked of, with the
+    /// record it is the membership after. A proof is a short answer that
+    /// anyone may ask for, and this keeps it from costing the whole history.
+    proved: Arc<Mutex<BTreeMap<String, Proved>>>,
 }
 
 impl Node {
@@ -46,7 +53,41 @@ impl Node {
     /// ```
     #[must_use]
     pub fn new(store: Arc<Store>) -> Self {
-        Self { store }
+        Self {
+            store,
+            proved: Arc::default(),
+        }
+    }
+
+    /// The members of `domain` at its latest generation.
+    fn membership(&self, domain: &Cid) -> Result<Arc<Membership>, StatusCode> {
+        let failed = |_| StatusCode::INTERNAL_SERVER_ERROR;
+        let store = &self.store;
+        // A domain that is no longer declared is no longer served.
+        store
+            .members_of(domain)
+            .map_err(failed)?
+            .ok_or(StatusCode::NOT_FOUND)?;
+        let head = match store.head_generation(domain).map_err(failed)? {
+            Some(head) => store.generation(domain, head).map_err(failed)?,
+            None => None,
+        }
+        .map(|record| Cid::of(&record, HashAlg::Sha2_256));
+        // A poisoned lock is a request that stopped half-way, and each entry
+        // is written whole.
+        let proved = || self.proved.lock().unwrap_or_else(PoisonError::into_inner);
+        let name = domain.to_string();
+        if let Some((record, membership)) = proved().get(&name)
+            && Some(record) == head.as_ref()
+        {
+            return Ok(Arc::clone(membership));
+        }
+        let (members, _) = history_of(store, domain)?;
+        let membership = Arc::new(Membership::new(members));
+        if let Some(record) = head {
+            proved().insert(name, (record, Arc::clone(&membership)));
+        }
+        Ok(membership)
     }
 }
 
@@ -62,9 +103,17 @@ impl Node {
 /// | `GET /pub/v1/domain/{cid}/generation/{index}` | One generation record |
 /// | `GET /pub/v1/domain/{cid}/delta/{from}/{to}` | What came after `from`, up to `to`, as a pack |
 /// | `GET /pub/v1/domain/{cid}/checkpoints` | The generations a reader may continue from, one a line |
-/// | `GET /pub/v1/domain/{cid}/proof/{member}` | Whether `member` is in the domain at its latest generation, and the membership root there, as JSON |
+/// | `GET /pub/v1/domain/{cid}/proof/{member}` | A proof that `member` is in the domain at its latest generation, or that it is not, as JSON |
 ///
 /// What is not held is `404`, and a malformed identifier is `400`.
+///
+/// [`Client::proof`](crate::Client::proof) asks for a proof and checks it. The
+/// JSON has `member`, `finding` (`present` or `absent`), and the `size` and
+/// `root` of the membership tree, which is RFC 6962's over the members'
+/// identifiers in sorted order. With `present` come the member's `index` and
+/// the `path` of hashes from it to the root. With `absent` come the members on
+/// either side of where it would be, `before` and `after`, each an `index`,
+/// `member` and `path`, or `null`.
 ///
 /// This table is the conformance surface. A route that accepts a list of
 /// identifiers from the client would violate Section 14.3.2, and the test
@@ -405,28 +454,18 @@ async fn checkpoints(
         + "\n")
 }
 
-/// Whether one member is in a domain at its latest generation.
+/// A proof that one member is in a domain at its latest generation, or that it
+/// is not, for the client to check.
 async fn proof(
     State(node): State<Node>,
     Path((cid, member)): Path<(String, String)>,
 ) -> Result<String, StatusCode> {
     let domain: Cid = cid.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
-    // Parsed, so that what is written into the answer is an identifier.
     let member = member
         .parse::<Cid>()
         .map_err(|_| StatusCode::BAD_REQUEST)?
         .to_string();
-    let (members, _) = history_of(&node.store, &domain)?;
-    let membership = Membership::new(members);
-    let proof = membership.prove(&member);
-    let holds = verify_membership(&member, &proof, &membership.root());
-    let finding = match proof {
-        publet_algorithms::membership::Proof::Present { .. } => "present",
-        publet_algorithms::membership::Proof::Absent { .. } => "absent",
-        _ => "unknown",
-    };
-    Ok(format!(
-        r#"{{"member":"{member}","finding":"{finding}","verified":{holds},"root":"{}"}}"#,
-        publet_algorithms::log::to_hex(&membership.root())
-    ))
+    let membership = node.membership(&domain)?;
+    crate::proof::write(&member, &membership.prove(&member), &membership.root())
+        .ok_or(StatusCode::INTERNAL_SERVER_ERROR)
 }

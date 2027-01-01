@@ -1289,6 +1289,7 @@ dependencies = [
  "publet-graph",
  "publet-store",
  "reqwest",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.27",
  "tokio",

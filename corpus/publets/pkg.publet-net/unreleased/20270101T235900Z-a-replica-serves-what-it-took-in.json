@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "`sync` writes the generation records it takes in to the store's generation table, so a replica can serve the domain, and reads only the records, signatures and keys of the domain from then on, not every object held; the records go last, so a sync that is stopped continues where it was (#208)"
+}

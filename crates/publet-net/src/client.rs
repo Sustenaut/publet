@@ -11,10 +11,14 @@
 //!   because Section 14.3.2 forbids one and because partial holdings are a
 //!   fingerprint of what a reader has been working with.
 
+use std::time::Duration;
+
+use publet_algorithms::membership::{Proof, verify};
 use publet_core::Cid;
+use publet_core::cbor::MAX_OBJECT_BYTES;
 use thiserror::Error;
 
-use crate::wire;
+use crate::{proof, wire};
 
 /// Why a fetch failed.
 #[derive(Debug, Error)]
@@ -45,9 +49,82 @@ pub enum ClientError {
         actual: String,
     },
 
+    /// The peer sent more than the client takes in one answer.
+    #[error("peer sent more than {limit} bytes for {path}")]
+    TooLarge {
+        /// The most the client takes, in bytes (see [`Limits`]).
+        limit: usize,
+        /// What was requested.
+        path: String,
+    },
+
+    /// The peer's answer to a request for a proof is not one.
+    #[error("peer sent no proof about {member}: {reason}")]
+    NoProof {
+        /// The member asked about.
+        member: String,
+        /// What is wrong with the answer.
+        reason: String,
+    },
+
+    /// The peer's proof does not hold against the membership root given.
+    ///
+    /// The peer is at another generation than the one with that root, or what
+    /// it says of the member is not so.
+    #[error("the peer's proof about {member} does not hold against the membership root {root}")]
+    Unproven {
+        /// The member asked about.
+        member: String,
+        /// The root it was checked against.
+        root: String,
+    },
+
     /// A pack could not be decoded.
     #[error(transparent)]
     Wire(#[from] wire::WireError),
+}
+
+/// How long a [`Client`] waits for its peer, and how much it takes from it.
+///
+/// A peer that stops answering would otherwise hold a client open for ever,
+/// and one that never stops sending would fill its memory.
+///
+/// # Examples
+///
+/// ```
+/// use publet_net::Limits;
+///
+/// let mut limits = Limits::default();
+/// assert_eq!(limits.pack, 256 * 1024 * 1024);
+/// // To follow a domain that is larger than that.
+/// limits.pack = 1024 * 1024 * 1024;
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Limits {
+    /// How long to wait for a connection: 10 seconds by default.
+    pub connect: Duration,
+    /// How long to wait for the next piece of an answer: 60 seconds by
+    /// default. It starts again with each piece, so it does not limit how long
+    /// a large domain may take.
+    pub read: Duration,
+    /// The most bytes to take in a pack or a delta: 256 MiB by default. Every
+    /// other answer is at most an object, which Section 4.5 limits to 1 MiB.
+    ///
+    /// The domain's own `bound` does not serve here. It limits the members
+    /// and not the history, and it is in the manifest, which a new replica
+    /// gets in the pack.
+    pub pack: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            connect: Duration::from_secs(10),
+            read: Duration::from_mins(1),
+            pack: 256 * 1024 * 1024,
+        }
+    }
 }
 
 /// A client for one peer.
@@ -57,6 +134,7 @@ pub enum ClientError {
 pub struct Client {
     base: String,
     http: reqwest::Client,
+    limits: Limits,
 }
 
 impl Client {
@@ -129,12 +207,7 @@ impl Client {
     /// # }
     /// ```
     pub fn new(base: &str) -> Result<Self, ClientError> {
-        Ok(Self {
-            base: base.trim_end_matches('/').to_owned(),
-            http: reqwest::Client::builder()
-                .build()
-                .map_err(|e| ClientError::Transport(e.to_string()))?,
-        })
+        Self::with_limits(base, None, Limits::default())
     }
 
     /// Connect through a proxy.
@@ -162,20 +235,54 @@ impl Client {
     /// # Ok::<(), publet_net::ClientError>(())
     /// ```
     pub fn with_proxy(base: &str, proxy: &str) -> Result<Self, ClientError> {
-        let proxy =
-            reqwest::Proxy::all(proxy).map_err(|e| ClientError::Transport(e.to_string()))?;
+        Self::with_limits(base, Some(proxy), Limits::default())
+    }
+
+    /// Connect with other limits than the default ones, through `proxy` if one
+    /// is given.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ClientError::Transport`] if the HTTP client cannot be built,
+    /// or the proxy cannot be configured.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use std::time::Duration;
+    ///
+    /// use publet_net::{Client, Limits};
+    ///
+    /// let mut patient = Limits::default();
+    /// patient.read = Duration::from_secs(600);
+    /// let client = Client::with_limits("http://peer.example", None, patient)?;
+    /// # let _ = client;
+    /// # Ok::<(), publet_net::ClientError>(())
+    /// ```
+    pub fn with_limits(
+        base: &str,
+        proxy: Option<&str>,
+        limits: Limits,
+    ) -> Result<Self, ClientError> {
+        let transport = |e: reqwest::Error| ClientError::Transport(e.to_string());
+        let mut http = reqwest::Client::builder()
+            .connect_timeout(limits.connect)
+            .read_timeout(limits.read);
+        if let Some(proxy) = proxy {
+            http = http.proxy(reqwest::Proxy::all(proxy).map_err(transport)?);
+        }
         Ok(Self {
             base: base.trim_end_matches('/').to_owned(),
-            http: reqwest::Client::builder()
-                .proxy(proxy)
-                .build()
-                .map_err(|e| ClientError::Transport(e.to_string()))?,
+            http: http.build().map_err(transport)?,
+            limits,
         })
     }
 
-    async fn get(&self, path: &str) -> Result<Vec<u8>, ClientError> {
+    /// What the peer answers a request for `path` with, if it is at most
+    /// `limit` bytes. No more than that is kept of an answer that is larger.
+    async fn get(&self, path: &str, limit: usize) -> Result<Vec<u8>, ClientError> {
         let url = format!("{}{path}", self.base);
-        let response = self
+        let mut response = self
             .http
             .get(&url)
             .send()
@@ -188,11 +295,21 @@ impl Client {
                 path: path.to_owned(),
             });
         }
-        Ok(response
-            .bytes()
+        let mut bytes = Vec::new();
+        while let Some(piece) = response
+            .chunk()
             .await
             .map_err(|e| ClientError::Transport(e.to_string()))?
-            .to_vec())
+        {
+            if piece.len() > limit - bytes.len() {
+                return Err(ClientError::TooLarge {
+                    limit,
+                    path: path.to_owned(),
+                });
+            }
+            bytes.extend_from_slice(&piece);
+        }
+        Ok(bytes)
     }
 
     /// Fetch one object, verifying it against the identifier requested.
@@ -272,7 +389,9 @@ impl Client {
     /// # }
     /// ```
     pub async fn object(&self, cid: &Cid) -> Result<Vec<u8>, ClientError> {
-        let bytes = self.get(&format!("/pub/v1/object/{cid}")).await?;
+        let bytes = self
+            .get(&format!("/pub/v1/object/{cid}"), MAX_OBJECT_BYTES)
+            .await?;
         if !cid.verifies(&bytes) {
             return Err(ClientError::WrongObject {
                 requested: cid.to_string(),
@@ -351,7 +470,7 @@ impl Client {
     /// # }
     /// ```
     pub async fn declared_set(&self) -> Result<Vec<String>, ClientError> {
-        let bytes = self.get("/pub/v1/set").await?;
+        let bytes = self.get("/pub/v1/set", MAX_OBJECT_BYTES).await?;
         Ok(String::from_utf8_lossy(&bytes)
             .lines()
             .map(str::trim)
@@ -436,7 +555,9 @@ impl Client {
     /// # }
     /// ```
     pub async fn pack(&self, domain: &Cid) -> Result<Vec<Vec<u8>>, ClientError> {
-        let bytes = self.get(&format!("/pub/v1/domain/{domain}/pack")).await?;
+        let bytes = self
+            .get(&format!("/pub/v1/domain/{domain}/pack"), self.limits.pack)
+            .await?;
         Ok(wire::unpack(&bytes)?)
     }
 
@@ -524,9 +645,129 @@ impl Client {
         to: u64,
     ) -> Result<Vec<Vec<u8>>, ClientError> {
         let bytes = self
-            .get(&format!("/pub/v1/domain/{domain}/delta/{from}/{to}"))
+            .get(
+                &format!("/pub/v1/domain/{domain}/delta/{from}/{to}"),
+                self.limits.pack,
+            )
             .await?;
         Ok(wire::unpack(&bytes)?)
+    }
+
+    /// Whether `member` is in `domain`, proved against `snapshot`: the
+    /// membership root that a generation record of the domain names.
+    ///
+    /// The answer is checked here, so the peer need not be trusted: a
+    /// [`Proof::Present`] or [`Proof::Absent`] that this returns is so. The
+    /// peer proves its latest generation, so `snapshot` must be that one's.
+    ///
+    /// The request tells the peer which object is asked about (Section
+    /// 14.3.2). A reader that holds a replica of the domain has no need of it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ClientError::Unproven`] if the proof does not hold against
+    /// `snapshot`, [`ClientError::NoProof`] if the answer is none, or
+    /// [`ClientError`] on a transport or status failure.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use std::sync::Arc;
+    /// #
+    /// # use publet_algorithms::membership::Membership;
+    /// # use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// # use publet_net::{Client, ClientError, Node, router};
+    /// # use publet_store::Store;
+    /// # /// Stores a domain with one claim, and returns its name and the claim's.
+    /// # fn publish(store: &Store) -> Result<(Cid, Cid), Box<dyn std::error::Error>> {
+    /// #     let alice = Cid::of(b"alice's key", HashAlg::Sha2_256).to_string();
+    /// #     let object = |kind| Object::builder(kind, &alice).created("2026-10-05T00:00:00Z");
+    /// #     let text = |value: &str| Value::Text(value.to_owned());
+    /// #
+    /// #     let claim = object("claim.prose")
+    /// #         .field("class", text("definitional"))
+    /// #         .field("lang", text("en"))
+    /// #         .field("content", text("spring tide: a tide of greatest range"))
+    /// #         .build()?;
+    /// #     let member = Cid::of(&claim, HashAlg::DEFAULT);
+    /// #     let root = Membership::new([member.to_string()]).root();
+    /// #     let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).ok_or("no digest")?;
+    /// #     let manifest = object("domain")
+    /// #         .field("label", text("tides"))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("bound", Value::Uint(1_000_000))
+    /// #         .field("size", Value::Uint(claim.len() as u64))
+    /// #         .build()?;
+    /// #     let domain = Cid::of(&manifest, HashAlg::Sha2_256);
+    /// #     let genesis = object("generation")
+    /// #         .field("domain", text(&domain.to_string()))
+    /// #         .field("index", Value::Uint(0))
+    /// #         .field("snapshot", text(&snapshot.to_string()))
+    /// #         .field("added", Value::Array(vec![text(&member.to_string())]))
+    /// #         .build()?;
+    /// #
+    /// #     store.put(&member, &claim)?;
+    /// #     store.put(&domain, &manifest)?;
+    /// #     store.declare(&domain, &[member.to_string()])?;
+    /// #     store.put_generation(&domain, 0, &genesis)?;
+    /// #     Ok((domain, member))
+    /// # }
+    /// # /// Serves a store on a free port, and returns its address.
+    /// # async fn serve(store: Store) -> Result<String, Box<dyn std::error::Error>> {
+    /// #     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
+    /// #     let peer = format!("http://{}", listener.local_addr()?);
+    /// #     let app = router(Node::new(Arc::new(store)));
+    /// #     tokio::spawn(async move { axum::serve(listener, app).await });
+    /// #     Ok(peer)
+    /// # }
+    /// # #[tokio::main]
+    /// # async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let dir = tempfile::tempdir()?;
+    /// # let store = Store::open(&dir.path().join("peer.redb"))?;
+    /// // `publish` and `serve` are in the crate's own example.
+    /// let (domain, claim) = publish(&store)?;
+    /// let client = Client::new(&serve(store).await?)?;
+    ///
+    /// // The root that the domain's latest generation record names.
+    /// let root = Membership::new([claim.to_string()]).root();
+    /// let snapshot = Cid::from_digest(HashAlg::Sha2_256, &root).ok_or("no digest")?;
+    /// let proof = client.proof(&domain, &claim, &snapshot).await?;
+    /// assert!(matches!(proof, Proof::Present { .. }));
+    ///
+    /// // Against another root, the peer's answer proves nothing.
+    /// let refused = client.proof(&domain, &claim, &domain).await;
+    /// assert!(matches!(refused, Err(ClientError::Unproven { .. })));
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn proof(
+        &self,
+        domain: &Cid,
+        member: &Cid,
+        snapshot: &Cid,
+    ) -> Result<Proof, ClientError> {
+        let bytes = self
+            .get(
+                &format!("/pub/v1/domain/{domain}/proof/{member}"),
+                MAX_OBJECT_BYTES,
+            )
+            .await?;
+        let member = member.to_string();
+        let proof = proof::read(&bytes).map_err(|reason| ClientError::NoProof {
+            member: member.clone(),
+            reason,
+        })?;
+        let holds = snapshot
+            .digest()
+            .try_into()
+            .is_ok_and(|root| verify(&member, &proof, root));
+        if !holds {
+            return Err(ClientError::Unproven {
+                member,
+                root: snapshot.to_string(),
+            });
+        }
+        Ok(proof)
     }
 
     /// The checkpoint origins the peer offers.
@@ -600,7 +841,10 @@ impl Client {
     /// ```
     pub async fn checkpoints(&self, domain: &Cid) -> Result<Vec<u64>, ClientError> {
         let bytes = self
-            .get(&format!("/pub/v1/domain/{domain}/checkpoints"))
+            .get(
+                &format!("/pub/v1/domain/{domain}/checkpoints"),
+                MAX_OBJECT_BYTES,
+            )
             .await?;
         Ok(String::from_utf8_lossy(&bytes)
             .lines()

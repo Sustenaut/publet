@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`Client::proof` asks whether an object is in a domain and checks the peer's proof against the membership root of a record the client holds (#214)"
+}

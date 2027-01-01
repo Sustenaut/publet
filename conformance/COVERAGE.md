@@ -32,7 +32,7 @@ untested.
 | 13.3 | 1 | conformance/index_node.feature |
 | 13.4 | 3 | conformance/archive.feature |
 | 14.1 | 3 | plumbing/merkle.feature, porcelain/corpus.feature |
-| 14.1.1 | 10 | conformance/consistency.feature, conformance/generations.feature, conformance/record_signatures.feature, conformance/signed_sync.feature, porcelain/corpus.feature, porcelain/corpus.feature, porcelain/corpus.feature, porcelain/corpus.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature |
+| 14.1.1 | 10 | conformance/consistency.feature, conformance/generations.feature, conformance/record_signatures.feature, conformance/signed_sync.feature, porcelain/corpus.feature, porcelain/corpus.feature, porcelain/corpus.feature, porcelain/corpus.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, porcelain/families.feature, scenarios/two_node_sync.feature |
 | 14.3.1 | 2 | conformance/consistency.feature, conformance/untrusted_peer.feature |
 | 14.3.2 | 5 | conformance/no_have_want.feature, scenarios/privacy_modes.feature |
 | 14.3.3 | 1 | scenarios/stale_basis.feature |
