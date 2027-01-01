@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2027-01-02
 auditor: rust-crate-quality
-commit: ad53d486cae9e209a7acfe590ed227f34d827c5c
+commit: 3ef2cdccc2c69f788f3795a30a0c5486e90086de
 last-release: publet-graph-v0.6.2
 ---
 
@@ -50,7 +50,6 @@ None. The one finding this audit first counted here, §5.5's README Usage line t
 13. **§3.2 There are no property tests** (`crates/publet-graph/Cargo.toml`: proptest is not a dev-dependency). This is 0.6.2's finding 24, and the machine's "Worth considering" finding, judged to fall short as in 0.6.2. The crate states invariants that suit property tests, and 0.7.0 adds one: whatever order links, keys and signatures are inserted in, `rotated_from` gives the same answer. `two_links_or_a_link_beside_rotates_do_not_count` checks two orders of two links by hand.
 14. **§3.4 Only 6 of 78 tests say what they cover.** This is 0.6.2's finding 25. The two new tests in `tests/graph.rs` carry true `// covers:` comments (see §3.4 under Judged rules). The other 72 still carry none, so `TESTING.md` lists tests against only 8 of its 209 items.
 15. **§4.1 Two readers of untrusted input have no fuzz target.** This is 0.6.2's finding 26. `attest::Attested::read` (`src/attest.rs:224`) still has none, and `SECURITY.md` says so. The typing that `Graph::insert` and `load` apply to every object a corpus supplies is reached in part by the new `domain_records` target. That target runs `publet_domain::signature_graph`, which loads generation, `sig`, `key` and `key-link` objects through `publet_graph::load::from_objects_quietly`. It builds no key or key-link object, though (`fuzz/fuzz_targets/domain_records.rs:6`: "No signature here is by a key"). So the new link reading in `rotated_from` is not fuzzed, and neither is the typing of `ProseClaim`, `Relation`, `Annotation`, `Document` and the rest.
-16. **§7.1 `SECURITY.md` gives publet-graph's supported releases as "the latest 0.6.x"** (`SECURITY.md:23`, shipped as `crates/publet-graph/SECURITY.md` and rendered as `_documentation::security`). After this release, 0.6.x is no longer the latest, and the same file says that "Below 1.0 there are no backports". So the 0.7.0 package would tell a reporter that its own line is not the supported one. What to support is a policy, for a person to decide. "the latest 0.7.x", or "the latest" as for publet-core, would match the no-backport sentence. `SECURITY.md` is in the scope of §7.1 and §10.1 for this crate and for publet-lint, so run `pubrules audit prepare` for both again after editing it. publet-domain and publet-net, also going to 0.7.0, have the same row.
 17. **§10.1 Writing.** This is 0.6.2's finding 28, unchanged. Semicolons join two ideas at `src/graph.rs:448`, `:493`, `:1818`, `:1921`, `:1972` and `:2092`, and at the other places listed under §10.1. The crate root (`src/lib.rs:4`) still says the crate "implements Sections 5 through 9 of the specification". Its items also implement Sections 4.4, 10.5, 10.6, 11.6, 15 and 18.8, and 0.7.0's `KEY_LINK` is more of 10.5.
 
 ## Worth considering
@@ -221,7 +220,7 @@ What the machine found:
 <!-- rule 7.1 review -->
 ### §7.1 `SECURITY.md`
 
-Verdict: Falls short: finding 16, new for 0.7.0. `SECURITY.md` changed since 0.6.2. It gained supported-versions rows for publet-domain and publet-net, and links their `SUPPLY-CHAIN.md` files. Its fuzzing paragraph now names the domain records and the wire stream, whose targets exist (`fuzz/fuzz_targets/domain_records.rs`, `wire_unpack.rs`). It still says the attestation reader has none, which is true. It still says how to report privately (`SECURITY.md:3-12`) and lists the five bugs fuzzing found. The machine matched each check it names to `ci.yml`, whose changes since the tag are pins (`rust-ci.yml` v0.86.0, pubrel v0.11.4), a `rules` functional target and the tool tag. But its publet-graph row says "the latest 0.6.x", which is wrong for a 0.7.0 package that ships this file (finding 16).
+Verdict: Met, after a change made for this release. `SECURITY.md` changed since 0.6.2. It gained supported-versions rows for publet-domain and publet-net, and links their `SUPPLY-CHAIN.md` files. Its fuzzing paragraph now names the domain records and the wire stream, whose targets exist (`fuzz/fuzz_targets/domain_records.rs`, `wire_unpack.rs`). It still says the attestation reader has none, which is true. It still says how to report privately (`SECURITY.md:3-12`) and lists the five bugs fuzzing found. The machine matched each check it names to `ci.yml`, whose changes since the tag are pins (`rust-ci.yml` v0.86.0, pubrel v0.11.4), a `rules` functional target and the tool tag. Its publet-graph row said "the latest 0.6.x", which was wrong for a 0.7.0 package that ships this file. As David chose for these rows, it now says "the latest 0.7.x", and so do publet-domain's and publet-net's; publet-store has a row of its own.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -326,12 +325,12 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "ad53d486cae9e209a7acfe590ed227f34d827c5c",
+ "commit": "3ef2cdccc2c69f788f3795a30a0c5486e90086de",
  "files": {
   "each:docs": {
-   "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319",
+   "SECURITY.md": "ae039c919cc1f6d59a6d7898ebc0ae6db86e7e33141ad4499b791705fb8b3cb9",
    "crates/publet-graph/README.md": "a616546ede1aa4525ea180112332fc1324ea625e997a7e8458bfc6ba8ca22889",
-   "crates/publet-graph/SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
+   "crates/publet-graph/SECURITY.md": "ae039c919cc1f6d59a6d7898ebc0ae6db86e7e33141ad4499b791705fb8b3cb9"
   },
   "each:features": {
    "tests/features/advisories.feature": "442c256146866134cdbc448d06fb0b6de15bc09745d34ea5c967e3e563fd43fa",
@@ -436,7 +435,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "parts": {
     "manifest:dependencies": "b53f9e472c09aedcd84bd53ce61a246e01572d743fffa2cb6df01bd915098d3b",
     "release-json:security": "8b7b87c3ea669beb3895860ed84d48f324a453a225a93e0953ef5ab072b2a97e",
-    "security": "c075d476f6099ac5db45f467aef73c3c8adf2e6a67b755b57ec72ef1fb0cbb05",
+    "security": "a0d7d1c27c59440100281ae094f03f5082c7bd63f157946033c0f8a8b6b51731",
     "workflows": "98f4d063de92f97c22afc7e234e9989524c52086e98b833d4412e64adda7964e"
    },
    "status": "judged",

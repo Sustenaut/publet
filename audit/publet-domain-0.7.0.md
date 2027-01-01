@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2027-01-02
 auditor: pubrules audit prepare (pubrules 0.86.0), judged by Claude
-commit: ad53d486cae9e209a7acfe590ed227f34d827c5c
+commit: 3ef2cdccc2c69f788f3795a30a0c5486e90086de
 last-release: publet-domain-v0.6.2
 ---
 
@@ -156,7 +156,7 @@ What the machine found:
 <!-- rule 7.1 review -->
 ### §7.1 `SECURITY.md`
 
-Verdict: Met. `SECURITY.md` is unchanged since 0.6.2, and still true: the workflow changes since then move pinned versions only. It gives the private reporting route and a row for publet-domain, says which check runs when, and lists the five bugs fuzzing found.
+Verdict: Met. `SECURITY.md` changed for this release only in its supported-versions table, where publet-domain now says "the latest 0.7.x" (it said 0.6.x, which a 0.7.0 package would have got wrong), publet-store gained a row, and the list of `SUPPLY-CHAIN.md` files names publet-store. The rest is as at 0.6.2, and still true: the workflow changes since then move pinned versions only. It gives the private reporting route and a row for publet-domain, says which check runs when, and lists the five bugs fuzzing found.
 
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
@@ -291,12 +291,12 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "ad53d486cae9e209a7acfe590ed227f34d827c5c",
+ "commit": "3ef2cdccc2c69f788f3795a30a0c5486e90086de",
  "files": {
   "each:docs": {
-   "SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319",
+   "SECURITY.md": "ae039c919cc1f6d59a6d7898ebc0ae6db86e7e33141ad4499b791705fb8b3cb9",
    "crates/publet-domain/README.md": "7e2042e126afdd13f3041a04334667cd04c2c3d2c8bf30ff189a9e2099c44914",
-   "crates/publet-domain/SECURITY.md": "f279524830cb50eece7b4c65c9da551f55f5b97a804137013bb22a29b8bbf319"
+   "crates/publet-domain/SECURITY.md": "ae039c919cc1f6d59a6d7898ebc0ae6db86e7e33141ad4499b791705fb8b3cb9"
   },
   "each:features": {
    "tests/features/advisories.feature": "442c256146866134cdbc448d06fb0b6de15bc09745d34ea5c967e3e563fd43fa",
@@ -436,7 +436,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
    "parts": {
     "manifest:dependencies": "79c67e81ddd83c6c4ab834c7a2196adac4ed0b9b323ac503b921a882633d03cf",
     "release-json:security": "8b7b87c3ea669beb3895860ed84d48f324a453a225a93e0953ef5ab072b2a97e",
-    "security": "c075d476f6099ac5db45f467aef73c3c8adf2e6a67b755b57ec72ef1fb0cbb05",
+    "security": "a0d7d1c27c59440100281ae094f03f5082c7bd63f157946033c0f8a8b6b51731",
     "workflows": "98f4d063de92f97c22afc7e234e9989524c52086e98b833d4412e64adda7964e"
    },
    "status": "judged",
