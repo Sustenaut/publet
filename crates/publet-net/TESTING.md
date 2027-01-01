@@ -27,11 +27,11 @@ A test claims only items of the module it tests. The files are linked below.
 | `Limits` | 1 | `a_peer_that_does_not_stop_sending_is_given_up_on`, `a_peer_that_stops_answering_is_given_up_on`, `an_answer_as_large_as_the_limit_is_taken` |
 | `Node` | - | - |
 | `Node::new` | 1 | - |
-| `Refusal` | - | `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
+| `Refusal` | - | `a_replica_with_its_records_as_objects_only_keeps_to_its_history`, `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
 | `router` | 1 | `a_declared_set_is_published_as_domain_identifiers`, `a_delta_from_the_last_index_there_is_is_empty`, `a_link_begun_twice_syncs_by_the_one_both_keys_signed`, `a_proof_is_about_the_latest_generation`, `a_proof_of_what_is_no_identifier_is_refused`, `finished_links_to_different_earlier_keys_link_nothing`, `links_only_begun_link_nothing`, `no_route_accepts_a_list_of_held_identifiers`, `offering_an_object_twice_is_reported_as_already_held`, `two_nodes_reach_identical_membership_roots` |
-| `sync` | 1 | `a_checkpoint_at_the_last_index_there_is_is_only_a_number`, `a_link_begun_twice_syncs_by_the_one_both_keys_signed`, `a_replica_serves_what_it_took_in`, `a_replica_with_its_records_as_objects_only_continues_from_them`, `a_whole_domain_is_stored`, `finished_links_to_different_earlier_keys_link_nothing`, `links_only_begun_link_nothing`, `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
+| `sync` | 1 | `a_checkpoint_at_the_last_index_there_is_is_only_a_number`, `a_link_begun_twice_syncs_by_the_one_both_keys_signed`, `a_replica_serves_what_it_took_in`, `a_replica_with_its_records_as_objects_only_continues_from_them`, `a_replica_with_its_records_as_objects_only_keeps_to_its_history`, `a_whole_domain_is_stored`, `finished_links_to_different_earlier_keys_link_nothing`, `links_only_begun_link_nothing`, `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
 | `Synced` | - | `a_checkpoint_at_the_last_index_there_is_is_only_a_number`, `a_replica_with_its_records_as_objects_only_continues_from_them`, `a_whole_domain_is_stored` |
-| `SyncError` | - | `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
+| `SyncError` | - | `a_replica_with_its_records_as_objects_only_keeps_to_its_history`, `whatever_is_added_is_noticed`, `whatever_is_left_out_is_noticed` |
 | `wire::pack` | 1 | `a_frame_at_the_object_ceiling_is_read_and_one_above_is_refused`, `packs_round_trip`, `what_was_packed_is_unpacked` |
 | `wire::unpack` | 1 | `a_frame_at_the_object_ceiling_is_read_and_one_above_is_refused`, `a_stream_cut_inside_a_frame_is_refused`, `a_stream_has_one_reading`, `a_truncated_pack_is_refused`, `packs_round_trip`, `what_was_packed_is_unpacked` |
 | `WireError` | - | `a_frame_at_the_object_ceiling_is_read_and_one_above_is_refused`, `a_stream_cut_inside_a_frame_is_refused` |

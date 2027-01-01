@@ -674,7 +674,7 @@ impl Client {
     /// ```
     /// # use std::sync::Arc;
     /// #
-    /// # use publet_algorithms::membership::Membership;
+    /// # use publet_algorithms::membership::{Membership, Proof};
     /// # use publet_core::{Cid, HashAlg, Object, cbor::Value};
     /// # use publet_net::{Client, ClientError, Node, router};
     /// # use publet_store::Store;

@@ -405,6 +405,13 @@ def fetch_absent(runner, node):
     )
 
 
+@when(parsers.parse("the domain's {route} is requested"), target_fixture="result")
+def request_route(runner, node, route: str):
+    return runner.pipeline(
+        [f"curl -sS -o /dev/null -w '%{{http_code}}' {node['base']}/pub/v1/domain/{node['domain']}/{route}"]
+    )
+
+
 @when("the checkpoints are requested", target_fixture="result")
 def request_checkpoints(runner, node):
     return runner.pipeline(

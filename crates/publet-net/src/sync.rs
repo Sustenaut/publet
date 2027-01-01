@@ -124,7 +124,8 @@ pub enum Refusal {
 /// other object held. Then it computes the membership root of each record,
 /// from the genesis, whatever was held before. A store with no genesis of the
 /// domain in its generation table is read whole, once: publet-net 0.6 put the
-/// records there as objects only.
+/// records there as objects only. Where the table has a genesis, a record that
+/// is held as an object only, after those the table lists, is not read.
 ///
 /// # Errors
 ///
@@ -136,7 +137,9 @@ pub enum Refusal {
 ///
 /// A replica serves the domain once it is declared, and never by itself: a
 /// node publishes its declared set (Section 13.2), so that is the reader's
-/// choice. See [`declare`].
+/// choice. See [`declare`]. A node over a store with an undeclared replica does
+/// still answer for an object in it, the domain's manifest too, to anyone who
+/// asks for that object by its name.
 ///
 /// # Examples
 ///
@@ -252,8 +255,8 @@ pub async fn sync(
         }
         .into());
     }
-    // The records go last, in order, so a replica that is stopped part-way
-    // holds all that the records it holds account for, and continues there.
+    // The records go last, so a replica that is stopped part-way holds all
+    // that the records it holds account for, and continues there.
     let mut stored = 0;
     for (cid, bytes) in &checked.objects {
         if !store.contains(cid)? {
@@ -266,7 +269,16 @@ pub async fn sync(
             store.put(cid, bytes)?;
             stored += 1;
         }
-        store.put_generation(domain, *index, bytes)?;
+        if held.listed > 0 {
+            store.put_generation(domain, *index, bytes)?;
+        }
+    }
+    // A table with a genesis is believed to have every record held, so the
+    // genesis is the last to go in. Until then the store is read whole again.
+    if held.listed == 0 {
+        for (index, _, bytes) in checked.records.iter().rev() {
+            store.put_generation(domain, *index, bytes)?;
+        }
     }
     Ok(Synced {
         from,
@@ -281,7 +293,8 @@ pub async fn sync(
 /// `store` serves it.
 ///
 /// A declared domain is served to anyone, and named to anyone who asks what
-/// the node serves (Section 13.2).
+/// the node serves (Section 13.2). One that is not declared is not, and its
+/// objects can still be asked for one by one, by name.
 ///
 /// # Errors
 ///

@@ -73,6 +73,20 @@ Feature: Two nodes reach the same state by delta
       Then it fails
       And stderr mentions "peer returned 404"
 
+    Scenario Outline: A replica that is not declared does not say that it holds the domain
+      Given a node serving a domain of five objects
+      And a replica of it that is served
+      When the domain's <route> is requested
+      Then the request fails with a not-found status
+
+      Examples:
+        | route        |
+        | pack         |
+        | generation/0 |
+        | delta/0/0    |
+        | delta/0/4    |
+        | checkpoints  |
+
   @rule:pub-sync.max-pack
   Rule: A client takes no more in one answer than it was told to
 

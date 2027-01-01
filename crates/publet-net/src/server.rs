@@ -63,11 +63,7 @@ impl Node {
     fn membership(&self, domain: &Cid) -> Result<Arc<Membership>, StatusCode> {
         let failed = |_| StatusCode::INTERNAL_SERVER_ERROR;
         let store = &self.store;
-        // A domain that is no longer declared is no longer served.
-        store
-            .members_of(domain)
-            .map_err(failed)?
-            .ok_or(StatusCode::NOT_FOUND)?;
+        served(store, domain)?;
         let head = match store.head_generation(domain).map_err(failed)? {
             Some(head) => store.generation(domain, head).map_err(failed)?,
             None => None,
@@ -105,7 +101,9 @@ impl Node {
 /// | `GET /pub/v1/domain/{cid}/checkpoints` | The generations a reader may continue from, one a line |
 /// | `GET /pub/v1/domain/{cid}/proof/{member}` | A proof that `member` is in the domain at its latest generation, or that it is not, as JSON |
 ///
-/// What is not held is `404`, and a malformed identifier is `400`.
+/// A domain that is not declared is `404` in every route about a domain but the
+/// one for its manifest, which like `object` answers for whatever is held, by
+/// its name (Section 13.2). What is not held is `404` too, and a malformed identifier is `400`.
 ///
 /// [`Client::proof`](crate::Client::proof) asks for a proof and checks it. The
 /// JSON has `member`, `finding` (`present` or `absent`), and the `size` and
@@ -264,12 +262,23 @@ fn history_of(store: &Store, domain: &Cid) -> Result<(BTreeSet<String>, Vec<Vec<
     Ok((members, records))
 }
 
+/// Refuse a domain that is not declared, as one that is not held: a replica
+/// has the records too, and who follows a domain is not for a stranger to ask.
+fn served(store: &Store, domain: &Cid) -> Result<(), StatusCode> {
+    store
+        .members_of(domain)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .map(|_| ())
+        .ok_or(StatusCode::NOT_FOUND)
+}
+
 /// One generation record, by index.
 async fn generation(
     State(node): State<Node>,
     Path((cid, index)): Path<(String, u64)>,
 ) -> Result<Vec<u8>, StatusCode> {
     let domain: Cid = cid.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
+    served(&node.store, &domain)?;
     node.store
         .generation(&domain, index)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
@@ -288,6 +297,7 @@ async fn delta(
     if to < from {
         return Err(StatusCode::BAD_REQUEST);
     }
+    served(&node.store, &domain)?;
     // Nothing comes after a generation up to itself. Below, `from` is less
     // than `to`, so the one after it is a number too.
     if to == from {
@@ -440,6 +450,7 @@ async fn checkpoints(
     Path(cid): Path<String>,
 ) -> Result<String, StatusCode> {
     let domain: Cid = cid.parse().map_err(|_| StatusCode::BAD_REQUEST)?;
+    served(&node.store, &domain)?;
     let head = node
         .store
         .head_generation(&domain)
