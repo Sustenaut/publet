@@ -18,7 +18,7 @@ for how each is tested.
 
 ```toml
 [dependencies]
-publet-domain = "0.6"
+publet-domain = "0.7"
 # Its identifiers and objects are publet-core's.
 publet-core = "0.3"
 ```

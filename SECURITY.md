@@ -20,10 +20,11 @@ Fixes go into the next release of each package:
 | `publet-cli` (the `pub` command and the plumbing tools) | the latest | `vX.Y.Z` |
 | `publet-core` | the latest | `publet-core-vX.Y.Z` |
 | `publet-algorithms` | the latest | `publet-algorithms-vX.Y.Z` |
-| `publet-graph` | the latest 0.6.x | `publet-graph-vX.Y.Z` |
+| `publet-graph` | the latest 0.7.x | `publet-graph-vX.Y.Z` |
 | `publet-lint` | the latest 0.6.x | `publet-lint-vX.Y.Z` |
-| `publet-domain` | the latest 0.6.x | `publet-domain-vX.Y.Z` |
-| `publet-net` | the latest 0.6.x | `publet-net-vX.Y.Z` |
+| `publet-domain` | the latest 0.7.x | `publet-domain-vX.Y.Z` |
+| `publet-store` | the latest 0.6.x | `publet-store-vX.Y.Z` |
+| `publet-net` | the latest 0.7.x | `publet-net-vX.Y.Z` |
 
 Below 1.0 there are no backports. A security fix is released as the next
 version of the package that needs it.
@@ -55,7 +56,8 @@ ships in the crate package, so it describes exactly what you install. See
 [publet-algorithms](https://github.com/Sustenaut/publet/blob/main/crates/publet-algorithms/SUPPLY-CHAIN.md),
 [publet-graph](https://github.com/Sustenaut/publet/blob/main/crates/publet-graph/SUPPLY-CHAIN.md),
 [publet-lint](https://github.com/Sustenaut/publet/blob/main/crates/publet-lint/SUPPLY-CHAIN.md),
-[publet-domain](https://github.com/Sustenaut/publet/blob/main/crates/publet-domain/SUPPLY-CHAIN.md) and
+[publet-domain](https://github.com/Sustenaut/publet/blob/main/crates/publet-domain/SUPPLY-CHAIN.md),
+[publet-store](https://github.com/Sustenaut/publet/blob/main/crates/publet-store/SUPPLY-CHAIN.md) and
 [publet-net](https://github.com/Sustenaut/publet/blob/main/crates/publet-net/SUPPLY-CHAIN.md).
 
 **In every release:** the checks above run again before the release is cut,
