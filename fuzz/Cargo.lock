@@ -853,6 +853,7 @@ dependencies = [
  "publet-graph",
  "publet-net",
  "pubsign",
+ "serde_json",
 ]
 
 [[package]]
@@ -880,6 +881,7 @@ dependencies = [
  "publet-graph",
  "publet-store",
  "reqwest",
+ "serde_json",
  "thiserror 2.0.21",
  "tokio",
 ]

@@ -228,7 +228,7 @@ async fn a_domain_without_its_records_is_not_declared() {
 }
 
 /// A replica that holds all of `sent` as objects, and has its last `listed`
-/// records in the generation table: what publet-net 0.6 stored, and a sync that
+/// records in the generation table: what publet-net 0.7 stored, and a sync that
 /// was stopped while it listed those.
 fn unlisted(dir: &std::path::Path, domain: &Cid, sent: &[Vec<u8>], listed: usize) -> Store {
     let replica = Store::open(&dir.join("replica.redb")).unwrap();

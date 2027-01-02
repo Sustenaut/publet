@@ -170,7 +170,7 @@ documentation and the source of each were read at the version shown.
 | Crate | Version | What it is | Why not here |
 |---|---|---|---|
 | [`iroh-blobs`](https://crates.io/crates/iroh-blobs) | 0.105.0 | Content-addressed blobs over QUIC | It names a blob by its BLAKE3 hash, and Section 4.2 names an object by SHA-2. It checks the bytes of a collection, and what the collection means is up to the application, such as which members a domain gained or lost. |
-| [`gix-protocol`](https://crates.io/crates/gix-protocol) | 0.69.0 | The client side of git's protocols | A fetch negotiates: the client sends the commits it has, so the server can compute what is missing. That is the list this protocol does not disclose. |
+| [`gix-protocol`](https://crates.io/crates/gix-protocol) | 0.70.0 | The client side of git's protocols | A fetch negotiates: the client sends the commits it has, so the server can compute what is missing. That is the list this protocol does not disclose. |
 
 What this crate builds on: [`axum`](https://crates.io/crates/axum) for the
 server, [`reqwest`](https://crates.io/crates/reqwest) for the client,

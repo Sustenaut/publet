@@ -123,20 +123,21 @@ pub enum Refusal {
 /// Reads the domain's records, and the signatures and keys over them, and no
 /// other object held. Then it computes the membership root of each record,
 /// from the genesis, whatever was held before. A store with no genesis of the
-/// domain in its generation table is read whole, once: publet-net 0.6 put the
-/// records there as objects only. Where the table has a genesis, a record that
-/// is held as an object only, after those the table lists, is not read.
+/// domain in its generation table is read whole, once: publet-net 0.7 and
+/// earlier put the records there as objects only. Where the table has a
+/// genesis, a record that is held as an object only, after those the table
+/// lists, is not read.
 ///
 /// For the key links that arrived (Section 10.5), it hashes each object that
 /// arrived once more, and indexes them and the signatures by name, so the
-/// step grows with what the peer sent; each link is then checked against
+/// step grows with what the peer sent. Each link is then checked against
 /// its two keys and its own signatures.
 ///
 /// # Errors
 ///
-/// Returns [`SyncError`] if the peer cannot be asked, the store cannot be
-/// used, or what arrived is not the domain. In the last case nothing was
-/// stored.
+/// Returns [`SyncError`] if the peer cannot be asked or sends more than the
+/// client's [`Limits`](crate::Limits) allow, the store cannot be used, or what
+/// arrived is not the domain. Unless the store failed, nothing was stored.
 ///
 /// # Serving what was taken in
 ///

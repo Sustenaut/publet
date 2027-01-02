@@ -24,7 +24,7 @@ Fixes go into the next release of each package:
 | `publet-lint` | the latest 0.6.x | `publet-lint-vX.Y.Z` |
 | `publet-domain` | the latest 0.7.x | `publet-domain-vX.Y.Z` |
 | `publet-store` | the latest 0.6.x | `publet-store-vX.Y.Z` |
-| `publet-net` | the latest 0.7.x | `publet-net-vX.Y.Z` |
+| `publet-net` | the latest 0.8.x | `publet-net-vX.Y.Z` |
 
 Below 1.0 there are no backports. A security fix is released as the next
 version of the package that needs it.
@@ -76,8 +76,8 @@ missing or unsigned.
 every change (`fuzz/`): the canonical CBOR decoder, object parsing,
 identifier parsing, a definition's `defines` (families and editions), a
 domain's generation records, their signatures, manifests and witnesses, the
-stream of objects that `pub sync` and `pub-sync` read from a peer, Merkle
-log proof checking, and signature checking by both algorithms, with
+stream of objects that `pub sync` and `pub-sync` read from a peer, a peer's
+proof that an object is in a domain, Merkle log proof checking, and signature checking by both algorithms, with
 attaching a signature to a prepared request. pubsign, which publet calls for
 ML-DSA-87, fuzzes the algorithm itself. publet's target reaches the purpose
 check, the signed message and the target check around it. One reader of
