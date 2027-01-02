@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "its tests make legacy Ed25519 signatures with sign_legacy_ed25519"
-}

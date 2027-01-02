@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "Every public function has a runnable example, and the docs of reachable_within, Policy::from_object and the gather functions say exactly what they return and refuse"
-}

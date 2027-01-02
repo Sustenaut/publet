@@ -1,0 +1,196 @@
+{
+  "claims": {
+    "identity": {
+      "class": "archival",
+      "content": "publet-eval 0.7.0 is released as publet-eval-v0.7.0 from commit 223c2d4d510e5ccdd64819dd8389fa24133eda60.",
+      "data": {
+        "columns": [
+          {
+            "name": "name"
+          },
+          {
+            "name": "version"
+          },
+          {
+            "name": "check"
+          },
+          {
+            "name": "expect"
+          },
+          {
+            "name": "tag"
+          },
+          {
+            "name": "commit"
+          }
+        ],
+        "rows": [
+          [
+            "publet-eval",
+            "0.7.0",
+            "",
+            "",
+            "publet-eval-v0.7.0",
+            "223c2d4d510e5ccdd64819dd8389fa24133eda60"
+          ]
+        ]
+      },
+      "scope": "the published release publet-eval-v0.7.0 of publet-eval",
+      "sources": [
+        {
+          "ref": "publet-eval",
+          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
+        }
+      ]
+    },
+    "release": {
+      "class": "archival",
+      "content": "publet-eval 0.7.0 was released on 2027-01-02 from commit 223c2d4d510e5ccdd64819dd8389fa24133eda60 with these changes.",
+      "data": {
+        "columns": [
+          {
+            "name": "category"
+          },
+          {
+            "name": "change"
+          }
+        ],
+        "rows": [
+          [
+            "internal",
+            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
+          ],
+          [
+            "internal",
+            "its tests make legacy Ed25519 signatures with sign_legacy_ed25519"
+          ],
+          [
+            "changed",
+            "Builds on publet-graph 0.7: the functions that take a Graph, a ProseClaim or a Class take publet-graph 0.7's, so a program that uses publet-graph 0.7, publet-cli among them, can pass them"
+          ],
+          [
+            "internal",
+            "Every public function has a runnable example, and the docs of reachable_within, Policy::from_object and the gather functions say exactly what they return and refuse"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-eval-v0.7.0 of publet-eval",
+      "sources": [
+        {
+          "ref": "publet-eval",
+          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
+        }
+      ]
+    },
+    "security": {
+      "class": "archival",
+      "content": "publet-eval 0.7.0 passed these security checks before release on 2027-01-02.",
+      "data": {
+        "columns": [
+          {
+            "name": "kind"
+          },
+          {
+            "name": "name"
+          },
+          {
+            "name": "command"
+          },
+          {
+            "name": "tool"
+          },
+          {
+            "name": "result"
+          }
+        ],
+        "rows": [
+          [
+            "check",
+            "advisories, licences, bans and sources",
+            "cargo deny --locked check --hide-inclusion-graph",
+            "cargo-deny 0.20.2",
+            "advisories ok, bans ok, licenses ok, sources ok"
+          ],
+          [
+            "check",
+            "supply-chain audits",
+            "cargo vet --locked",
+            "cargo-vet 0.10.2",
+            "Vetting Succeeded (81 fully audited, 6 partially audited, 145 exempted)"
+          ],
+          [
+            "check",
+            "supply-chain reports current",
+            ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
+            "pubrules 0.86.0",
+            "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
+          ],
+          [
+            "check",
+            "quality audit current",
+            ".venv/bin/pubrules audit --check",
+            "pubrules 0.86.0",
+            "audit/publet-eval-0.7.0.md: publet-eval 0.7.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a releas"
+          ],
+          [
+            "fact",
+            "RustSec advisory database revision",
+            "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
+            "",
+            "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2 (2027-01-01)"
+          ],
+          [
+            "fact",
+            "audits imported from",
+            "grep -o '^\\[imports\\.[a-z-]*' supply-chain/config.toml | cut -d. -f2 | paste -sd, - | sed 's/,/, /g'",
+            "",
+            "bytecode-alliance, embark-studios, google, isrg, mozilla, pubunit, zcash"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-eval-v0.7.0 of publet-eval",
+      "sources": [
+        {
+          "ref": "publet-eval",
+          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
+        }
+      ]
+    }
+  },
+  "created": "2027-01-02T00:00:00Z",
+  "sections": [
+    {
+      "heading": "Identity",
+      "items": [
+        {
+          "ref": "#identity"
+        }
+      ]
+    },
+    {
+      "heading": "Release",
+      "items": [
+        {
+          "ref": "#release"
+        }
+      ]
+    },
+    {
+      "heading": "Security",
+      "items": [
+        {
+          "ref": "#security"
+        }
+      ]
+    }
+  ],
+  "slug": "pkg.publet-eval",
+  "tag": "PKG-PUBEVA-12-2026",
+  "title": "publet-eval"
+}

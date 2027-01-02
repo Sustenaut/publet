@@ -1,4 +1,0 @@
-{
-  "category": "changed",
-  "change": "Builds on publet-graph 0.7: check takes publet-graph 0.7's Graph and ProseClaim, so a program that uses publet-graph 0.7, publet-cli among them, can pass them"
-}
