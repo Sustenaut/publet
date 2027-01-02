@@ -1,0 +1,4 @@
+{
+  "category": "internal",
+  "change": "Problem::rejects, system and check have runnable examples, and check's doc lists everything it checks"
+}

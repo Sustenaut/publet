@@ -1,8 +1,8 @@
 //! Standing: evidence dominance and the acceptance predicate
 //! (Sections 11.3 to 11.6).
 //!
-//! The order of the rules matters. Proof settles a formal claim and
-//! independent reproduction settles an empirical one; endorsement weight
+//! The order of the rules matters. Proof settles a formal claim, and
+//! independent reproduction settles an empirical one. Endorsement weight
 //! decides only what neither has settled. Structuring the computation so
 //! that weight is consulted *last* is what makes R9 hold by construction
 //! rather than by remembering to check.
@@ -29,7 +29,18 @@ pub enum Reproducibility {
 }
 
 impl Reproducibility {
-    /// Resolve the identifier used in a claim body.
+    /// The class a claim body names by `id`, or `None` for any identifier
+    /// other than `open`, `restricted`, `unique-event` and `destructive`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_eval::Reproducibility;
+    ///
+    /// assert_eq!(Reproducibility::from_id("unique-event"), Some(Reproducibility::UniqueEvent));
+    /// // Identifiers are matched exactly, case included.
+    /// assert_eq!(Reproducibility::from_id("Open"), None);
+    /// ```
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
         Some(match id {
@@ -41,7 +52,18 @@ impl Reproducibility {
         })
     }
 
-    /// The identifier used in a claim body.
+    /// The identifier used in a claim body. [`Reproducibility::from_id`]
+    /// reads it back.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_eval::Reproducibility;
+    ///
+    /// assert_eq!(Reproducibility::Destructive.id(), "destructive");
+    /// let class = Reproducibility::Restricted;
+    /// assert_eq!(Reproducibility::from_id(class.id()), Some(class));
+    /// ```
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
@@ -88,6 +110,15 @@ pub enum Outcome {
 
 impl Outcome {
     /// The identifier used in an `eval` object.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_eval::Outcome;
+    ///
+    /// assert_eq!(Outcome::Accepted.id(), "accepted");
+    /// assert_eq!(Outcome::NotTruthApt.id(), "not-truth-apt");
+    /// ```
     #[must_use]
     pub fn id(self) -> &'static str {
         match self {
@@ -123,7 +154,7 @@ pub struct Evidence {
     /// Judgements filed about this claim (Section 5.2).
     ///
     /// An assessment is *not* a verdict. A verdict is input to an
-    /// evaluation policy; an assessment is a signer saying what they think,
+    /// evaluation policy. An assessment is a signer saying what they think,
     /// and an author's assessment of their own work is one annotation among
     /// many rather than a privileged field (R3). Nothing here reaches the
     /// outcome -- which is what makes `sound-in-scope` sayable about a
@@ -186,7 +217,64 @@ fn weight_of(keys: &BTreeSet<String>, weights: &BTreeMap<String, Fixed6>) -> Fix
     keys.iter().filter_map(|k| weights.get(k)).copied().sum()
 }
 
-/// Evaluate a claim under a viewpoint.
+/// Evaluate a claim of `class` under `policy`, from its `evidence` and the
+/// weight each key carries, as [`propagate`](crate::propagate) gives it.
+///
+/// A key missing from `weights` carries none, and each key counts once
+/// however many of `evidence`'s sets name it.
+///
+/// # Panics
+///
+/// Only if a weight in `weights` is negative, in the cases
+/// [`Fixed6::mul_div`] and [`Fixed6::ratio`] describe: a sum of weights of
+/// exactly `Fixed6::from_scaled(-1)` against an operand near `i128::MIN`.
+///
+/// # Examples
+///
+/// ```
+/// use std::collections::{BTreeMap, BTreeSet};
+/// use publet_core::{Cid, HashAlg};
+/// use publet_eval::{Evidence, Fixed6, Outcome, Policy, Root, evaluate};
+/// use publet_graph::Class;
+///
+/// let key = |name: &str| Cid::of(name.as_bytes(), HashAlg::DEFAULT).to_string();
+/// let policy = Policy {
+///     roots: vec![Root { key: key("alice").parse()?, weight: Fixed6::ONE }],
+///     damping: Fixed6::from_scaled(850_000),
+///     iterations: 20,
+///     tau: Fixed6::from_scaled(660_000),
+///     delta_max: Fixed6::from_scaled(290_000),
+///     replication_floor: 2,
+///     independence_distance: 2,
+///     decay_half_life_days: None,
+///     use_equivalence: true,
+/// };
+/// let weights = BTreeMap::from([(key("alice"), Fixed6::ONE), (key("bob"), Fixed6::ONE)]);
+/// let evidence = Evidence {
+///     affirm: BTreeSet::from([key("alice"), key("bob")]),
+///     ..Evidence::default()
+/// };
+///
+/// let standing = evaluate(&policy, Class::Attributive, &evidence, &weights);
+/// assert_eq!(standing.result, Outcome::Accepted);
+/// assert_eq!(standing.affirm_weight, Fixed6::from_integer(2));
+/// // An empirical claim needs independent reproductions too, and the policy asks for 2.
+/// assert_eq!(evaluate(&policy, Class::Empirical, &evidence, &weights).result, Outcome::Unreplicated);
+/// // A normative claim is not truth-apt, whatever its weight.
+/// assert_eq!(evaluate(&policy, Class::Normative, &evidence, &weights).result, Outcome::NotTruthApt);
+///
+/// // carol carries no weight, so her denial changes nothing.
+/// let denied = Evidence { deny: BTreeSet::from([key("carol")]), ..evidence.clone() };
+/// assert_eq!(evaluate(&policy, Class::Attributive, &denied, &weights).result, Outcome::Accepted);
+/// // bob's does: one affirms and one denies, and neither reaches the threshold.
+/// let split = Evidence {
+///     affirm: BTreeSet::from([key("alice")]),
+///     deny: BTreeSet::from([key("bob")]),
+///     ..Evidence::default()
+/// };
+/// assert_eq!(evaluate(&policy, Class::Attributive, &split, &weights).result, Outcome::Contested);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn evaluate(
     policy: &Policy,
