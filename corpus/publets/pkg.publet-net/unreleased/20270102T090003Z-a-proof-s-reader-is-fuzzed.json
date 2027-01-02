@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "The reader of a peer's membership proof has a fuzz target. The Related crates row of gix-protocol was read again at 0.70.0"
-}

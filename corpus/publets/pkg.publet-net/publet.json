@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-net 0.7.0 is released as publet-net-v0.7.0 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d.",
+      "content": "publet-net 0.8.0 is released as publet-net-v0.8.0 from commit 3f97a0e0ab35fda2438e29de0b6dbdb9955887b2.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "publet-net",
-            "0.7.0",
+            "0.8.0",
             "",
             "",
-            "publet-net-v0.7.0",
-            "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+            "publet-net-v0.8.0",
+            "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
           ]
         ]
       },
-      "scope": "the published release publet-net-v0.7.0 of publet-net",
+      "scope": "the published release publet-net-v0.8.0 of publet-net",
       "sources": [
         {
           "ref": "publet-net",
-          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-net 0.7.0 was released on 2027-01-02 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d with these changes.",
+      "content": "publet-net 0.8.0 was released on 2027-01-02 from commit 3f97a0e0ab35fda2438e29de0b6dbdb9955887b2 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,41 +57,57 @@
         ],
         "rows": [
           [
-            "internal",
-            "A test has a peer that serves another object than the one asked for, the async tests name what they cover, and TESTING.md and SUPPLY-CHAIN.md are up to date"
+            "changed",
+            "`sync` writes the generation records it takes in to the store's generation table, so a replica can serve the domain, and reads only the records, signatures and keys of the domain from then on, not every object held; the records go last, so a sync that is stopped continues where it was; a node answers 404 about the records of a domain that is not declared (#208)"
           ],
           [
-            "internal",
-            "Update other crates the supply-chain audits cover"
+            "added",
+            "`declare` declares a domain that `sync` took in, so that a node over the store serves it"
           ],
           [
-            "internal",
-            "Update other crates the supply-chain audits cover"
+            "added",
+            "`Limits` and `Client::with_limits`: a client gives up on a peer that does not connect in 10 seconds or is silent for 60, and refuses an answer over 256 MiB for a pack or a delta and 1 MiB for anything else (#215)"
+          ],
+          [
+            "added",
+            "`Client::proof` asks whether an object is in a domain and checks the peer's proof against the membership root of a record the client holds (#214)"
           ],
           [
             "changed",
-            "A sync takes in the key link of a key that signed the domain's records, with both its rotation signatures, and a node sends them with the key, so a domain whose publisher key was linked syncs; only a link both keys signed counts or is sent, so one begun and never finished neither links nor stands against one that was"
+            "The proof route answers with the inclusion or absence proof itself, and no longer with `verified`, the node's own word; the node keeps the membership it proved from until the domain moves on"
           ],
           [
             "internal",
-            "A sync indexes what arrived by name once before it checks key links, so the check grows with what the peer sent, not links times objects; the README's Usage line names 0.7"
+            "The README's Usage line names 0.8, and the docs of `sync` name 0.7 as the last version that lists no records"
+          ],
+          [
+            "internal",
+            "The reader of a peer's membership proof has a fuzz target. The Related crates row of gix-protocol was read again at 0.70.0"
+          ],
+          [
+            "internal",
+            "The `# Errors` sections of `Client`'s methods and of `sync` name the limit on an answer"
+          ],
+          [
+            "changed",
+            "A client from `Client::new` or `Client::with_proxy` refuses an answer over 256 MiB, and gives up on a peer that does not connect in 10 seconds or is silent for a minute. Before, neither had a limit. `Client::with_limits` sets others"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-net-v0.7.0 of publet-net",
+      "scope": "the published release publet-net-v0.8.0 of publet-net",
       "sources": [
         {
           "ref": "publet-net",
-          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-net 0.7.0 passed these security checks before release on 2027-01-02.",
+      "content": "publet-net 0.8.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -137,7 +153,7 @@
             "quality audit current",
             ".venv/bin/pubrules audit --check",
             "pubrules 0.86.0",
-            "audit/publet-net-0.7.0.md: publet-net 0.7.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
+            "audit/publet-net-0.8.0.md: publet-net 0.8.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
@@ -158,11 +174,11 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-net-v0.7.0 of publet-net",
+      "scope": "the published release publet-net-v0.8.0 of publet-net",
       "sources": [
         {
           "ref": "publet-net",
-          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     }

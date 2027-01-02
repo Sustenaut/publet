@@ -1125,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "pub-serve"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "axum",
  "publet-args",
@@ -1165,7 +1165,7 @@ dependencies = [
 
 [[package]]
 name = "pub-sync"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "publet-args",
  "publet-core",
@@ -1210,7 +1210,7 @@ dependencies = [
 
 [[package]]
 name = "publet-cli"
-version = "0.11.1"
+version = "0.12.0"
 dependencies = [
  "getrandom 0.2.17",
  "publet-algorithms",
@@ -1279,7 +1279,7 @@ version = "0.6.3"
 
 [[package]]
 name = "publet-net"
-version = "0.7.0"
+version = "0.8.0"
 dependencies = [
  "axum",
  "proptest",

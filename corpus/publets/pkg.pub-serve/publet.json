@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pub-serve 0.7.0 is released as pub-serve-v0.7.0 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac.",
+      "content": "pub-serve 0.8.0 is released as pub-serve-v0.8.0 from commit 3f97a0e0ab35fda2438e29de0b6dbdb9955887b2.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub-serve",
-            "0.7.0",
+            "0.8.0",
             "pub-serve --version",
-            "pub-serve 0.7.0",
-            "pub-serve-v0.7.0",
-            "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+            "pub-serve 0.8.0",
+            "pub-serve-v0.8.0",
+            "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
           ]
         ]
       },
-      "scope": "the published release pub-serve-v0.7.0 of pub-serve",
+      "scope": "the published release pub-serve-v0.8.0 of pub-serve",
       "sources": [
         {
           "ref": "pub-serve",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pub-serve 0.7.0 was released on 2026-12-27 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac with these changes.",
+      "content": "pub-serve 0.8.0 was released on 2027-01-02 from commit 3f97a0e0ab35fda2438e29de0b6dbdb9955887b2 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,36 +58,24 @@
         "rows": [
           [
             "changed",
-            "A domain's pack carries its manifest, generation records, signatures and keys beside the members, so a client can check it: a new `pub-sync` or `pub sync` refuses the pack of an older `pub-serve`"
-          ],
-          [
-            "fixed",
-            "Whether an object is in a domain is answered for its latest generation: a member added after the manifest was reported absent, and one removed since was reported present. A malformed identifier in that request is refused with 400"
-          ],
-          [
-            "fixed",
-            "The keys that a record's signer took over from, and the signatures of each rotation, travel with the records: a client refused a domain whose publisher had rotated its key"
-          ],
-          [
-            "fixed",
-            "A delta asked for from the last index there is, to itself, is empty: a release build answered with the history from generation 0"
+            "The proof route answers with the inclusion or absence proof itself, and no longer with `verified`, the node's own word. A store that `pub-sync --declare` brought up to date is served with its generation records"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release pub-serve-v0.7.0 of pub-serve",
+      "scope": "the published release pub-serve-v0.8.0 of pub-serve",
       "sources": [
         {
           "ref": "pub-serve",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pub-serve 0.7.0 passed these security checks before release on 2026-12-27.",
+      "content": "pub-serve 0.8.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -125,22 +113,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.75.2",
+            "pubrules 0.86.0",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.75.2",
-            "audit/pub-serve-0.7.0.md: pub-serve 0.7.0 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.75.2), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.86.0",
+            "audit/pub-serve-0.8.0.md: pub-serve 0.8.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "3efcfee55d810116c8a14adfd04077b56cf006b0 (2026-12-27)"
+            "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2 (2027-01-01)"
           ],
           [
             "fact",
@@ -154,16 +142,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release pub-serve-v0.7.0 of pub-serve",
+      "scope": "the published release pub-serve-v0.8.0 of pub-serve",
       "sources": [
         {
           "ref": "pub-serve",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     }
   },
-  "created": "2026-12-27T00:00:00Z",
+  "created": "2027-01-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

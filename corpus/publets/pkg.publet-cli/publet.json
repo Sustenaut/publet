@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-cli 0.11.1 is released as v0.11.1 from commit 223c2d4d510e5ccdd64819dd8389fa24133eda60.",
+      "content": "publet-cli 0.12.0 is released as v0.12.0 from commit 3f97a0e0ab35fda2438e29de0b6dbdb9955887b2.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub",
-            "0.11.1",
+            "0.12.0",
             "pub --version",
-            "pub 0.11.1",
-            "v0.11.1",
-            "223c2d4d510e5ccdd64819dd8389fa24133eda60"
+            "pub 0.12.0",
+            "v0.12.0",
+            "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
           ]
         ]
       },
-      "scope": "the published release v0.11.1 of publet-cli",
+      "scope": "the published release v0.12.0 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-cli 0.11.1 was released on 2027-01-02 from commit 223c2d4d510e5ccdd64819dd8389fa24133eda60 with these changes.",
+      "content": "publet-cli 0.12.0 was released on 2027-01-02 from commit 3f97a0e0ab35fda2438e29de0b6dbdb9955887b2 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,25 +57,29 @@
         ],
         "rows": [
           [
-            "fixed",
-            "Builds against publet-eval and publet-quantity 0.7, which use the same publet-graph 0.7 it does. 0.11.0 was tagged but could not be packaged, because the published publet-eval and publet-quantity 0.6.1 use publet-graph 0.6"
+            "added",
+            "`pub sync --max-pack=BYTES` sets the most to take in one answer, 256 MiB unless set; a peer that is silent for a minute is given up on"
+          ],
+          [
+            "changed",
+            "`pub sync` refuses an answer over 256 MiB unless `--max-pack` allows it, and gives up on a peer that does not connect in 10 seconds or is silent for a minute. Before, neither had a limit"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.1 of publet-cli",
+      "scope": "the published release v0.12.0 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-cli 0.11.1 passed these security checks before release on 2027-01-02.",
+      "content": "publet-cli 0.12.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -121,7 +125,7 @@
             "quality audit current",
             ".venv/bin/pubrules audit --check",
             "pubrules 0.86.0",
-            "audit/publet-cli-0.11.1.md: publet-cli 0.11.1 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a releas"
+            "audit/publet-cli-0.12.0.md: publet-cli 0.12.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a releas"
           ],
           [
             "fact",
@@ -142,11 +146,11 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.1 of publet-cli",
+      "scope": "the published release v0.12.0 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     }

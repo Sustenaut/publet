@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`pub sync --max-pack=BYTES` sets the most to take in one answer, 256 MiB unless set; a peer that is silent for a minute is given up on"
-}
