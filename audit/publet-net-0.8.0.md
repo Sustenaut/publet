@@ -132,7 +132,7 @@ What the machine found:
 <!-- rule 2.3 review -->
 ### §2.3 `# Errors`
 
-Verdict: Met, after a change to the docs. Reading it found that no method's section named the limit on an answer. Each now names `ClientError::TooLarge` and the limit it comes from, and `sync` says that a peer may send more than the limits allow. Each was compared with the code. `proof` names `Unproven` and `NoProof`. `sync` no longer promises that nothing was stored when the store itself fails midway.
+Verdict: Met, after a change to the docs. Reading it found that no method's section named the limit on an answer. Each now names `ClientError::TooLarge` and the limit it comes from, and `sync` says that a peer may send more than the limits allow. Each was compared with the code. `proof` names `Unproven` and `NoProof`. `sync` said that nothing was stored when what arrived is not the domain. It now says so for every failure but the store's own, which is what the code does: every check comes before the first `put`.
 
 The standard, section 2. Item documentation: **`# Errors`** says exactly when an error happens. Where that is a promise, it is part of the semver contract, so word it as one: "fails only if...".
 
