@@ -41,7 +41,7 @@ None. The finding of the prepare, RS-PKG-01, is that publet-net 0.8.0 is not on 
 13. **§9.5 usage text** (`porcelain/src/main.rs`). `pub sync --help` names only the common options too. `--peer`, `--to`, `--proxy` and the new `--max-pack` are not in it. The README names `--max-pack`.
 14. **A peer that sends slowly can hold `pub sync` for long** (`crates/publet-net/src/client.rs`). `Limits::read` starts again with each piece that arrives, so a peer that sends a little within each minute is not given up on. What it can send is bounded by the largest answer, and the time is not. A limit on the whole answer would bound it, and would refuse a large domain over a slow line.
 
-§9.3 and §9.5 are carried, because the program's usage text did not change. `--max-pack` is a new flag all the same. It is in an `added` row, and the limits in a `changed` row, so §9.3 is met. Finding 14 is the new one under §9.5.
+§9.3 and §9.5 are carried, because the program's usage text did not change. `--max-pack` is a new flag all the same. It is in an `added` row, and the limits in a `changed` row, so §9.3 is met. Finding 13 is the new one under §9.5.
 
 ## Judged rules
 
@@ -60,7 +60,7 @@ The machine found nothing to check here: read the code and docs.
 <!-- rule 3.2 review -->
 ### §3.2 Property tests
 
-Verdict: Worth considering, as at 0.11.1 (finding 9). The change parses one number.
+Verdict: Worth considering, as at 0.11.1 (finding 8). The change parses one number.
 
 The standard, section 3. Tests, and showing how each item is tested: **Property tests** (proptest) cover invariants over many inputs: round-trips, and consistency at random sizes.
 
@@ -98,7 +98,7 @@ What the machine found:
 <!-- rule 4.1 review -->
 ### §4.1 Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a cargo-fuzz target in `fuzz/`
 
-Verdict: Falls short, as at 0.11.1 (finding 6). The change adds no reader to the program. What it reads from a peer goes through publet-net. The new target, `membership_proof`, is for a proof, which `pub` does not ask for.
+Verdict: Falls short, as at 0.11.1 (finding 5). The change adds no reader to the program. What it reads from a peer goes through publet-net. The new target, `membership_proof`, is for a proof, which `pub` does not ask for.
 
 The standard, section 4. Untrusted input: Every function that parses or verifies something from outside (bytes, text, proofs, signatures) has a **cargo-fuzz target** in `fuzz/`.
 
@@ -143,7 +143,7 @@ What the machine found:
 <!-- rule 9.2 review -->
 ### §9.2 Module docs still matter
 
-Verdict: Met for module docs, as at 0.11.1, with undocumented private items worth considering (finding 10). Their number did not change.
+Verdict: Met for module docs, as at 0.11.1, with undocumented private items worth considering (finding 9). Their number did not change.
 
 The standard, section 9. Crates that are command-line tools: **Module docs still matter.** `//!` docs on `main.rs` and each module say what it does and why, for whoever maintains it. Section 2's rules apply to anything `pub` that another module relies on, with these changes: - `#![deny(missing_docs)]` checks nothing in a binary, because nothing is exported. Find undocumented items with `cargo clippy -- -W clippy::missing_docs_in_private_items`. - Doctests do not run in a binary target, so section 2's example rule does not apply. The README's example commands and the functional scenarios take their place.
 
@@ -165,7 +165,7 @@ What the machine found:
 <!-- rule 9.4 review -->
 ### §9.4 Its behaviour is tested end to end
 
-Verdict: Falls short, as at 0.11.1 (finding 7): only `pub witness` is run by no scenario. `pub sync` is run by scenarios, though not with `--max-pack` (finding 12).
+Verdict: Falls short, as at 0.11.1 (finding 6): only `pub witness` is run by no scenario. `pub sync` is run by scenarios, though not with `--max-pack` (finding 11).
 
 The standard, section 9. Crates that are command-line tools: **Its behaviour is tested end to end.** That means a functional suite (pubrules' Gherkin plugin) that runs the built binary as a user would, in addition to unit tests.
 
@@ -190,7 +190,7 @@ What the machine found:
 <!-- rule 10.1 review -->
 ### §10.1 Writing
 
-Verdict: Falls short, as at 0.11.1 (finding 8): README paragraphs join two ideas with a semicolon, on the lines the machine lists. The sentences that the README gained are plain.
+Verdict: Falls short, as at 0.11.1 (finding 7): README paragraphs join two ideas with a semicolon, on the lines the machine lists. The sentences that the README gained are plain.
 
 The standard, section 10. Writing: Plain, specific sentences. Say what something does and why. No marketing, no "simply" or "just", no claims nobody checked. - One idea per sentence. If a sentence needs a semicolon to carry two, split it. - Name things exactly: the type, the function, the RFC section. - Never describe something that is planned as done.
 

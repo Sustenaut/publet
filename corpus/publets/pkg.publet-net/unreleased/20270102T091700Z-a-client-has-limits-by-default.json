@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "A client from `Client::new` or `Client::with_proxy` refuses an answer over 256 MiB, and gives up on a peer that does not connect in 10 seconds or is silent for a minute. Before, neither had a limit. `Client::with_limits` sets others"
+}
