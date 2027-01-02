@@ -5,7 +5,7 @@ standard: 45390b67d5e4cbf27491f4de7ea4a2ca013482e4ebc474978fd5a1d49c65e163
 blocking: 0
 date: 2027-01-02
 auditor: pubrules audit prepare (pubrules 0.86.0), judged by Claude
-commit: 3ef2cdccc2c69f788f3795a30a0c5486e90086de
+commit: a6817e70c1258467919293839e8f3dbbf21c3ae6
 last-release: publet-net-v0.6.2
 ---
 
@@ -187,6 +187,8 @@ What the machine found:
 
 Verdict: Met. `SECURITY.md` changed for this release only in its supported-versions table, where publet-net now says "the latest 0.7.x" (it said 0.6.x, which a 0.7.0 package would have got wrong), publet-store gained a row, and the list of `SUPPLY-CHAIN.md` files names publet-store. The rest is as at 0.6.2, and still true: the workflow changes since then move pinned versions only. It gives the private reporting route and a row for publet-net, says which check runs when, and lists the five bugs fuzzing found.
 
+Judged again after `c941d76` (Sustenaut/publet#237), which changed `.github/workflows/change-notes.yml` after the commit this report first audited: its `propose` job now installs the cargo-public-api that the pinned pubdep reads with, and may run for 30 minutes instead of 20. That job only reports the changes a pull request could record; it is `continue-on-error` and runs none of the checks `SECURITY.md` names (cargo deny, cargo vet, OSV-Scanner, fuzzing), which still run from `ci.yml` as stated. The nightly's move of `integrations.yml` to v0.30.1 is a pin. The verdict stands.
+
 The standard, section 7. Supply chain and security: **`SECURITY.md`** says how to report a vulnerability (private reporting), what is checked and when, and what fuzzing has found. Every repository has one.
 
 What the machine found:
@@ -322,7 +324,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
 
 ```json pubrules-audit-scopes
 {
- "commit": "3ef2cdccc2c69f788f3795a30a0c5486e90086de",
+ "commit": "a6817e70c1258467919293839e8f3dbbf21c3ae6",
  "files": {
   "each:docs": {
    "SECURITY.md": "ae039c919cc1f6d59a6d7898ebc0ae6db86e7e33141ad4499b791705fb8b3cb9",
@@ -472,7 +474,7 @@ What each judged rule's verdict depends on, hashed by `pubrules audit prepare` a
     "manifest:dependencies": "604cc7ae0fea107d0a293b58071443fae3fb34c7c7639009825b1641592a9ad5",
     "release-json:security": "8b7b87c3ea669beb3895860ed84d48f324a453a225a93e0953ef5ab072b2a97e",
     "security": "a0d7d1c27c59440100281ae094f03f5082c7bd63f157946033c0f8a8b6b51731",
-    "workflows": "98f4d063de92f97c22afc7e234e9989524c52086e98b833d4412e64adda7964e"
+    "workflows": "0ce5f05591d5f3dc69fd230eb7e5d45658b3b729d43e34372dc48d28dbb8be9a"
    },
    "status": "judged",
    "text": "6885dd578efd5d54e93f651f32d57ddd1822f7d77dff4f67e7fedd817e19ad95"
