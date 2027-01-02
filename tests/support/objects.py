@@ -18,7 +18,11 @@ def cid_of(data: bytes, alg: str = "sha2-256") -> str:
     hashes = {"sha2-256": hashlib.sha256, "sha2-384": hashlib.sha384}
     if alg not in hashes:
         raise ValueError(f"unsupported algorithm: {alg}")
-    digest = hashes[alg](data).digest()
+    return cid_from(hashes[alg](data).digest(), alg)
+
+
+def cid_from(digest: bytes, alg: str = "sha2-256") -> str:
+    """The CID with this digest."""
     return f"pub:{alg}:" + base64.b32encode(digest).decode().lower().rstrip("=")
 
 

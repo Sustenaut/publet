@@ -461,6 +461,7 @@ async fn sync(args: &[String]) -> Result<(), String> {
     let mut domain = ws.get("domain");
     let mut to: Option<u64> = None;
     let mut proxy = None;
+    let mut limits = publet_net::Limits::default();
 
     for arg in args {
         if let Some(v) = arg.strip_prefix("--peer=") {
@@ -474,6 +475,10 @@ async fn sync(args: &[String]) -> Result<(), String> {
             );
         } else if let Some(v) = arg.strip_prefix("--proxy=") {
             proxy = Some(v.to_owned());
+        } else if let Some(v) = arg.strip_prefix("--max-pack=") {
+            limits.pack = v
+                .parse()
+                .map_err(|_| "--max-pack must be a number of bytes".to_owned())?;
         } else {
             return Err(format!("unknown argument: {arg}"));
         }
@@ -485,11 +490,8 @@ async fn sync(args: &[String]) -> Result<(), String> {
         .parse()
         .map_err(|_| "--domain must be a CID".to_owned())?;
 
-    let client = match &proxy {
-        Some(p) => publet_net::Client::with_proxy(&peer, p),
-        None => publet_net::Client::new(&peer),
-    }
-    .map_err(|e| e.to_string())?;
+    let client = publet_net::Client::with_limits(&peer, proxy.as_deref(), limits)
+        .map_err(|e| e.to_string())?;
 
     let store = ws.store()?;
     let synced = publet_net::sync(&client, &store, &domain, to)

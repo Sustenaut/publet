@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`Limits` and `Client::with_limits`: a client gives up on a peer that does not connect in 10 seconds or is silent for 60, and refuses an answer over 256 MiB for a pack or a delta and 1 MiB for anything else (#215)"
+}

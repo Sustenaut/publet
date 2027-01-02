@@ -9,7 +9,7 @@
 
 use std::sync::Arc;
 
-use publet_algorithms::membership::Membership;
+use publet_algorithms::membership::{Membership, Proof};
 use publet_core::{Cid, HashAlg, Object, cbor::Value};
 use publet_net::{Client, ClientError, Node, router};
 use publet_store::Store;
@@ -324,14 +324,7 @@ fn a_truncated_pack_is_refused() {
     assert!(publet_net::wire::unpack(&packed).is_err());
 }
 
-/// What the peer at `base` answers a request for a proof with.
-async fn proof(base: &str, domain: &Cid, member: &str) -> (u16, String) {
-    let url = format!("{base}/pub/v1/domain/{domain}/proof/{member}");
-    let answer = reqwest::get(url).await.unwrap();
-    (answer.status().as_u16(), answer.text().await.unwrap())
-}
-
-// covers: router
+// covers: Client::proof, ClientError, router
 #[tokio::test]
 async fn a_proof_is_about_the_latest_generation() {
     // The manifest declares the first claim. The generation after it adds the
@@ -365,18 +358,57 @@ async fn a_proof_is_about_the_latest_generation() {
         .build()
         .unwrap();
     store.put_generation(&domain, 1, &record).unwrap();
-    let base = serve(store).await;
+    let client = Client::new(&serve(Arc::clone(&store)).await).unwrap();
 
-    let hex = publet_algorithms::log::to_hex(&root);
-    for (member, finding) in [(first, "absent"), (second, "present"), (third, "absent")] {
-        let expected = format!(
-            r#"{{"member":"{member}","finding":"{finding}","verified":true,"root":"{hex}"}}"#
-        );
-        assert_eq!(
-            proof(&base, &domain, &member.to_string()).await,
-            (200, expected)
+    let declared = Cid::from_digest(
+        HashAlg::Sha2_256,
+        &Membership::new([first.to_string()]).root(),
+    )
+    .unwrap();
+    for (member, present) in [(&first, false), (&second, true), (&third, false)] {
+        let proof = client.proof(&domain, member, &snapshot).await.unwrap();
+        assert_eq!(matches!(proof, Proof::Present { .. }), present, "{proof:?}");
+        // The root before that generation is not the one it proves.
+        let refused = client.proof(&domain, member, &declared).await;
+        assert!(
+            matches!(refused, Err(ClientError::Unproven { .. })),
+            "{refused:?}"
         );
     }
+
+    // The node keeps what it proved from, and notices that the domain moved on.
+    let members = [second.to_string(), third.to_string()];
+    let moved = Cid::from_digest(HashAlg::Sha2_256, &Membership::new(members).root()).unwrap();
+    let record = generation_record(&domain, 2, &third, &moved);
+    store.put_generation(&domain, 2, &record).unwrap();
+    let proof = client.proof(&domain, &third, &moved).await.unwrap();
+    assert!(matches!(proof, Proof::Present { .. }), "{proof:?}");
+
+    // And that it is no longer served.
+    store.undeclare(&domain).unwrap();
+    let gone = client.proof(&domain, &third, &moved).await;
+    assert!(
+        matches!(gone, Err(ClientError::Status { status: 404, .. })),
+        "{gone:?}"
+    );
+}
+
+// covers: Client::proof, ClientError
+#[tokio::test]
+async fn what_a_peer_only_says_about_a_member_is_no_proof() {
+    // What a node answered before it sent the proof.
+    let (member, _) = claim(1);
+    let said = format!(r#"{{"member":"{member}","finding":"present","verified":true}}"#);
+    let app = axum::Router::new().fallback(move || async move { said });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let client = Client::new(&base).unwrap();
+    let refused = client.proof(&member, &member, &member).await;
+    assert!(
+        matches!(refused, Err(ClientError::NoProof { .. })),
+        "{refused:?}"
+    );
 }
 
 // covers: router
@@ -388,5 +420,6 @@ async fn a_proof_of_what_is_no_identifier_is_refused() {
     let base = serve(store).await;
     // Written into the answer as it came, this would add a field to it.
     let quoted = "x%22,%22finding%22:%22present";
-    assert_eq!(proof(&base, &domain, quoted).await.0, 400);
+    let url = format!("{base}/pub/v1/domain/{domain}/proof/{quoted}");
+    assert_eq!(reqwest::get(url).await.unwrap().status(), 400);
 }

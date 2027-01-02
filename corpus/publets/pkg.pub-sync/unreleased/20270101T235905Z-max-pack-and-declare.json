@@ -1,0 +1,4 @@
+{
+  "category": "added",
+  "change": "`--max-pack` sets the most to take in one answer, and `--declare` declares the domain, so that pub-serve on the same store serves it"
+}

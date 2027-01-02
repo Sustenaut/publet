@@ -1,12 +1,15 @@
 //! A peer that changes what it sends: for each thing it could leave out, and
-//! for something it could add, the replica stores nothing.
+//! for something it could add, the replica stores nothing. And what a replica
+//! that took a domain in can do with it.
 #![allow(clippy::unwrap_used)]
+
+use std::sync::Arc;
 
 use publet_algorithms::membership::Membership;
 use publet_core::{Cid, HashAlg, Object, SigAlg, cbor::Value, sign, verifying_key};
 use publet_domain::PURPOSE;
-use publet_net::{Client, Refusal, SyncError, Synced, sync, wire};
-use publet_store::Store;
+use publet_net::{Client, Node, Refusal, SyncError, Synced, declare, router, sync, wire};
+use publet_store::{Store, StoreError};
 
 fn text(value: &(impl ToString + ?Sized)) -> Value {
     Value::Text(value.to_string())
@@ -189,4 +192,113 @@ async fn a_checkpoint_at_the_last_index_there_is_is_only_a_number() {
         .await
         .unwrap();
     assert_eq!((synced.from, synced.to, synced.stored), (Some(2), 2, 0));
+}
+
+// covers: declare, sync
+#[tokio::test]
+async fn a_replica_serves_what_it_took_in() {
+    let (domain, sent) = domain();
+    let (_, replica) = take_in(&domain, &sent).await;
+    let held = replica.cids().unwrap();
+    let replica = Arc::new(replica);
+    let client = serve(router(Node::new(Arc::clone(&replica)))).await;
+    // What a reader follows is not published until the reader says so.
+    assert!(client.declared_set().await.unwrap().is_empty());
+    declare(&replica, &domain).unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    let second = Store::open(&dir.path().join("second.redb")).unwrap();
+    let synced = sync(&client, &second, &domain, None).await.unwrap();
+    assert_eq!((synced.from, synced.to, synced.members), (None, 2, 5));
+    assert_eq!(second.cids().unwrap(), held);
+}
+
+// covers: declare
+#[tokio::test]
+async fn a_domain_without_its_records_is_not_declared() {
+    let (domain, sent) = domain();
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("store.redb")).unwrap();
+    store.put(&domain, sent.first().unwrap()).unwrap();
+    assert!(matches!(
+        declare(&store, &domain),
+        Err(StoreError::MembershipMismatch { .. })
+    ));
+    assert!(store.declared().unwrap().is_empty());
+}
+
+/// A replica that holds all of `sent` as objects, and has its last `listed`
+/// records in the generation table: what publet-net 0.6 stored, and a sync that
+/// was stopped while it listed those.
+fn unlisted(dir: &std::path::Path, domain: &Cid, sent: &[Vec<u8>], listed: usize) -> Store {
+    let replica = Store::open(&dir.join("replica.redb")).unwrap();
+    for bytes in sent {
+        let alg = match Object::parse(bytes).unwrap().peek().kind() {
+            "domain" | "generation" => HashAlg::Sha2_256,
+            _ => HashAlg::DEFAULT,
+        };
+        replica.put(&Cid::of(bytes, alg), bytes).unwrap();
+    }
+    for (index, record) in (0u64..).zip(sent.get(1..4).unwrap()).skip(3 - listed) {
+        replica.put_generation(domain, index, record).unwrap();
+    }
+    replica
+}
+
+/// A client of a peer that is at generation `latest`, and sends `objects` as
+/// what came after any other.
+async fn ahead(latest: u64, objects: &[Vec<u8>]) -> Client {
+    let (checkpoint, delta) = ((latest - 1).to_string(), wire::pack(objects));
+    let app = axum::Router::new()
+        .route(
+            "/pub/v1/domain/{cid}/checkpoints",
+            axum::routing::get(|| async { checkpoint }),
+        )
+        .fallback(move || async move { delta });
+    serve(app).await
+}
+
+// covers: sync, Synced
+#[tokio::test]
+async fn a_replica_with_its_records_as_objects_only_continues_from_them() {
+    let (domain, sent) = domain();
+    for listed in 0..3 {
+        let dir = tempfile::tempdir().unwrap();
+        let replica = unlisted(dir.path(), &domain, &sent, listed);
+        let client = ahead(2, &[]).await;
+        let synced = sync(&client, &replica, &domain, None).await.unwrap();
+        assert_eq!((synced.from, synced.to, synced.stored), (Some(2), 2, 0));
+        for (index, record) in (0u64..).zip(sent.get(1..4).unwrap()) {
+            let listed = replica.generation(&domain, index).unwrap();
+            assert_eq!(listed.as_ref(), Some(record));
+        }
+    }
+}
+
+// covers: sync, SyncError, Refusal
+#[tokio::test]
+async fn a_replica_with_its_records_as_objects_only_keeps_to_its_history() {
+    let (domain, sent) = domain();
+    let other = object(
+        "generation",
+        vec![
+            ("domain", text(&domain)),
+            ("index", Value::Uint(1)),
+            ("snapshot", text(&domain)),
+            ("added", Value::Array(vec![])),
+        ],
+    );
+    for listed in 0..3 {
+        let dir = tempfile::tempdir().unwrap();
+        let replica = unlisted(dir.path(), &domain, &sent, listed);
+        let client = ahead(3, std::slice::from_ref(&other)).await;
+        let refused = sync(&client, &replica, &domain, None).await;
+        assert!(
+            matches!(
+                refused,
+                Err(SyncError::Refused(Refusal::OtherHistory { index: 1 }))
+            ),
+            "{refused:?}"
+        );
+    }
 }

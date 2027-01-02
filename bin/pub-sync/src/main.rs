@@ -11,12 +11,15 @@
 //! there and nothing else (`publet_net::sync`). A record that the domain's
 //! manifest does not cover is refused unless the author of the manifest signed
 //! it or a later one. An unsigned record that is taken in is a warning.
+//!
+//! With `--declare` the replica is declared too, so a node over the store
+//! serves the domain and says that it does (Section 13.2).
 
 use std::process::ExitCode;
 
 use publet_args::{Code, Operands, Opt, Program};
 use publet_core::Cid;
-use publet_net::{Client, SyncError};
+use publet_net::{Client, Limits, SyncError};
 use publet_store::Store;
 
 /// The program's command line: its options, help, `--describe` and exit codes.
@@ -24,7 +27,10 @@ const PROGRAM: Program = Program {
     name: "pub-sync",
     version: env!("CARGO_PKG_VERSION"),
     summary: "Synchronize a domain from a peer by delta (Section 14.3.1).",
-    usage: &["pub-sync --peer URL --domain CID [--to N] [--store FILE] [--proxy URL]"],
+    usage: &[
+        "pub-sync --peer URL --domain CID [--to N] [--store FILE] [--proxy URL]",
+        "         [--max-pack BYTES] [--declare]",
+    ],
     examples: &["pub-sync --peer https://peer.example --domain pub:sha2-256:..."],
     options: &[
         Opt::value("peer", "URL", "the peer to fetch from (required)"),
@@ -44,6 +50,15 @@ const PROGRAM: Program = Program {
             "the store to write to (default objects.redb)",
         ),
         Opt::value("proxy", "URL", "reach the peer through this proxy"),
+        Opt::value(
+            "max-pack",
+            "BYTES",
+            "the most to take in one answer (default 268435456)",
+        ),
+        Opt::flag(
+            "declare",
+            "declare the domain, so that pub-serve on this store serves it",
+        ),
     ],
     operands: Some(Operands {
         metavar: "CID",
@@ -73,6 +88,12 @@ async fn main() -> ExitCode {
         Some(Ok(n)) => Some(n),
         Some(Err(_)) => return PROGRAM.fail(Code::Usage, "--to must be a generation index"),
     };
+    let mut limits = Limits::default();
+    match args.value("max-pack").map(str::parse) {
+        None => {}
+        Some(Ok(bytes)) => limits.pack = bytes,
+        Some(Err(_)) => return PROGRAM.fail(Code::Usage, "--max-pack must be a number of bytes"),
+    }
     let (Some(peer), Some(domain)) = (peer, domain) else {
         eprintln!("--peer and --domain are required");
         return Code::Usage.into();
@@ -82,11 +103,7 @@ async fn main() -> ExitCode {
         return Code::Usage.into();
     };
 
-    let client = match proxy {
-        Some(p) => Client::with_proxy(&peer, &p),
-        None => Client::new(&peer),
-    };
-    let client = match client {
+    let client = match Client::with_limits(&peer, proxy.as_deref(), limits) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{e}");
@@ -110,6 +127,11 @@ async fn main() -> ExitCode {
     };
     for warning in &synced.warnings {
         eprintln!("warning: {warning}");
+    }
+    if args.flag("declare")
+        && let Err(e) = publet_net::declare(&store, &domain)
+    {
+        return PROGRAM.fail(Code::No, format!("synchronized, and not declared: {e}"));
     }
     let from = synced
         .from

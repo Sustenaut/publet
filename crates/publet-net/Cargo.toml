@@ -27,6 +27,8 @@ publet-graph.workspace = true
 publet-algorithms.workspace = true
 publet-store.workspace = true
 thiserror.workspace = true
+# The answer to a request for a proof.
+serde_json.workspace = true
 axum = "0.8"
 tokio = { version = "1", features = ["rt-multi-thread", "net", "macros"] }
 reqwest = { version = "0.13", default-features = false, features = [
@@ -38,7 +40,7 @@ reqwest = { version = "0.13", default-features = false, features = [
 [dev-dependencies]
 proptest = "1"
 tempfile = "3"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "time"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "time", "io-util"] }
 
 [lints]
 workspace = true

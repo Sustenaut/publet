@@ -86,9 +86,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   [`Synced::warnings`].
 * [`Client`] asks one peer for objects, for a domain or for part of its
   history. [`Client::object`] checks the bytes against the identifier asked
-  for. [`Client::pack`] and [`Client::delta`] return what the peer sent, which
+  for, and [`Client::proof`] that an object is in a domain, or is not.
+  [`Client::pack`] and [`Client::delta`] return what the peer sent, which
   [`sync`] checks.
-* [`Node`] and [`router`] serve a `publet_store::Store`.
+  [`Limits`] are how long it waits and how much it takes.
+* [`Node`] and [`router`] serve a `publet_store::Store`. A replica is served
+  once it is [`declare`]d.
 * [`wire`] is the format of a stream of objects.
 
 The rest of this page is:
@@ -198,13 +201,14 @@ release cannot break the API without its changelog saying so.
 #![deny(missing_docs)]
 
 mod client;
+mod proof;
 mod server;
 mod sync;
 pub mod wire;
 
-pub use client::{Client, ClientError};
+pub use client::{Client, ClientError, Limits};
 pub use server::{Node, router};
-pub use sync::{Refusal, SyncError, Synced, sync};
+pub use sync::{Refusal, SyncError, Synced, declare, sync};
 
 /// Longer documents: testing, the supply chain and security.
 ///

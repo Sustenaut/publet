@@ -637,6 +637,11 @@ routes through an anonymizing transport: which domains a reader follows is
 visible to whoever serves them, and a proxy is what separates that from who
 they are.
 
+A peer that stops answering is given up on after a minute, and one that sends
+more than 256 MiB in one answer is refused. `--max-pack=BYTES` changes the
+second, for a domain larger than that. `pub-sync --declare` also declares the
+domain it took in, so that `pub-serve` on the same store serves it.
+
 ## Optional layers
 
 Three areas of the specification are optional, and each is optional in the
