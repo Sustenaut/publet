@@ -24,7 +24,7 @@ Fixes go into the next release of each package:
 | `publet-lint` | the latest 0.6.x | `publet-lint-vX.Y.Z` |
 | `publet-domain` | the latest 0.7.x | `publet-domain-vX.Y.Z` |
 | `publet-store` | the latest 0.6.x | `publet-store-vX.Y.Z` |
-| `publet-net` | the latest 0.7.x | `publet-net-vX.Y.Z` |
+| `publet-net` | the latest 0.8.x | `publet-net-vX.Y.Z` |
 
 Below 1.0 there are no backports. A security fix is released as the next
 version of the package that needs it.
