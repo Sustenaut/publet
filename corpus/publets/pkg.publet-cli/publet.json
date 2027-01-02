@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-cli 0.11.0 is released as v0.11.0 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d.",
+      "content": "publet-cli 0.11.1 is released as v0.11.1 from commit 223c2d4d510e5ccdd64819dd8389fa24133eda60.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub",
-            "0.11.0",
+            "0.11.1",
             "pub --version",
-            "pub 0.11.0",
-            "v0.11.0",
-            "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+            "pub 0.11.1",
+            "v0.11.1",
+            "223c2d4d510e5ccdd64819dd8389fa24133eda60"
           ]
         ]
       },
-      "scope": "the published release v0.11.0 of publet-cli",
+      "scope": "the published release v0.11.1 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-cli 0.11.0 was released on 2027-01-02 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d with these changes.",
+      "content": "publet-cli 0.11.1 was released on 2027-01-02 from commit 223c2d4d510e5ccdd64819dd8389fa24133eda60 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,45 +57,25 @@
         ],
         "rows": [
           [
-            "internal",
-            "Update other crates the supply-chain audits cover"
-          ],
-          [
-            "internal",
-            "Changes no code: `Cargo.toml`"
-          ],
-          [
-            "internal",
-            "Update other crates the supply-chain audits cover"
-          ],
-          [
-            "internal",
-            "Update other crates the supply-chain audits cover"
-          ],
-          [
-            "changed",
-            "pub key link --to=KEY --kms=REF --public-key=FILE [--from-retired=KEY] links a KMS key object made without rotates to the workspace's key, or a retired one: the earlier key signs the link, the KMS signs it by --prepare and --attach, and pub corpus attest commits it with the rest of the succession; attest takes only a link both keys signed, and refuses when the key has links but none both signed, or finished links to different earlier keys"
-          ],
-          [
-            "internal",
-            "The README lists pub key link and says a key link continues a key too"
+            "fixed",
+            "Builds against publet-eval and publet-quantity 0.7, which use the same publet-graph 0.7 it does. 0.11.0 was tagged but could not be packaged, because the published publet-eval and publet-quantity 0.6.1 use publet-graph 0.6"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.0 of publet-cli",
+      "scope": "the published release v0.11.1 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-cli 0.11.0 passed these security checks before release on 2027-01-02.",
+      "content": "publet-cli 0.11.1 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -141,7 +121,7 @@
             "quality audit current",
             ".venv/bin/pubrules audit --check",
             "pubrules 0.86.0",
-            "audit/publet-cli-0.11.0.md: publet-cli 0.11.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a releas"
+            "audit/publet-cli-0.11.1.md: publet-cli 0.11.1 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a releas"
           ],
           [
             "fact",
@@ -162,11 +142,11 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.11.0 of publet-cli",
+      "scope": "the published release v0.11.1 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
         }
       ]
     }
