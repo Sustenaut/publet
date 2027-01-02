@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
-}
