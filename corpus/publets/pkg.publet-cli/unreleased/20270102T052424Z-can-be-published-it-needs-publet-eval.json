@@ -1,0 +1,4 @@
+{
+  "category": "fixed",
+  "change": "Can be published: it needs publet-eval and publet-quantity 0.7, which build on the same publet-graph 0.7 it does; 0.11.0 was tagged but could not be packaged, as crates.io's publet-eval and publet-quantity 0.6.1 build on publet-graph 0.6"
+}
