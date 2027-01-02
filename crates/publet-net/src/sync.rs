@@ -123,9 +123,10 @@ pub enum Refusal {
 /// Reads the domain's records, and the signatures and keys over them, and no
 /// other object held. Then it computes the membership root of each record,
 /// from the genesis, whatever was held before. A store with no genesis of the
-/// domain in its generation table is read whole, once: publet-net 0.6 put the
-/// records there as objects only. Where the table has a genesis, a record that
-/// is held as an object only, after those the table lists, is not read.
+/// domain in its generation table is read whole, once: publet-net 0.7 and
+/// earlier put the records there as objects only. Where the table has a
+/// genesis, a record that is held as an object only, after those the table
+/// lists, is not read.
 ///
 /// For the key links that arrived (Section 10.5), it hashes each object that
 /// arrived once more, and indexes them and the signatures by name, so the

@@ -1,0 +1,4 @@
+{
+  "category": "changed",
+  "change": "It refuses an answer over 256 MiB unless `--max-pack` allows it, and gives up on a peer that does not connect in 10 seconds or is silent for a minute. Before, neither had a limit"
+}
