@@ -127,6 +127,11 @@ pub enum Refusal {
 /// records there as objects only. Where the table has a genesis, a record that
 /// is held as an object only, after those the table lists, is not read.
 ///
+/// For the key links that arrived (Section 10.5), it hashes each object that
+/// arrived once more, and indexes them and the signatures by name, so the
+/// step grows with what the peer sent; each link is then checked against
+/// its two keys and its own signatures.
+///
 /// # Errors
 ///
 /// Returns [`SyncError`] if the peer cannot be asked, the store cannot be
@@ -691,13 +696,22 @@ pub(crate) struct Link {
 /// finished, or signed by one key alone, is not one, so it neither links
 /// nor stands against a link that does.
 fn links_of(objects: &[Vec<u8>], signatures: &[Vec<u8>]) -> BTreeMap<String, Link> {
-    let key = |name: &str| {
-        let cid = name.parse::<Cid>().ok()?;
-        objects
-            .iter()
-            .find(|bytes| Cid::of(bytes, cid.alg()) == cid)
-            .map(|bytes| (cid, bytes.as_slice()))
-    };
+    // What arrived, looked up by name once, so a peer that sends many links
+    // costs what it sends and no more.
+    let by_name: BTreeMap<String, &[u8]> = objects
+        .iter()
+        .flat_map(|bytes| {
+            [HashAlg::DEFAULT, HashAlg::Sha2_256]
+                .map(|alg| (Cid::of(bytes, alg).to_string(), bytes.as_slice()))
+        })
+        .collect();
+    let mut over: BTreeMap<String, Vec<&[u8]>> = BTreeMap::new();
+    for sig in signatures {
+        if let Some(target) = target_and_author(sig).0 {
+            over.entry(target).or_default().push(sig);
+        }
+    }
+    let key = |name: &str| Some((name.parse::<Cid>().ok()?, *by_name.get(name)?));
     objects
         .iter()
         .filter_map(|bytes| Some((bytes, link_of(bytes)?)))
@@ -710,12 +724,8 @@ fn links_of(objects: &[Vec<u8>], signatures: &[Vec<u8>]) -> BTreeMap<String, Lin
             else {
                 return false;
             };
-            let over: Vec<&[u8]> = signatures
-                .iter()
-                .filter(|sig| target_and_author(sig).0.as_deref() == Some(&cid.to_string()))
-                .map(Vec::as_slice)
-                .collect();
-            link_stands((cid, bytes), (&to, to_bytes), (&from, from_bytes), &over)
+            let sigs = over.get(&cid.to_string()).map_or(&[][..], Vec::as_slice);
+            link_stands((cid, bytes), (&to, to_bytes), (&from, from_bytes), sigs)
         })
         .map(|(cid, _, link)| (cid.to_string(), link))
         .collect()

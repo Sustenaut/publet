@@ -19,7 +19,7 @@ for how each is tested.
 
 ```toml
 [dependencies]
-publet-graph = "0.6"
+publet-graph = "0.7"
 # The objects it holds are publet-core's.
 publet-core = "0.3"
 ```

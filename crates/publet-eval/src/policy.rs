@@ -80,10 +80,72 @@ pub struct Policy {
 impl Policy {
     /// Read a policy from a verified object.
     ///
+    /// `damping`, `tau` and `delta_max` are whole numbers already scaled by
+    /// 10^6, and a root's `weight` is a whole number. A `replication_floor`
+    /// or `independence_distance` above `u32::MAX` is read as `u32::MAX`.
+    /// `decay_half_life_days` is optional, and leaves decay off unless it
+    /// is a whole number. Equivalence classes are used unless `equivalence`
+    /// is `"none"`.
+    ///
     /// # Errors
     ///
-    /// Returns [`PolicyError`] if a field is absent, ill-typed, or outside
-    /// the bounds the specification sets.
+    /// Returns the first of these that applies, checked in this order:
+    ///
+    /// - [`PolicyError::MissingField`] or [`PolicyError::BadField`] if
+    ///   `roots` is absent or not an array, or if an entry of it has no
+    ///   `key` that parses as a [`Cid`] or no whole-number `weight`.
+    /// - [`PolicyError::NoRoots`] if `roots` is empty or every weight in it
+    ///   is zero.
+    /// - [`PolicyError::MissingField`] or [`PolicyError::BadField`] if
+    ///   `iterations` is absent or not a whole number.
+    /// - [`PolicyError::TooManyIterations`] if `iterations` is above
+    ///   [`MAX_ITERATIONS`]. Above `u32::MAX`, `found` is `u32::MAX`.
+    /// - [`PolicyError::MissingField`] or [`PolicyError::BadField`] if
+    ///   `damping`, `tau`, `delta_max`, `replication_floor` or
+    ///   `independence_distance` is absent or not a whole number, in that
+    ///   order.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+    /// use publet_eval::{Fixed6, MAX_ITERATIONS, Policy, PolicyError};
+    ///
+    /// let author = Cid::of(b"the viewpoint's key", HashAlg::DEFAULT);
+    /// let root = Cid::of(b"a trusted key", HashAlg::DEFAULT);
+    /// // A verified policy object with one root, running `iterations` rounds.
+    /// let policy_object = |iterations: u64| -> Result<Object, Box<dyn std::error::Error>> {
+    ///     let bytes = Object::builder("policy", &author.to_string())
+    ///         .created("2026-10-05T00:00:00Z")
+    ///         .field("roots", Value::Array(vec![Value::Map([
+    ///             ("key".to_owned(), Value::Text(root.to_string())),
+    ///             ("weight".to_owned(), Value::Uint(1)),
+    ///         ].into())]))
+    ///         .field("damping", Value::Uint(850_000))
+    ///         .field("iterations", Value::Uint(iterations))
+    ///         .field("tau", Value::Uint(660_000))
+    ///         .field("delta_max", Value::Uint(290_000))
+    ///         .field("replication_floor", Value::Uint(2))
+    ///         .field("independence_distance", Value::Uint(2))
+    ///         .build()?;
+    ///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+    ///     Ok(Object::parse(&bytes)?.verify(&cid)?.into_inner())
+    /// };
+    ///
+    /// let policy = Policy::from_object(&policy_object(20)?)?;
+    /// assert_eq!(policy.roots[0].key, root);
+    /// assert_eq!(policy.damping, Fixed6::from_scaled(850_000));
+    /// // Optional fields left out: no decay, and equivalence classes used.
+    /// assert_eq!(policy.decay_half_life_days, None);
+    /// assert!(policy.use_equivalence);
+    ///
+    /// // Unbounded iteration is refused.
+    /// assert_eq!(
+    ///     Policy::from_object(&policy_object(u64::from(MAX_ITERATIONS) + 1)?),
+    ///     Err(PolicyError::TooManyIterations { found: MAX_ITERATIONS + 1 }),
+    /// );
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     pub fn from_object(object: &Object) -> Result<Self, PolicyError> {
         let body = object.body();
 

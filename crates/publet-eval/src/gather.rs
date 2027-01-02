@@ -1,6 +1,6 @@
 //! Collecting the evidence a claim has attracted (Sections 7 and 11).
 //!
-//! The graph holds signed objects; evaluation consumes weights and counts.
+//! The graph holds signed objects. Evaluation consumes weights and counts.
 //! This is the bridge, and it is deliberately thin: it reads what was
 //! signed and makes no judgements, because whose signatures count is a
 //! viewpoint question that belongs to the evaluation itself.
@@ -26,9 +26,63 @@ fn signed(graph: &Graph, cid: &Cid, object: &Object) -> bool {
     graph.is_signed_by(object.author(), cid, PURPOSE)
 }
 
-/// Every object that would bear on `target`, or with `None` on any claim or
-/// on trust, that is left out because its author's signature is missing or
-/// does not verify (Section 4.4), in identifier order.
+/// The objects evaluation leaves out because their author's signature is
+/// missing or does not verify (Section 4.4), in identifier order.
+///
+/// With `Some(target)`, these are the `verdict`, `settled`, `assessment`
+/// and `usage` annotations on `target`, the prose claims that dispute it,
+/// and every `trusts` annotation, since trust weighs on every evaluation.
+/// With `None`, they are the same objects for every target.
+///
+/// # Complexity
+///
+/// Reads every held object once. Each object that bears has its signature
+/// checked with [`Graph::is_signed_by`], which reads every held object
+/// again: O(N × B) for N held objects, B of which bear.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_eval::unverified_evidence;
+/// use publet_graph::Graph;
+/// // Builds an object of `kind` by `author`, verifies it against its
+/// // identifier and inserts it, as `Graph::insert`'s example shows.
+/// fn add(graph: &mut Graph, kind: &str, author: &Cid, fields: Vec<(&str, Value)>) -> Result<(Cid, Vec<u8>), Box<dyn std::error::Error>>
+/// # {
+/// #     let mut builder = Object::builder(kind, &author.to_string()).created("2026-10-05T00:00:00Z");
+/// #     for (name, value) in fields {
+/// #         builder = builder.field(name, value);
+/// #     }
+/// #     let bytes = builder.build()?;
+/// #     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+/// #     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+/// #     Ok((cid, bytes))
+/// # }
+/// let alice = Cid::of(b"alice's key", HashAlg::DEFAULT);
+/// let mut graph = Graph::new();
+/// let (claim, _) = add(&mut graph, "claim.prose", &alice, vec![
+///     ("class", Value::Text("formal".into())),
+///     ("lang", Value::Text("en".into())),
+///     ("content", Value::Text("every bounded monotone sequence converges".into())),
+/// ])?;
+/// let (other, _) = add(&mut graph, "claim.prose", &alice, vec![
+///     ("class", Value::Text("formal".into())),
+///     ("lang", Value::Text("en".into())),
+///     ("content", Value::Text("every convergent sequence is bounded".into())),
+/// ])?;
+/// // A verdict on `claim` that alice never signed: no key object, no `sig`.
+/// let (verdict, _) = add(&mut graph, "claim.annotation", &alice, vec![
+///     ("kind", Value::Text("verdict".into())),
+///     ("target", Value::Text(claim.to_string())),
+///     ("value", Value::Map([("finding".to_owned(), Value::Text("affirm".into()))].into())),
+/// ])?;
+/// assert_eq!(unverified_evidence(&graph, Some(&claim)), vec![verdict.clone()]);
+/// assert_eq!(unverified_evidence(&graph, None), vec![verdict]);
+/// // It bears on no other claim.
+/// assert!(unverified_evidence(&graph, Some(&other)).is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn unverified_evidence(graph: &Graph, target: Option<&Cid>) -> Vec<Cid> {
     let target = target.map(ToString::to_string);
@@ -65,7 +119,77 @@ pub fn unverified_evidence(graph: &Graph, target: Option<&Cid>) -> Vec<Cid> {
 /// Gather the evidence bearing on `target`.
 ///
 /// Annotations are attributed to their signing key rather than counted, so
-/// that the evaluation can weight them and count each signer once.
+/// that the evaluation can weight them and count each signer once. Only
+/// what its author signed for [`PURPOSE`] counts (Section 4.4).
+/// [`unverified_evidence`] names what is left out. A claim whose
+/// `reproducibility.class` is absent, or is not an identifier
+/// [`Reproducibility::from_id`] reads, is taken as
+/// [`Reproducibility::Open`].
+///
+/// # Complexity
+///
+/// Reads every held object a few times. Each annotation on `target` and
+/// each dispute of it has its signature checked with
+/// [`Graph::is_signed_by`], which reads every held object. Each
+/// reproduction reads every held object again for its author's
+/// affiliations, and reproductions are compared in pairs. For N held
+/// objects, A annotations on `target` and D disputes of it, that is
+/// O(N × (A + D) + A²).
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, SigAlg, cbor::Value, sign, verifying_key};
+/// use publet_eval::{PURPOSE, evidence_for};
+/// use publet_graph::Graph;
+/// // Builds an object of `kind` by `author`, verifies it against its
+/// // identifier and inserts it, as `Graph::insert`'s example shows.
+/// fn add(graph: &mut Graph, kind: &str, author: &Cid, fields: Vec<(&str, Value)>) -> Result<(Cid, Vec<u8>), Box<dyn std::error::Error>>
+/// # {
+/// #     let mut builder = Object::builder(kind, &author.to_string()).created("2026-10-05T00:00:00Z");
+/// #     for (name, value) in fields {
+/// #         builder = builder.field(name, value);
+/// #     }
+/// #     let bytes = builder.build()?;
+/// #     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+/// #     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+/// #     Ok((cid, bytes))
+/// # }
+/// // A real seed comes from a random source, never a constant.
+/// let seed = [7u8; 32];
+/// let public = verifying_key(SigAlg::DEFAULT, &seed)?;
+/// let mut graph = Graph::new();
+/// // alice's key is named by her key object's identifier.
+/// let (alice, _) = add(&mut graph, "key", &Cid::of(&public, HashAlg::DEFAULT), vec![
+///     ("alg", Value::Text(SigAlg::DEFAULT.id().into())),
+///     ("pubkey", Value::Bytes(public)),
+///     ("principal", Value::Text("human".into())),
+/// ])?;
+/// let (claim, _) = add(&mut graph, "claim.prose", &alice, vec![
+///     ("class", Value::Text("formal".into())),
+///     ("lang", Value::Text("en".into())),
+///     ("content", Value::Text("every bounded monotone sequence converges".into())),
+/// ])?;
+/// let (verdict, verdict_bytes) = add(&mut graph, "claim.annotation", &alice, vec![
+///     ("kind", Value::Text("verdict".into())),
+///     ("target", Value::Text(claim.to_string())),
+///     ("value", Value::Map([("finding".to_owned(), Value::Text("affirm".into()))].into())),
+/// ])?;
+/// // Unsigned, the verdict does not count.
+/// assert!(evidence_for(&graph, &claim).affirm.is_empty());
+///
+/// let signature = sign(SigAlg::DEFAULT, &seed, PURPOSE, &verdict_bytes)?;
+/// add(&mut graph, "sig", &alice, vec![
+///     ("target", Value::Text(verdict.to_string())),
+///     ("alg", Value::Text(SigAlg::DEFAULT.id().into())),
+///     ("value", Value::Bytes(signature)),
+///     ("purpose", Value::Text(PURPOSE.into())),
+/// ])?;
+/// let evidence = evidence_for(&graph, &claim);
+/// assert!(evidence.affirm.contains(&alice.to_string()));
+/// assert!(evidence.deny.is_empty());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn evidence_for(graph: &Graph, target: &Cid) -> Evidence {
     let mut evidence = Evidence {
@@ -282,7 +406,40 @@ fn settled_grounds(graph: &Graph, target: &Cid) -> BTreeSet<String> {
     out
 }
 
-/// The claim class of a target, if it is a claim.
+/// The class of the prose claim `target`, or `None` if `graph` holds no
+/// prose claim with that identifier.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_eval::class_of;
+/// use publet_graph::{Class, Graph};
+/// // Builds an object of `kind` by `author`, verifies it against its
+/// // identifier and inserts it, as `Graph::insert`'s example shows.
+/// fn add(graph: &mut Graph, kind: &str, author: &Cid, fields: Vec<(&str, Value)>) -> Result<(Cid, Vec<u8>), Box<dyn std::error::Error>>
+/// # {
+/// #     let mut builder = Object::builder(kind, &author.to_string()).created("2026-10-05T00:00:00Z");
+/// #     for (name, value) in fields {
+/// #         builder = builder.field(name, value);
+/// #     }
+/// #     let bytes = builder.build()?;
+/// #     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+/// #     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+/// #     Ok((cid, bytes))
+/// # }
+/// let alice = Cid::of(b"alice's key", HashAlg::DEFAULT);
+/// let mut graph = Graph::new();
+/// let (claim, _) = add(&mut graph, "claim.prose", &alice, vec![
+///     ("class", Value::Text("formal".into())),
+///     ("lang", Value::Text("en".into())),
+///     ("content", Value::Text("every bounded monotone sequence converges".into())),
+/// ])?;
+/// assert_eq!(class_of(&graph, &claim), Some(Class::Formal));
+/// // alice's key is not a claim, and is not even held.
+/// assert_eq!(class_of(&graph, &alice), None);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn class_of(graph: &Graph, target: &Cid) -> Option<Class> {
     graph
@@ -583,7 +740,79 @@ fn shares_affiliation(left: &[Affiliation], right: &[Affiliation]) -> bool {
     false
 }
 
-/// Trust edges declared by `trusts` annotations in the graph.
+/// Trust edges declared by the `trusts` annotations in `graph` that their
+/// author signed for [`PURPOSE`] (Section 4.4).
+///
+/// Each edge runs from the annotation's author to its `target`. Its weight
+/// is the annotation's `value.weight`, a whole number, or 1 when that is
+/// absent. Its `subjects` are the text entries of `value.subjects`. Its
+/// `age_days` is 0. Only the first annotation for each pair of author and
+/// target counts, in identifier order.
+///
+/// # Complexity
+///
+/// Reads every held object once. Each `trusts` annotation has its
+/// signature checked with [`Graph::is_signed_by`], which reads every held
+/// object again: O(N × T) for N held objects and T `trusts` annotations.
+///
+/// # Examples
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, SigAlg, cbor::Value, sign, verifying_key};
+/// use publet_eval::{Fixed6, PURPOSE, TrustEdge, trust_edges};
+/// use publet_graph::Graph;
+/// // Builds an object of `kind` by `author`, verifies it against its
+/// // identifier and inserts it, as `Graph::insert`'s example shows.
+/// fn add(graph: &mut Graph, kind: &str, author: &Cid, fields: Vec<(&str, Value)>) -> Result<(Cid, Vec<u8>), Box<dyn std::error::Error>>
+/// # {
+/// #     let mut builder = Object::builder(kind, &author.to_string()).created("2026-10-05T00:00:00Z");
+/// #     for (name, value) in fields {
+/// #         builder = builder.field(name, value);
+/// #     }
+/// #     let bytes = builder.build()?;
+/// #     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+/// #     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+/// #     Ok((cid, bytes))
+/// # }
+/// // A real seed comes from a random source, never a constant.
+/// let seed = [7u8; 32];
+/// let public = verifying_key(SigAlg::DEFAULT, &seed)?;
+/// let bob = Cid::of(b"bob's key", HashAlg::DEFAULT);
+/// let carol = Cid::of(b"carol's key", HashAlg::DEFAULT);
+/// let mut graph = Graph::new();
+/// // alice's key is named by her key object's identifier.
+/// let (alice, _) = add(&mut graph, "key", &Cid::of(&public, HashAlg::DEFAULT), vec![
+///     ("alg", Value::Text(SigAlg::DEFAULT.id().into())),
+///     ("pubkey", Value::Bytes(public)),
+///     ("principal", Value::Text("human".into())),
+/// ])?;
+/// let (trusts, trusts_bytes) = add(&mut graph, "claim.annotation", &alice, vec![
+///     ("kind", Value::Text("trusts".into())),
+///     ("target", Value::Text(bob.to_string())),
+///     ("value", Value::Map([("weight".to_owned(), Value::Uint(3))].into())),
+/// ])?;
+/// let signature = sign(SigAlg::DEFAULT, &seed, PURPOSE, &trusts_bytes)?;
+/// add(&mut graph, "sig", &alice, vec![
+///     ("target", Value::Text(trusts.to_string())),
+///     ("alg", Value::Text(SigAlg::DEFAULT.id().into())),
+///     ("value", Value::Bytes(signature)),
+///     ("purpose", Value::Text(PURPOSE.into())),
+/// ])?;
+/// // carol's trust in bob is not signed, so it declares no edge.
+/// add(&mut graph, "claim.annotation", &carol, vec![
+///     ("kind", Value::Text("trusts".into())),
+///     ("target", Value::Text(bob.to_string())),
+/// ])?;
+///
+/// assert_eq!(trust_edges(&graph), vec![TrustEdge {
+///     from: alice.to_string(),
+///     to: bob.to_string(),
+///     weight: Fixed6::from_integer(3),
+///     age_days: 0,
+///     subjects: vec![],
+/// }]);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn trust_edges(graph: &Graph) -> Vec<crate::TrustEdge> {
     let mut out = Vec::new();

@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-cli 0.10.0 is released as v0.10.0 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac.",
+      "content": "publet-cli 0.11.1 is released as v0.11.1 from commit 223c2d4d510e5ccdd64819dd8389fa24133eda60.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub",
-            "0.10.0",
+            "0.11.1",
             "pub --version",
-            "pub 0.10.0",
-            "v0.10.0",
-            "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+            "pub 0.11.1",
+            "v0.11.1",
+            "223c2d4d510e5ccdd64819dd8389fa24133eda60"
           ]
         ]
       },
-      "scope": "the published release v0.10.0 of publet-cli",
+      "scope": "the published release v0.11.1 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-cli 0.10.0 was released on 2026-12-27 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac with these changes.",
+      "content": "publet-cli 0.11.1 was released on 2027-01-02 from commit 223c2d4d510e5ccdd64819dd8389fa24133eda60 with these changes.",
       "data": {
         "columns": [
           {
@@ -58,40 +58,24 @@
         "rows": [
           [
             "fixed",
-            "`pub sync` refuses a peer that sends anything but the whole domain, or a record that the domain's manifest does not cover and its publisher did not sign, there or on a later one, where it stored whatever arrived. An unsigned record that is taken in is a warning. A first copy needs a node that runs pub-serve 0.7.0 or later"
-          ],
-          [
-            "changed",
-            "`pub sync` takes no `--from`, as the workspace says which generation it holds, and refuses an unknown option or a `--to` that is not a number"
-          ],
-          [
-            "internal",
-            "Cargo.lock: publet-domain has proptest as a dev-dependency"
-          ],
-          [
-            "internal",
-            "Cargo.toml and Cargo.lock: publet-net has proptest as a dev-dependency, and the workspace asks for publet-domain and publet-net 0.6.2"
-          ],
-          [
-            "changed",
-            "`pub build` and `pub corpus upgrade` refuse a parent corpus with a generation that its domain's manifest does not cover, unless the manifest's author, or a key that continues it, signed that generation or a later one up to the pinned one. Before, an unsigned generation was only a warning. To repair such a parent, sign its pinned generation with its own key: `pub corpus import`, then `pub publish --with=\"$(pub sign --purpose=authored --target=CID)\"`"
+            "Builds against publet-eval and publet-quantity 0.7, which use the same publet-graph 0.7 it does. 0.11.0 was tagged but could not be packaged, because the published publet-eval and publet-quantity 0.6.1 use publet-graph 0.6"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.10.0 of publet-cli",
+      "scope": "the published release v0.11.1 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-cli 0.10.0 passed these security checks before release on 2026-12-27.",
+      "content": "publet-cli 0.11.1 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -129,22 +113,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.75.2",
+            "pubrules 0.86.0",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.75.2",
-            "audit/publet-cli-0.10.0.md: publet-cli 0.10.0 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.75.2), judged by Claude against the current standard (45390b67d5e4); 0 findings block a releas"
+            "pubrules 0.86.0",
+            "audit/publet-cli-0.11.1.md: publet-cli 0.11.1 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a releas"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "3efcfee55d810116c8a14adfd04077b56cf006b0 (2026-12-27)"
+            "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2 (2027-01-01)"
           ],
           [
             "fact",
@@ -158,16 +142,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release v0.10.0 of publet-cli",
+      "scope": "the published release v0.11.1 of publet-cli",
       "sources": [
         {
           "ref": "publet-cli",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "223c2d4d510e5ccdd64819dd8389fa24133eda60"
         }
       ]
     }
   },
-  "created": "2026-12-27T00:00:00Z",
+  "created": "2027-01-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

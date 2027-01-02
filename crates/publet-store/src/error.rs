@@ -23,7 +23,8 @@ pub enum StoreError {
         actual: String,
     },
 
-    /// Another process holds the store open.
+    /// The store is already open, in another process or through another
+    /// `Store` in this one.
     ///
     /// The database takes an exclusive file lock, so two store-backed
     /// commands cannot run concurrently against one store. This matters for

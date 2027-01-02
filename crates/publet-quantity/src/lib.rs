@@ -8,10 +8,11 @@
 //! hands them to [pubunit] as its definitions format, and checks each
 //! column's unit, its kind, and its quantity cells' keys and values.
 //!
-//! pubunit is pinned to one release, and the system it implements is
-//! named by that release: a claim whose `system` claim names another
-//! system or version is not checked, and its units are reported as
-//! unchecked rather than passed (Section 5.9.2).
+//! pubunit is pinned to one release, and [`system`] names the units
+//! system that release implements. A claim whose `system` claim names
+//! another system or version is not checked. It gets
+//! [`Problem::UnknownSystem`], so its units are unchecked rather than
+//! passed (Section 5.9.2).
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -147,8 +148,25 @@ pub enum Problem {
 
 impl Problem {
     /// Whether Section 5.9 requires an implementation to reject the claim.
-    /// The rest are reported: an unavailable or unknown definition leaves a
-    /// value unchecked, never passed.
+    ///
+    /// Four problems do not reject it, and are reported instead.
+    /// [`Problem::Unavailable`], [`Problem::UnknownSystem`] and
+    /// [`Problem::Undefined`] leave a value unchecked, never passed.
+    /// [`Problem::DerivedKind`] is what Section 5.9.5 says an implementation
+    /// should warn of.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use publet_quantity::Problem;
+    ///
+    /// // A unit that is not well formed is an error in the claim.
+    /// let malformed = Problem::Unit { column: "energy".into(), message: "not a unit".into() };
+    /// assert!(malformed.rejects());
+    /// // A unit with no units system to read it by is shown as undefined.
+    /// let undefined = Problem::Undefined { column: "energy".into() };
+    /// assert!(!undefined.rejects());
+    /// ```
     #[must_use]
     pub fn rejects(&self) -> bool {
         !matches!(
@@ -248,14 +266,121 @@ impl fmt::Display for Problem {
 
 /// The units system this checker implements: UCUM, at the version the
 /// pinned pubunit reads.
+///
+/// A claim's units are checked only when its `system` claim names this
+/// name and version. [`check`] reports any other as
+/// [`Problem::UnknownSystem`].
+///
+/// # Example
+///
+/// ```
+/// let (name, version) = publet_quantity::system();
+/// assert_eq!((name, version), ("UCUM", "2.2"));
+/// ```
 #[must_use]
 pub fn system() -> (&'static str, &'static str) {
     ("UCUM", Registry::ucum_source().ucum_version)
 }
 
-/// Check `claim`'s table against the claims its columns cite, as held in
-/// `graph`. A claim without a table, or whose columns cite nothing and
-/// have no units, has nothing to check.
+/// Check `claim`'s quantities against the claims it cites, as held in
+/// `graph`, and return every problem found.
+///
+/// It checks:
+///
+/// - the PDC codes the claim names, in a concept's slots, a column's
+///   `concept` or a calculation's `solves`, against the concept claims in
+///   its `depends` (Sections 5.9.1 and 5.9.5);
+/// - that what a singular is `part_of`, and what each row is `about`, is a
+///   singular (Section 5.9.6);
+/// - that an edition's families are held;
+/// - for a claim with a table, each column's unit, `unit_defs` and kind,
+///   read with the units system its `depends` names, and each quantity
+///   cell's keys and values against the column's measure (Sections 5.9.2
+///   to 5.9.4);
+/// - that a column its calculation outputs has the kind it gives (Section
+///   5.9.5).
+///
+/// What cites a claim `graph` does not hold is reported as
+/// [`Problem::Unavailable`] and left unchecked. [`Problem::rejects`] says
+/// which problems require the claim to be rejected.
+///
+/// # Complexity
+///
+/// It reads the `depends` closure of each claim `claim` lists, with
+/// [`Graph::depends_closure`], so a claim two of them share is read once
+/// for each. For a table whose units it checks, it builds a pubunit
+/// registry of UCUM and every dimension, unit and kind that closure
+/// defines, on every call.
+///
+/// # Example
+///
+/// ```
+/// use publet_core::{Cid, HashAlg, Object, cbor::Value};
+/// use publet_graph::Graph;
+/// use publet_quantity::{Problem, check, system};
+///
+/// fn text(s: &str) -> Value {
+///     Value::Text(s.to_owned())
+/// }
+/// fn map(pairs: Vec<(&str, Value)>) -> Value {
+///     Value::Map(pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
+/// }
+/// /// Insert a prose claim by one author, with these body fields.
+/// fn insert(graph: &mut Graph, fields: Vec<(&str, Value)>) -> Result<Cid, Box<dyn std::error::Error>> {
+///     let author = Cid::of(b"an author's key", HashAlg::DEFAULT).to_string();
+///     let mut builder = Object::builder("claim.prose", &author).created("2026-09-12T10:00:00Z");
+///     for (key, value) in fields {
+///         builder = builder.field(key, value);
+///     }
+///     let bytes = builder.build()?;
+///     let cid = Cid::of(&bytes, HashAlg::DEFAULT);
+///     graph.insert(&cid, Object::parse(&bytes)?.verify(&cid)?)?;
+///     Ok(cid)
+/// }
+/// /// Insert an empirical claim with one `energy` column in `unit`, citing `depends`.
+/// fn measured(graph: &mut Graph, unit: &str, depends: &[&Cid]) -> Result<Cid, Box<dyn std::error::Error>> {
+///     insert(graph, vec![
+///         ("class", text("empirical")),
+///         ("lang", text("en")),
+///         ("content", text("The kiln used 12 kWh.")),
+///         ("depends", Value::Array(depends.iter().map(|c| text(&c.to_string())).collect())),
+///         ("evidence", Value::Array(vec![map(vec![
+///             ("kind", text("claim")),
+///             ("role", text("method")),
+///             ("ref", text(&Cid::of(b"a method claim", HashAlg::DEFAULT).to_string())),
+///         ])])),
+///         ("data", map(vec![
+///             ("columns", Value::Array(vec![map(vec![("name", text("energy")), ("unit", text(unit))])])),
+///             ("rows", Value::Array(vec![Value::Array(vec![text("12")])])),
+///         ])),
+///     ])
+/// }
+///
+/// let mut graph = Graph::new();
+/// let (name, version) = system();
+/// let ucum = insert(&mut graph, vec![
+///     ("class", text("definitional")),
+///     ("lang", text("en")),
+///     ("content", text("Units here are UCUM's.")),
+///     ("defines", map(vec![("sort", text("system")), ("name", text(name)), ("version", text(version))])),
+/// ])?;
+///
+/// // A unit UCUM reads passes.
+/// let good = measured(&mut graph, "kW.h", &[&ucum])?;
+/// assert_eq!(check(&graph, graph.prose_claim(&good).ok_or("not held")?), []);
+///
+/// // One it cannot read is rejected.
+/// let bad = measured(&mut graph, "kW..h", &[&ucum])?;
+/// let problems = check(&graph, graph.prose_claim(&bad).ok_or("not held")?);
+/// assert!(matches!(&problems[..], [p @ Problem::Unit { .. }] if p.rejects()));
+///
+/// // With no units system named, the unit is undefined: shown, not rejected.
+/// let bare = measured(&mut graph, "kW.h", &[])?;
+/// let problems = check(&graph, graph.prose_claim(&bare).ok_or("not held")?);
+/// assert_eq!(problems, [Problem::Undefined { column: "energy".into() }]);
+/// assert!(!problems[0].rejects());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[must_use]
 pub fn check(graph: &Graph, claim: &ProseClaim) -> Vec<Problem> {
     let mut problems = Vec::new();
@@ -505,8 +630,8 @@ fn definitions(
 /// A pubunit registry declaring every dimension, unit and kind in `defs`.
 ///
 /// Kinds are named by their claim's CID, so two kinds that share a name --
-/// two generations of one lineage, or two parties' -- never collide; the
-/// name a reader sees is the claim's own.
+/// two generations of one lineage, or two parties' -- never collide. A
+/// [`Problem::Kind`] message shows the kind's own name in place of the CID.
 fn registry(defs: &BTreeMap<String, Definition>) -> Result<Registry, String> {
     let mut dimensions = Vec::new();
     let mut units = Vec::new();

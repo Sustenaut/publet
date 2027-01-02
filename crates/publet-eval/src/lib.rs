@@ -10,7 +10,7 @@ mod gather;
 
 /// Exact base-10^6 fixed-point arithmetic (R8: bit-identical evaluation
 /// across implementations, which floating point cannot give). It lives in
-/// `publet-algorithms`, since it references nothing publet-specific;
+/// `publet-algorithms`, since it references nothing publet-specific. It is
 /// re-exported here unchanged so every existing `publet_eval::Fixed6`
 /// caller keeps compiling, and so R8 stays traceable to the code that
 /// keeps it from the crate that owes it, not only from the generic crate

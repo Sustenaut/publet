@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-lint 0.6.2 is released as publet-lint-v0.6.2 from commit 30ab9eba6038234415b9dd03205b57443228cfa6.",
+      "content": "publet-lint 0.6.3 is released as publet-lint-v0.6.3 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "publet-lint",
-            "0.6.2",
+            "0.6.3",
             "",
             "",
-            "publet-lint-v0.6.2",
-            "30ab9eba6038234415b9dd03205b57443228cfa6"
+            "publet-lint-v0.6.3",
+            "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
           ]
         ]
       },
-      "scope": "the published release publet-lint-v0.6.2 of publet-lint",
+      "scope": "the published release publet-lint-v0.6.3 of publet-lint",
       "sources": [
         {
           "ref": "publet-lint",
-          "revision": "30ab9eba6038234415b9dd03205b57443228cfa6"
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-lint 0.6.2 was released on 2026-12-22 from commit 30ab9eba6038234415b9dd03205b57443228cfa6 with these changes.",
+      "content": "publet-lint 0.6.3 was released on 2027-01-02 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d with these changes.",
       "data": {
         "columns": [
           {
@@ -57,29 +57,25 @@
         ],
         "rows": [
           [
-            "internal",
-            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
-          ],
-          [
             "fixed",
-            "Its minimum Rust version is 1.88, which it builds on, so publet-graph's minimum of 1.88 holds"
+            "The documentation has pages on how the crate is tested, how its supply chain is vouched for and how to report a vulnerability, as the other library crates have"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-lint-v0.6.2 of publet-lint",
+      "scope": "the published release publet-lint-v0.6.3 of publet-lint",
       "sources": [
         {
           "ref": "publet-lint",
-          "revision": "30ab9eba6038234415b9dd03205b57443228cfa6"
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-lint 0.6.2 passed these security checks before release on 2026-12-22.",
+      "content": "publet-lint 0.6.3 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -117,22 +113,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.67.0",
+            "pubrules 0.86.0",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.67.0",
-            "audit/publet-lint-0.6.2.md: publet-lint 0.6.2 audited on 2026-12-19 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.86.0",
+            "audit/publet-lint-0.6.3.md: publet-lint 0.6.3 audited on 2027-01-02 by rust-crate-quality against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "e333f6553aec20a43f15246f83b2054bc0b64ca2 (2026-12-22)"
+            "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2 (2027-01-01)"
           ],
           [
             "fact",
@@ -146,16 +142,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-lint-v0.6.2 of publet-lint",
+      "scope": "the published release publet-lint-v0.6.3 of publet-lint",
       "sources": [
         {
           "ref": "publet-lint",
-          "revision": "30ab9eba6038234415b9dd03205b57443228cfa6"
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
         }
       ]
     }
   },
-  "created": "2026-12-22T00:00:00Z",
+  "created": "2027-01-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",
