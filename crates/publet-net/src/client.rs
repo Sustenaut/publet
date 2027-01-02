@@ -317,7 +317,8 @@ impl Client {
     /// # Errors
     ///
     /// Returns [`ClientError::WrongObject`] if the bytes do not hash to
-    /// `cid`, or [`ClientError`] on a transport or status failure.
+    /// `cid`, [`ClientError::TooLarge`] if they are more than an object may be
+    /// (1 MiB), or [`ClientError`] on a transport or status failure.
     ///
     /// # Examples
     ///
@@ -405,7 +406,8 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns [`ClientError`] on a transport or status failure.
+    /// Returns [`ClientError::TooLarge`] if the answer is over 1 MiB, or
+    /// [`ClientError`] on a transport or status failure.
     ///
     /// # Examples
     ///
@@ -487,7 +489,8 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns [`ClientError`] on a transport, status, or framing failure.
+    /// Returns [`ClientError::TooLarge`] if the answer is over [`Limits::pack`],
+    /// or [`ClientError`] on a transport, status, or framing failure.
     ///
     /// # Examples
     ///
@@ -569,7 +572,8 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns [`ClientError`] on a transport, status, or framing failure.
+    /// Returns [`ClientError::TooLarge`] if the answer is over [`Limits::pack`],
+    /// or [`ClientError`] on a transport, status, or framing failure.
     ///
     /// # Examples
     ///
@@ -666,8 +670,9 @@ impl Client {
     /// # Errors
     ///
     /// Returns [`ClientError::Unproven`] if the proof does not hold against
-    /// `snapshot`, [`ClientError::NoProof`] if the answer is none, or
-    /// [`ClientError`] on a transport or status failure.
+    /// `snapshot`, [`ClientError::NoProof`] if the answer is none,
+    /// [`ClientError::TooLarge`] if it is over 1 MiB, or [`ClientError`] on a
+    /// transport or status failure.
     ///
     /// # Examples
     ///
@@ -774,7 +779,8 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns [`ClientError`] on a transport or status failure.
+    /// Returns [`ClientError::TooLarge`] if the answer is over 1 MiB, or
+    /// [`ClientError`] on a transport or status failure.
     ///
     /// # Examples
     ///

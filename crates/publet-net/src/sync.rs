@@ -130,14 +130,14 @@ pub enum Refusal {
 ///
 /// For the key links that arrived (Section 10.5), it hashes each object that
 /// arrived once more, and indexes them and the signatures by name, so the
-/// step grows with what the peer sent; each link is then checked against
+/// step grows with what the peer sent. Each link is then checked against
 /// its two keys and its own signatures.
 ///
 /// # Errors
 ///
-/// Returns [`SyncError`] if the peer cannot be asked, the store cannot be
-/// used, or what arrived is not the domain. In the last case nothing was
-/// stored.
+/// Returns [`SyncError`] if the peer cannot be asked or sends more than the
+/// client's [`Limits`](crate::Limits) allow, the store cannot be used, or what
+/// arrived is not the domain. Unless the store failed, nothing was stored.
 ///
 /// # Serving what was taken in
 ///
