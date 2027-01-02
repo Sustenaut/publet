@@ -1,0 +1,192 @@
+{
+  "claims": {
+    "identity": {
+      "class": "archival",
+      "content": "publet-store 0.6.2 is released as publet-store-v0.6.2 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d.",
+      "data": {
+        "columns": [
+          {
+            "name": "name"
+          },
+          {
+            "name": "version"
+          },
+          {
+            "name": "check"
+          },
+          {
+            "name": "expect"
+          },
+          {
+            "name": "tag"
+          },
+          {
+            "name": "commit"
+          }
+        ],
+        "rows": [
+          [
+            "publet-store",
+            "0.6.2",
+            "",
+            "",
+            "publet-store-v0.6.2",
+            "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+          ]
+        ]
+      },
+      "scope": "the published release publet-store-v0.6.2 of publet-store",
+      "sources": [
+        {
+          "ref": "publet-store",
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+        }
+      ]
+    },
+    "release": {
+      "class": "archival",
+      "content": "publet-store 0.6.2 was released on 2027-01-02 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d with these changes.",
+      "data": {
+        "columns": [
+          {
+            "name": "category"
+          },
+          {
+            "name": "change"
+          }
+        ],
+        "rows": [
+          [
+            "internal",
+            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
+          ],
+          [
+            "changed",
+            "Store::signatures_of lists, for a key, the key links that link it to an earlier key, indexed under the key they link"
+          ],
+          [
+            "internal",
+            "Every public Store method has an example, # Errors are exact, and the crate ships SUPPLY-CHAIN.md; the make targets check it as a published crate"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-store-v0.6.2 of publet-store",
+      "sources": [
+        {
+          "ref": "publet-store",
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+        }
+      ]
+    },
+    "security": {
+      "class": "archival",
+      "content": "publet-store 0.6.2 passed these security checks before release on 2027-01-02.",
+      "data": {
+        "columns": [
+          {
+            "name": "kind"
+          },
+          {
+            "name": "name"
+          },
+          {
+            "name": "command"
+          },
+          {
+            "name": "tool"
+          },
+          {
+            "name": "result"
+          }
+        ],
+        "rows": [
+          [
+            "check",
+            "advisories, licences, bans and sources",
+            "cargo deny --locked check --hide-inclusion-graph",
+            "cargo-deny 0.20.2",
+            "advisories ok, bans ok, licenses ok, sources ok"
+          ],
+          [
+            "check",
+            "supply-chain audits",
+            "cargo vet --locked",
+            "cargo-vet 0.10.2",
+            "Vetting Succeeded (81 fully audited, 6 partially audited, 145 exempted)"
+          ],
+          [
+            "check",
+            "supply-chain reports current",
+            ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
+            "pubrules 0.86.0",
+            "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
+          ],
+          [
+            "check",
+            "quality audit current",
+            ".venv/bin/pubrules audit --check",
+            "pubrules 0.86.0",
+            "audit/publet-store-0.6.2.md: publet-store 0.6.2 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a rele"
+          ],
+          [
+            "fact",
+            "RustSec advisory database revision",
+            "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
+            "",
+            "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2 (2027-01-01)"
+          ],
+          [
+            "fact",
+            "audits imported from",
+            "grep -o '^\\[imports\\.[a-z-]*' supply-chain/config.toml | cut -d. -f2 | paste -sd, - | sed 's/,/, /g'",
+            "",
+            "bytecode-alliance, embark-studios, google, isrg, mozilla, pubunit, zcash"
+          ]
+        ]
+      },
+      "depends": [
+        "#identity"
+      ],
+      "scope": "the published release publet-store-v0.6.2 of publet-store",
+      "sources": [
+        {
+          "ref": "publet-store",
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
+        }
+      ]
+    }
+  },
+  "created": "2027-01-02T00:00:00Z",
+  "sections": [
+    {
+      "heading": "Identity",
+      "items": [
+        {
+          "ref": "#identity"
+        }
+      ]
+    },
+    {
+      "heading": "Release",
+      "items": [
+        {
+          "ref": "#release"
+        }
+      ]
+    },
+    {
+      "heading": "Security",
+      "items": [
+        {
+          "ref": "#security"
+        }
+      ]
+    }
+  ],
+  "slug": "pkg.publet-store",
+  "tag": "PKG-PUBSTO-12-2026",
+  "title": "publet-store"
+}

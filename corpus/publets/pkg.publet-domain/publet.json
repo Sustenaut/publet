@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-domain 0.6.2 is released as publet-domain-v0.6.2 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac.",
+      "content": "publet-domain 0.7.0 is released as publet-domain-v0.7.0 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "publet-domain",
-            "0.6.2",
+            "0.7.0",
             "",
             "",
-            "publet-domain-v0.6.2",
-            "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+            "publet-domain-v0.7.0",
+            "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
           ]
         ]
       },
-      "scope": "the published release publet-domain-v0.6.2 of publet-domain",
+      "scope": "the published release publet-domain-v0.7.0 of publet-domain",
       "sources": [
         {
           "ref": "publet-domain",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-domain 0.6.2 was released on 2026-12-27 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac with these changes.",
+      "content": "publet-domain 0.7.0 was released on 2027-01-02 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d with these changes.",
       "data": {
         "columns": [
           {
@@ -58,44 +58,40 @@
         "rows": [
           [
             "internal",
-            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
+            "SUPPLY-CHAIN.md names the versions of proc-macro2 and thiserror that Cargo.lock moved to"
           ],
           [
             "internal",
-            "its tests make legacy Ed25519 signatures with sign_legacy_ed25519"
+            "Update other crates the supply-chain audits cover"
           ],
           [
-            "added",
-            "`replay` replays a domain's history from its genesis: each record must follow the one before it and give the root it declares, and one root must be the manifest's"
+            "internal",
+            "Update other crates the supply-chain audits cover"
           ],
           [
-            "fixed",
-            "The crate ships its LICENSE, a README, SECURITY.md, SUPPLY-CHAIN.md and TESTING.md, every public function has an example, and its minimum Rust version is 1.88, tested in CI, where it was the workspace's 1.98"
+            "changed",
+            "signature_graph keeps key-link objects, so check_records follows a key link"
           ],
           [
-            "fixed",
-            "`Generation::follows` and `apply` refuse a record after the last index there is, where a debug build panicked and a release build took generation 0 for the next"
-          ],
-          [
-            "added",
-            "`check_publisher` checks that a domain's publisher, the author of its manifest, vouches for every record that the manifest does not cover"
+            "internal",
+            "The README's Usage line names 0.7"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-domain-v0.6.2 of publet-domain",
+      "scope": "the published release publet-domain-v0.7.0 of publet-domain",
       "sources": [
         {
           "ref": "publet-domain",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-domain 0.6.2 passed these security checks before release on 2026-12-27.",
+      "content": "publet-domain 0.7.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -133,22 +129,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.75.2",
+            "pubrules 0.86.0",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.75.2",
-            "audit/publet-domain-0.6.2.md: publet-domain 0.6.2 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.75.2), judged by Claude against the current standard (45390b67d5e4); 0 findings block a re"
+            "pubrules 0.86.0",
+            "audit/publet-domain-0.7.0.md: publet-domain 0.7.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a re"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "3efcfee55d810116c8a14adfd04077b56cf006b0 (2026-12-27)"
+            "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2 (2027-01-01)"
           ],
           [
             "fact",
@@ -162,16 +158,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-domain-v0.6.2 of publet-domain",
+      "scope": "the published release publet-domain-v0.7.0 of publet-domain",
       "sources": [
         {
           "ref": "publet-domain",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
         }
       ]
     }
   },
-  "created": "2026-12-27T00:00:00Z",
+  "created": "2027-01-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

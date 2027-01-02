@@ -833,7 +833,7 @@ dependencies = [
 
 [[package]]
 name = "publet-domain"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "publet-algorithms",
  "publet-core",
@@ -857,7 +857,7 @@ dependencies = [
 
 [[package]]
 name = "publet-graph"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "publet-algorithms",
  "publet-core",
@@ -867,16 +867,17 @@ dependencies = [
 
 [[package]]
 name = "publet-lint"
-version = "0.6.2"
+version = "0.6.3"
 
 [[package]]
 name = "publet-net"
-version = "0.6.2"
+version = "0.7.0"
 dependencies = [
  "axum",
  "publet-algorithms",
  "publet-core",
  "publet-domain",
+ "publet-graph",
  "publet-store",
  "reqwest",
  "thiserror 2.0.21",
@@ -890,6 +891,7 @@ dependencies = [
  "publet-algorithms",
  "publet-core",
  "publet-domain",
+ "publet-graph",
  "redb",
  "thiserror 2.0.21",
 ]

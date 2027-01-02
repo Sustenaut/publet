@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "publet-net 0.6.2 is released as publet-net-v0.6.2 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac.",
+      "content": "publet-net 0.7.0 is released as publet-net-v0.7.0 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "publet-net",
-            "0.6.2",
+            "0.7.0",
             "",
             "",
-            "publet-net-v0.6.2",
-            "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+            "publet-net-v0.7.0",
+            "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
           ]
         ]
       },
-      "scope": "the published release publet-net-v0.6.2 of publet-net",
+      "scope": "the published release publet-net-v0.7.0 of publet-net",
       "sources": [
         {
           "ref": "publet-net",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "publet-net 0.6.2 was released on 2026-12-27 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac with these changes.",
+      "content": "publet-net 0.7.0 was released on 2027-01-02 from commit acacc18ee486ebd3e6b2d1baf82354d812031c3d with these changes.",
       "data": {
         "columns": [
           {
@@ -58,52 +58,40 @@
         "rows": [
           [
             "internal",
-            "Versioned on a track of its own: its manifest states its version instead of inheriting the workspace's, so a release of another crate no longer bumps it"
+            "A test has a peer that serves another object than the one asked for, the async tests name what they cover, and TESTING.md and SUPPLY-CHAIN.md are up to date"
+          ],
+          [
+            "internal",
+            "Update other crates the supply-chain audits cover"
+          ],
+          [
+            "internal",
+            "Update other crates the supply-chain audits cover"
           ],
           [
             "changed",
-            "A domain's pack also carries its manifest, its generation records, their signatures and keys, and what later generations added, so a reader with no history can check it"
+            "A sync takes in the key link of a key that signed the domain's records, with both its rotation signatures, and a node sends them with the key, so a domain whose publisher key was linked syncs; only a link both keys signed counts or is sent, so one begun and never finished neither links nor stands against one that was"
           ],
           [
-            "fixed",
-            "A replica that an earlier client left without the genesis takes in the whole domain, where it could never continue"
-          ],
-          [
-            "fixed",
-            "The crate ships its LICENSE, a README, SECURITY.md, SUPPLY-CHAIN.md and TESTING.md, and every public function has an example. It asks for publet-domain 0.6.2, whose `replay` the new `sync` calls"
-          ],
-          [
-            "fixed",
-            "Whether an object is in a domain is answered for its latest generation: a member added after the manifest was reported absent, and one removed since was reported present. A malformed identifier in that request is refused with 400"
-          ],
-          [
-            "fixed",
-            "A node sends the keys that a record's signer took over from, and the signatures of each rotation, with the records"
-          ],
-          [
-            "fixed",
-            "A peer that names the last index there is as its checkpoint, and a client that asks for a delta from it, no longer overflow: a debug build panicked, and a release build went on from generation 0"
-          ],
-          [
-            "added",
-            "`sync` brings a replica of a domain up to date without trusting the peer: it stores nothing unless what arrived, with what is held, is the whole domain and nothing else, and the domain's publisher vouches for it. The publisher is the author of the domain's manifest, or a key that continues it. A record that the manifest does not cover needs its signature, on itself or on a later one. An unsigned record that is taken in is a warning"
+            "internal",
+            "A sync indexes what arrived by name once before it checks key links, so the check grows with what the peer sent, not links times objects; the README's Usage line names 0.7"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-net-v0.6.2 of publet-net",
+      "scope": "the published release publet-net-v0.7.0 of publet-net",
       "sources": [
         {
           "ref": "publet-net",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "publet-net 0.6.2 passed these security checks before release on 2026-12-27.",
+      "content": "publet-net 0.7.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -141,22 +129,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.75.2",
+            "pubrules 0.86.0",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.75.2",
-            "audit/publet-net-0.6.2.md: publet-net 0.6.2 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.75.2), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.86.0",
+            "audit/publet-net-0.7.0.md: publet-net 0.7.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "3efcfee55d810116c8a14adfd04077b56cf006b0 (2026-12-27)"
+            "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2 (2027-01-01)"
           ],
           [
             "fact",
@@ -170,16 +158,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release publet-net-v0.6.2 of publet-net",
+      "scope": "the published release publet-net-v0.7.0 of publet-net",
       "sources": [
         {
           "ref": "publet-net",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "acacc18ee486ebd3e6b2d1baf82354d812031c3d"
         }
       ]
     }
   },
-  "created": "2026-12-27T00:00:00Z",
+  "created": "2027-01-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

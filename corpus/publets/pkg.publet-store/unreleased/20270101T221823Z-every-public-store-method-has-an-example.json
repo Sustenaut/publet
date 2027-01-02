@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "Every public Store method has an example, # Errors are exact, and the crate ships SUPPLY-CHAIN.md; the make targets check it as a published crate"
-}

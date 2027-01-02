@@ -1,4 +1,0 @@
-{
-  "category": "internal",
-  "change": "A sync indexes what arrived by name once before it checks key links, so the check grows with what the peer sent, not links times objects; the README's Usage line names 0.7"
-}
