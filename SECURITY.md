@@ -76,8 +76,8 @@ missing or unsigned.
 every change (`fuzz/`): the canonical CBOR decoder, object parsing,
 identifier parsing, a definition's `defines` (families and editions), a
 domain's generation records, their signatures, manifests and witnesses, the
-stream of objects that `pub sync` and `pub-sync` read from a peer, Merkle
-log proof checking, and signature checking by both algorithms, with
+stream of objects that `pub sync` and `pub-sync` read from a peer, a peer's
+proof that an object is in a domain, Merkle log proof checking, and signature checking by both algorithms, with
 attaching a signature to a prepared request. pubsign, which publet calls for
 ML-DSA-87, fuzzes the algorithm itself. publet's target reaches the purpose
 check, the signed message and the target check around it. One reader of
