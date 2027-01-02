@@ -2,7 +2,7 @@
   "claims": {
     "identity": {
       "class": "archival",
-      "content": "pub-sync 0.7.0 is released as pub-sync-v0.7.0 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac.",
+      "content": "pub-sync 0.8.0 is released as pub-sync-v0.8.0 from commit 3f97a0e0ab35fda2438e29de0b6dbdb9955887b2.",
       "data": {
         "columns": [
           {
@@ -27,25 +27,25 @@
         "rows": [
           [
             "pub-sync",
-            "0.7.0",
+            "0.8.0",
             "pub-sync --version",
-            "pub-sync 0.7.0",
-            "pub-sync-v0.7.0",
-            "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+            "pub-sync 0.8.0",
+            "pub-sync-v0.8.0",
+            "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
           ]
         ]
       },
-      "scope": "the published release pub-sync-v0.7.0 of pub-sync",
+      "scope": "the published release pub-sync-v0.8.0 of pub-sync",
       "sources": [
         {
           "ref": "pub-sync",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     },
     "release": {
       "class": "archival",
-      "content": "pub-sync 0.7.0 was released on 2026-12-27 from commit e92f12b1d23e0f65491ed431b6082b1625c5b8ac with these changes.",
+      "content": "pub-sync 0.8.0 was released on 2027-01-02 from commit 3f97a0e0ab35fda2438e29de0b6dbdb9955887b2 with these changes.",
       "data": {
         "columns": [
           {
@@ -57,45 +57,29 @@
         ],
         "rows": [
           [
-            "fixed",
-            "Refuses a peer that leaves a member out, adds an object, or shows another membership or history (Section 14.3.1), where it stored whatever arrived"
-          ],
-          [
-            "fixed",
-            "Takes in a domain's genesis, which it skipped while reporting success, and stores each object under the name the domain gives it, so a sha2-384 name is found"
+            "added",
+            "`--max-pack` sets the most to take in one answer, and `--declare` declares the domain, so that pub-serve on the same store serves it"
           ],
           [
             "changed",
-            "`--from` is gone: the replica says which generation it holds"
-          ],
-          [
-            "internal",
-            "The program's own documentation says that a record nobody signed is a warning, where it said the publisher signed them all"
-          ],
-          [
-            "changed",
-            "The line it prints has `members`, the number of members the domain has, and its `from` is null when the replica held no history of the domain"
-          ],
-          [
-            "fixed",
-            "Refuses a record that the domain's manifest does not cover unless the manifest's author, or a key that continues it, signed that record or a later one. Before, an unsigned record was only a warning, and whichever key signed first was taken for the publisher. A first copy needs a node that runs pub-serve 0.7.0 or later"
+            "It refuses an answer over 256 MiB unless `--max-pack` allows it, and gives up on a peer that does not connect in 10 seconds or is silent for a minute. Before, neither had a limit"
           ]
         ]
       },
       "depends": [
         "#identity"
       ],
-      "scope": "the published release pub-sync-v0.7.0 of pub-sync",
+      "scope": "the published release pub-sync-v0.8.0 of pub-sync",
       "sources": [
         {
           "ref": "pub-sync",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     },
     "security": {
       "class": "archival",
-      "content": "pub-sync 0.7.0 passed these security checks before release on 2026-12-27.",
+      "content": "pub-sync 0.8.0 passed these security checks before release on 2027-01-02.",
       "data": {
         "columns": [
           {
@@ -133,22 +117,22 @@
             "check",
             "supply-chain reports current",
             ".venv/bin/pubrules supply-chain --check publet-core publet-algorithms",
-            "pubrules 0.75.2",
+            "pubrules 0.86.0",
             "SUPPLY-CHAIN.md current for publet-core, publet-algorithms"
           ],
           [
             "check",
             "quality audit current",
             ".venv/bin/pubrules audit --check",
-            "pubrules 0.75.2",
-            "audit/pub-sync-0.7.0.md: pub-sync 0.7.0 audited on 2026-12-27 by pubrules audit prepare (pubrules 0.75.2), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
+            "pubrules 0.86.0",
+            "audit/pub-sync-0.8.0.md: pub-sync 0.8.0 audited on 2027-01-02 by pubrules audit prepare (pubrules 0.86.0), judged by Claude against the current standard (45390b67d5e4); 0 findings block a release"
           ],
           [
             "fact",
             "RustSec advisory database revision",
             "git -C \"$(ls -d ~/.cargo/advisory-dbs/advisory-db-*/ | head -1)\" log -1 --format='%H (%cs)'",
             "",
-            "3efcfee55d810116c8a14adfd04077b56cf006b0 (2026-12-27)"
+            "4aa6f0f063d6bc82de71ffb96c2e6ac5477029e2 (2027-01-01)"
           ],
           [
             "fact",
@@ -162,16 +146,16 @@
       "depends": [
         "#identity"
       ],
-      "scope": "the published release pub-sync-v0.7.0 of pub-sync",
+      "scope": "the published release pub-sync-v0.8.0 of pub-sync",
       "sources": [
         {
           "ref": "pub-sync",
-          "revision": "e92f12b1d23e0f65491ed431b6082b1625c5b8ac"
+          "revision": "3f97a0e0ab35fda2438e29de0b6dbdb9955887b2"
         }
       ]
     }
   },
-  "created": "2026-12-27T00:00:00Z",
+  "created": "2027-01-02T00:00:00Z",
   "sections": [
     {
       "heading": "Identity",

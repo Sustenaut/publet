@@ -1,4 +1,0 @@
-{
-  "category": "added",
-  "change": "`declare` declares a domain that `sync` took in, so that a node over the store serves it"
-}

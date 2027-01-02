@@ -1,7 +1,7 @@
 [package]
 name = "publet-net"
 description = "HTTP client and server for the retrieval interface."
-version = "0.7.0"
+version = "0.8.0"
 edition.workspace = true
 # The workspace's, which is the toolchain publet is developed with: the
 # publet-store this crate builds on asks for it too.
